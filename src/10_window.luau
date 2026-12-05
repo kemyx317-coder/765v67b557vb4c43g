@@ -1211,22 +1211,15 @@ do
 			self:_groupVisible(tab.group)
 		end
 		self:_crumb()
+		-- a tab left mid-entrance must not keep moving after it is arranged
+		X.stopMotion(tab.page)
+		X.stopMotion(tab.columns[2])
+		tab.page.Position = UDim2.fromOffset(0, 0)
 		tab:_arrange()
 		if previous ~= tab and not instant then
 			tab.marker.Size = UDim2.fromOffset(3, 0)
 			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Back)
-			if not X.instant then
-				for index, section in ipairs(tab.sections) do
-					section.popScale.Scale = 0.9
-					task.delay((index - 1) * 0.05, function()
-						X.tween(section.popScale, 0.38, { Scale = 1 }, Enum.EasingStyle.Back)
-					end)
-				end
-			end
-			tab.page.Position = UDim2.fromOffset(0, 10)
-			X.tween(tab.page, 0.22, { Position = UDim2.fromOffset(0, 0) })
-		else
-			tab.page.Position = UDim2.fromOffset(0, 0)
+			tab:_enter()
 		end
 		return true
 	end

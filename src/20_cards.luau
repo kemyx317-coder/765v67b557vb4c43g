@@ -91,6 +91,18 @@ do
 		self:_canvas()
 	end
 
+	-- Every tab arrives the same way: the page rises with its columns, the right one
+	-- a little slower. Whole columns move, so tall cards never push the ones below.
+	function Tab:_enter()
+		self.page.Position = UDim2.fromOffset(0, 18)
+		X.tween(self.page, 0.3, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Back)
+		if not self.single then
+			local right = self.columns[2]
+			right.Position = UDim2.new(0.5, 1, 0, 22)
+			X.tween(right, 0.44, { Position = UDim2.new(0.5, 1, 0, 0) }, Enum.EasingStyle.Back)
+		end
+	end
+
 	function Section:GetScroller()
 		return self.tab.single and self.tab.page or self.tab.columns[self.column]
 	end
@@ -169,7 +181,6 @@ do
 			12
 		)
 		section.Root = root
-		section.popScale = X.make("UIScale", { Name = "CardPop" }, root)
 		section.stroke = X.stroke(
 			root,
 			window.cardGlow and "Accent" or "Outline",

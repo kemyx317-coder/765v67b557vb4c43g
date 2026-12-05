@@ -2230,22 +2230,15 @@ do
 			self:_groupVisible(tab.group)
 		end
 		self:_crumb()
+		-- a tab left mid-entrance must not keep moving after it is arranged
+		X.stopMotion(tab.page)
+		X.stopMotion(tab.columns[2])
+		tab.page.Position = UDim2.fromOffset(0, 0)
 		tab:_arrange()
 		if previous ~= tab and not instant then
 			tab.marker.Size = UDim2.fromOffset(3, 0)
 			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Back)
-			if not X.instant then
-				for index, section in ipairs(tab.sections) do
-					section.popScale.Scale = 0.9
-					task.delay((index - 1) * 0.05, function()
-						X.tween(section.popScale, 0.38, { Scale = 1 }, Enum.EasingStyle.Back)
-					end)
-				end
-			end
-			tab.page.Position = UDim2.fromOffset(0, 10)
-			X.tween(tab.page, 0.22, { Position = UDim2.fromOffset(0, 0) })
-		else
-			tab.page.Position = UDim2.fromOffset(0, 0)
+			tab:_enter()
 		end
 		return true
 	end
@@ -2461,6 +2454,18 @@ do
 		self:_canvas()
 	end
 
+	-- Every tab arrives the same way: the page rises with its columns, the right one
+	-- a little slower. Whole columns move, so tall cards never push the ones below.
+	function Tab:_enter()
+		self.page.Position = UDim2.fromOffset(0, 18)
+		X.tween(self.page, 0.3, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Back)
+		if not self.single then
+			local right = self.columns[2]
+			right.Position = UDim2.new(0.5, 1, 0, 22)
+			X.tween(right, 0.44, { Position = UDim2.new(0.5, 1, 0, 0) }, Enum.EasingStyle.Back)
+		end
+	end
+
 	function Section:GetScroller()
 		return self.tab.single and self.tab.page or self.tab.columns[self.column]
 	end
@@ -2539,7 +2544,6 @@ do
 			12
 		)
 		section.Root = root
-		section.popScale = X.make("UIScale", { Name = "CardPop" }, root)
 		section.stroke = X.stroke(
 			root,
 			window.cardGlow and "Accent" or "Outline",
@@ -9180,7 +9184,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.3.1"
+	Exorion.Version = "2.3.2"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

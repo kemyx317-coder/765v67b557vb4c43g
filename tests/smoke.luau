@@ -872,6 +872,21 @@ check(
 	"motion is muted by default"
 )
 
+-- every tab opens the same way and settles in place, however tall its cards are
+do
+	for _, tab in ipairs({ window.tabs[2], settingsTab, window.tabs[1] }) do
+		window:SelectTab(tab)
+		check(
+			tab.page.Position.Y.Offset == 0 and tab.columns[2].Position.Y.Offset == 0,
+			"tab did not settle after opening: " .. tab.title
+		)
+		for _, section in ipairs(tab.sections) do
+			check(not section.Root:FindFirstChild("CardPop"), "cards still resize while a tab opens")
+		end
+	end
+	window:SelectTab(settingsTab, true)
+end
+
 -- search
 window.search.Text = "amount"
 window.search:GetPropertyChangedSignal("Text"):Fire()
