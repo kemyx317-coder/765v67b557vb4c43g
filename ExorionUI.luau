@@ -3050,7 +3050,7 @@ do
 	function Section:AddSlider(id, config)
 		local window = self.window
 		local minimum, maximum = config.Min or 0, config.Max or 100
-		assert(maximum > minimum, "slider needs Max above Min: " .. tostring(id))
+		assert(maximum >= minimum, "slider needs Max at least Min: " .. tostring(id))
 		local decimals = config.Rounding or 0
 		local suffix = config.Suffix or ""
 		local frame = row(self, 40, config.Title, config.Description)
@@ -3121,7 +3121,8 @@ do
 			value = math.floor(math.clamp(value, minimum, maximum) * factor + 0.5) / factor
 			return true, math.clamp(value, minimum, maximum)
 		end, function(value)
-			local ratio = (value - minimum) / (maximum - minimum)
+			-- a range of one value shows as full
+			local ratio = maximum > minimum and (value - minimum) / (maximum - minimum) or 1
 			local size, position = UDim2.fromScale(ratio, 1), UDim2.new(ratio, 0, 0.5, 0)
 			if lastRatio == nil then
 				fill.Size, knob.Position = size, position
@@ -3134,6 +3135,15 @@ do
 			valueBox.Text = text(value)
 		end)
 		self2.Min, self2.Max = minimum, maximum
+		-- a host whose limits follow the game moves them here; the value is kept inside
+		function self2:SetRange(low, high)
+			if not (X.finite(low) and X.finite(high) and high >= low) then
+				return false
+			end
+			minimum, maximum, lastRatio = low, high, nil
+			self2.Min, self2.Max = low, high
+			return self2:SetValue(self2.Value)
+		end
 		window.scope:Connect(valueBox.FocusLost, function()
 			local typed = tonumber(valueBox.Text:match("%-?%d*%.?%d+") or "")
 			if typed then
@@ -9681,7 +9691,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.4.1"
+	Exorion.Version = "2.4.2"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

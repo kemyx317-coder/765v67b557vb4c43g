@@ -887,6 +887,18 @@ do
 	window:SelectTab(settingsTab, true)
 end
 
+-- a slider's limits can move while the panel runs, down to a single value
+do
+	local amount = library.Options.DemoAmount
+	local before = amount.Value
+	check(amount:SetRange(1, 1) and amount.Value == 1, "slider did not shrink to one value")
+	check(
+		amount:SetRange(0, 200) and amount:SetValue(before) and amount.Value == before,
+		"slider did not widen"
+	)
+	check(amount:SetRange(5, 1) == false, "an upside down range was accepted")
+end
+
 -- search
 window.search.Text = "amount"
 window.search:GetPropertyChangedSignal("Text"):Fire()
