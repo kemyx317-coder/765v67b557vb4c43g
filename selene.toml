@@ -1,0 +1,6 @@
+std = "roblox"
+
+[lints]
+multiple_statements = "allow"
+shadowing = "allow"
+roblox_manual_fromscale_or_fromoffset = "allow"

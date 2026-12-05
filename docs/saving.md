@@ -1,0 +1,45 @@
+# Saving
+
+Saving is automatic; users manage it in **Settings → Configs**.
+
+## Where files go
+
+```
+<Folder>/universe-<GameId>/
+    configs/<name>.json   named configs (a .bak keeps the previous version)
+    startup.json          autoload choice
+    library.json          interface preferences, card and dashboard layout, custom themes
+```
+
+## Named configs
+
+- **Create / Save / Load / Delete.** Save and Delete ask first. Names use letters, numbers, spaces, `-` and `_`, up to 48 characters.
+- **Autoload:** a chosen config, either settings only or including actions; or the last used one (settings only). Global or per account.
+- **Autosave** writes changes into the loaded config. It is paused after a settings-only load.
+- **Share codes:** Copy code / Import code. Imports apply settings but never switch actions on.
+
+## What is not in configs
+
+Device-only choices (such as the webhook address and its options, UI scale and toggle key) stay on the device. Dashboard and card layout are interface preferences, not part of a named config.
+
+## Damaged files
+
+A damaged config falls back to its backup. A damaged preferences file is reported and left untouched.
+
+## From code
+
+```lua
+local configs = Exorion.Configs
+configs.save("farming")
+configs.load("farming", false) -- true = settings only
+configs.names()
+configs.delete("farming")
+local code = configs.export()
+configs.import(code)
+```
+
+These raise an error with a readable message when something is wrong; wrap them in `pcall`.
+
+## Opting out
+
+Use `Save = false` on an element, or `ConfigIgnore = { Id = true }` on the window.

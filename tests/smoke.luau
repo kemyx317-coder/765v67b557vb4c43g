@@ -1,0 +1,1054 @@
+-- Offline test: runs the real built demo (library included) against a minimal fake engine.
+-- It catches runtime errors and logic faults. It cannot judge how anything looks.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local task = require("@lune/task")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
+
+local failures = {}
+local function check(condition, message)
+	if not condition then
+		table.insert(failures, message)
+	end
+end
+task.delay(60, function()
+	print("FAIL timed out: " .. table.concat(failures, "; "))
+	process.exit(1)
+end)
+
+local SIGNALS = {}
+for _, name in ipairs({
+	"Activated",
+	"Heartbeat",
+	"RenderStepped",
+	"Destroying",
+	"InputBegan",
+	"InputChanged",
+	"InputEnded",
+	"MouseEnter",
+	"MouseLeave",
+	"Focused",
+	"FocusLost",
+	"TouchLongPress",
+}) do
+	SIGNALS[name] = true
+end
+local function signal()
+	local listeners = {}
+	return {
+		Connect = function(_, callback)
+			local listener = { callback = callback, alive = true }
+			table.insert(listeners, listener)
+			return {
+				Disconnect = function()
+					listener.alive = false
+					local at = table.find(listeners, listener)
+					if at then
+						table.remove(listeners, at)
+					end
+				end,
+			}
+		end,
+		Fire = function(_, ...)
+			for _, listener in ipairs(table.clone(listeners)) do
+				if listener.alive then
+					listener.callback(...)
+				end
+			end
+		end,
+	}
+end
+
+local fakes = setmetatable({}, { __mode = "k" })
+local methods = {}
+local function reparent(self, value)
+	local before = self._props.Parent
+	if before then
+		local at = table.find(before._children, self)
+		if at then
+			table.remove(before._children, at)
+		end
+	end
+	self._props.Parent = value
+	if value then
+		table.insert(value._children, self)
+	end
+end
+local GUI = {
+	Frame = true,
+	ScrollingFrame = true,
+	TextLabel = true,
+	TextButton = true,
+	TextBox = true,
+	ImageLabel = true,
+	ViewportFrame = true,
+}
+local function new(className, name, props)
+	local object = { _class = className, _children = {}, _props = props or {} }
+	local p = object._props
+	p.Name = name or className
+	if GUI[className] then
+		p.Visible = true
+		p.Text = ""
+		p.Position = roblox.UDim2.new()
+		p.Size = roblox.UDim2.new()
+		p.AbsolutePosition = roblox.Vector2.new(0, 0)
+		p.AbsoluteSize = roblox.Vector2.new(200, 30)
+		p.CanvasPosition = roblox.Vector2.new(0, 0)
+		p.BackgroundTransparency = 0
+	elseif className == "UIListLayout" then
+		p.AbsoluteContentSize = roblox.Vector2.new(200, 100)
+	end
+	setmetatable(object, {
+		__index = function(self, key)
+			local value = rawget(self, "_props")[key]
+			if value ~= nil then
+				return value
+			end
+			if methods[key] then
+				return methods[key]
+			end
+			if SIGNALS[key] then
+				local created = signal()
+				rawget(self, "_props")[key] = created
+				return created
+			end
+			return nil
+		end,
+		__newindex = function(self, key, value)
+			if key == "Parent" then
+				reparent(self, value)
+			else
+				self._props[key] = value
+			end
+		end,
+	})
+	fakes[object] = true
+	return object
+end
+function methods:GetChildren()
+	return table.clone(self._children)
+end
+function methods:GetDescendants()
+	local all = {}
+	for _, child in ipairs(self._children) do
+		table.insert(all, child)
+		table.move(child:GetDescendants(), 1, #child:GetDescendants(), #all + 1, all)
+	end
+	return all
+end
+function methods:FindFirstChild(name)
+	for _, child in ipairs(self._children) do
+		if child.Name == name then
+			return child
+		end
+	end
+	return nil
+end
+function methods:WaitForChild(name)
+	return self:FindFirstChild(name)
+end
+function methods:FindFirstChildOfClass(className)
+	for _, child in ipairs(self._children) do
+		if child._class == className then
+			return child
+		end
+	end
+	return nil
+end
+function methods:IsA(className)
+	return self._class == className
+		or (className == "GuiObject" and GUI[self._class] == true)
+		or (className == "GuiButton" and self._class == "TextButton")
+end
+function methods:IsDescendantOf(ancestor)
+	local current = self.Parent
+	while current do
+		if current == ancestor then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+function methods:GetPropertyChangedSignal(property)
+	self._props._changes = self._props._changes or {}
+	local changes = self._props._changes
+	changes[property] = changes[property] or signal()
+	return changes[property]
+end
+function methods:Destroy()
+	if self._props._dead then
+		return
+	end
+	self._props._dead = true
+	if self._props.Destroying then
+		self._props.Destroying:Fire()
+	end
+	for _, child in ipairs(self:GetChildren()) do
+		child:Destroy()
+	end
+	reparent(self, nil)
+end
+function methods:ClearAllChildren()
+	for _, child in ipairs(self:GetChildren()) do
+		child:Destroy()
+	end
+end
+function methods:CaptureFocus() end
+function methods:ReleaseFocus() end
+
+local services = {}
+local function service(name)
+	services[name] = services[name] or new(name, name)
+	return services[name]
+end
+local camera = new("Camera", "Camera", { ViewportSize = roblox.Vector2.new(1920, 1080) })
+local workspace = new("Workspace", "workspace", { CurrentCamera = camera })
+local game = new("DataModel", "game", { GameId = 1, PlaceId = 2, JobId = "job" })
+game._props.GetService = function(_, name)
+	return service(name)
+end
+local players = service("Players")
+local player = new("Player", "tester123", { UserId = 42 })
+player.Parent = players
+new("PlayerGui", "PlayerGui").Parent = player
+players._props.LocalPlayer = player
+players._props.MaxPlayers = 12
+players._props.GetPlayers = function()
+	return { player }
+end
+service("HttpService")._props.JSONEncode = function(_, value)
+	return serde.encode("json", value)
+end
+service("HttpService")._props.JSONDecode = function(_, text)
+	return serde.decode("json", text)
+end
+local input = service("UserInputService")
+input._props.TouchEnabled = false
+input._props.MouseEnabled = true
+input._props.MouseIconEnabled = true
+input._props.GetFocusedTextBox = function()
+	return nil
+end
+input._props.IsKeyDown = function()
+	return false
+end
+input._props.IsMouseButtonPressed = function()
+	return false
+end
+service("GuiService")._props.GetGuiInset = function()
+	return roblox.Vector2.new(0, 58), roblox.Vector2.new(0, 0)
+end
+input._props.GetMouseLocation = function()
+	return roblox.Vector2.new(10, 10)
+end
+service("TweenService")._props.Create = function(_, object, _, goal)
+	return {
+		Play = function()
+			for key, value in pairs(goal) do
+				object[key] = value
+			end
+		end,
+	}
+end
+
+local files, folders, clipboard = {}, {}, nil
+local environment = {}
+local warnings = {}
+local function load()
+	local globals = {
+		game = game,
+		workspace = workspace,
+		task = task,
+		typeof = function(value)
+			if fakes[value] then
+				return "Instance"
+			end
+			return typeof(value)
+		end,
+		Vector2 = roblox.Vector2,
+		Vector3 = roblox.Vector3,
+		CFrame = roblox.CFrame,
+		Color3 = roblox.Color3,
+		ColorSequence = roblox.ColorSequence,
+		ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
+		NumberSequence = roblox.NumberSequence,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint,
+		UDim = roblox.UDim,
+		UDim2 = roblox.UDim2,
+		Rect = roblox.Rect,
+		Enum = roblox.Enum,
+		Font = roblox.Font,
+		TweenInfo = {
+			new = function()
+				return {}
+			end,
+		},
+		Random = {
+			new = function()
+				return {
+					NextNumber = function(_, low, high)
+						low, high = low or 0, high or 1
+						return low + (high - low) * math.random()
+					end,
+				}
+			end,
+		},
+		Instance = {
+			new = function(class)
+				return new(class)
+			end,
+		},
+		warn = function(...)
+			table.insert(warnings, table.concat({ ... }, " "))
+		end,
+		getgenv = function()
+			return environment
+		end,
+		isfile = function(path)
+			return files[path] ~= nil
+		end,
+		readfile = function(path)
+			return files[path]
+		end,
+		writefile = function(path, text)
+			files[path] = text
+		end,
+		delfile = function(path)
+			files[path] = nil
+		end,
+		isfolder = function(path)
+			return folders[path] == true
+		end,
+		makefolder = function(path)
+			folders[path] = true
+		end,
+		listfiles = function(folder)
+			local result = {}
+			for path in pairs(files) do
+				if path:sub(1, #folder + 1) == folder .. "/" then
+					table.insert(result, path)
+				end
+			end
+			return result
+		end,
+		setclipboard = function(text)
+			clipboard = text
+		end,
+	}
+	local source = fs.readFile("dist/ExorionDemo.luau") .. "\nreturn Exorion, window"
+	return luau.load(source, { debugName = "demo", environment = globals, injectGlobals = true })()
+end
+
+-- the previous panel's look is carried over on first run
+local root = "ExorionPanel/universe-1"
+files[root .. "/panel.json"] =
+	serde.encode("json", { extra = { theme = "Ocean", appearance = { cardOpacity = 80 } } })
+
+local started, library, window = pcall(load)
+if not started then
+	print("FAIL startup: " .. tostring(library))
+	process.exit(1)
+end
+task.wait(0.3)
+
+local function find(name)
+	local result
+	for _, object in ipairs(window.gui:GetDescendants()) do
+		if object.Name == name and object._class == "TextButton" then
+			result = object
+		end
+	end
+	return result
+end
+local function click(name)
+	local button = find(name)
+	check(button ~= nil, "missing button: " .. name)
+	if button then
+		button.Activated:Fire()
+		task.wait()
+	end
+end
+local function set(id, value)
+	local option = library.Options[id]
+	check(option ~= nil, "missing control: " .. id)
+	return option and option:SetValue(value)
+end
+local function value(id)
+	return library.Options[id] and library.Options[id].Value
+end
+local function read(path)
+	return files[path] and serde.decode("json", files[path]) or {}
+end
+
+check(window.ready, "window did not become ready")
+local names = {}
+for _, tab in ipairs(window.tabs) do
+	table.insert(names, tab.title)
+end
+check(
+	table.concat(names, ",") == "Home,Controls,Dashboard Demo,Settings,Session,Webhook",
+	"unexpected tabs: " .. table.concat(names, ",")
+)
+check(window.selected == window.tabs[1], "Home is not selected on start")
+check(
+	value("ThemeColor") == "Ocean" and value("CardOpacity") == 80,
+	"old panel.json look was not carried over"
+)
+for index in ipairs(window.tabs) do
+	check(window:SelectTab(index, true), "tab did not open: " .. index)
+end
+
+-- the overlays stay up for these checks; hiding them has its own test below
+set("ExorionHideOverlays", false)
+
+-- controls
+local settingsTab = window.tabs[4]
+check(window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 5, "shared Home or Favorites missing")
+do
+	local function named(name)
+		return window.gui:FindFirstChild(name)
+			or (function()
+				for _, object in ipairs(window.gui:GetDescendants()) do
+					if object.Name == name then
+						return object
+					end
+				end
+			end)()
+	end
+	window:SelectTab(settingsTab, true)
+	local pinPicker = library.Options.ExorionPins
+	local pinField = pinPicker.Frame:FindFirstChild("Field")
+	pinField.Activated:Fire()
+	local pinPopup = window.popups[#window.popups].frame
+	local pinSearch
+	for _, object in ipairs(pinPopup:GetDescendants()) do
+		if object.Name == "OptionSearch" then
+			pinSearch = object
+			break
+		end
+	end
+	check(
+		#pinPicker.Values <= 6 and pinSearch and pinSearch.Parent.Visible,
+		"pin search missing for a short list"
+	)
+	if pinSearch then
+		pinSearch.Text = "DeMo RuN"
+		pinSearch:GetPropertyChangedSignal("Text"):Fire()
+		local found = false
+		for _, object in ipairs(pinPopup:GetDescendants()) do
+			if object.Name == "DemoRun" then
+				found = true
+				object.Activated:Fire()
+				break
+			end
+		end
+		check(
+			found and value("ExorionPins").DemoRun and pinSearch.Text == "DeMo RuN",
+			"pin search did not filter by title or keep its query"
+		)
+		set("ExorionPins", {})
+	end
+	window:ClosePopups()
+	set("ExorionShowActive", true)
+	set("ExorionShowKeys", true)
+	set("ExorionPins", { DemoRun = true })
+	set("ExorionFavorites", { DemoAmount = true })
+	window.RefreshShortcuts()
+	local pins = named("PinnedButtons")
+	check(
+		pins.Visible and named("ActiveFeatures").Visible and named("KeybindList").Visible,
+		"quick access overlays missing"
+	)
+	for _, name in ipairs({ "ActiveFeatures", "KeybindList", "PinnedButtons" }) do
+		local edges = {}
+		for _, object in ipairs(named(name):GetChildren()) do
+			if object._class == "UIStroke" then
+				table.insert(edges, object)
+			end
+		end
+		check(
+			#edges == 1 and edges[1].BorderStrokePosition == roblox.Enum.BorderStrokePosition.Inner,
+			"overlay border can be clipped or doubled: " .. name
+		)
+	end
+	local button = named("PinRow1"):FindFirstChild("Shortcut1")
+	button.Activated:Fire()
+	check(value("DemoRun") == true, "pin did not use original control")
+	named("Unpin1").Activated:Fire()
+	check(
+		not pins.Visible and value("DemoRun") == true,
+		"unpin changed the original control or stayed visible"
+	)
+	set("ExorionPins", { DemoRun = true })
+	window.RefreshShortcuts()
+	library.ReadOnly = true
+	set("DemoRun", false)
+	button.Activated:Fire()
+	check(value("DemoRun") == false, "pin bypassed read-only")
+	library.ReadOnly = false
+	window:SelectTab(window.HomeTab, true)
+	for _, section in ipairs(window.HomeTab.sections) do
+		if section.title == "Favorites" then
+			for _, object in ipairs(section.Container:GetDescendants()) do
+				if object.Name == "Shortcut1" then
+					object.Activated:Fire()
+				end
+			end
+		end
+	end
+	check(window.selected == window.tabs[2], "favorite did not reveal its original tab")
+	window:SetPosition(roblox.Vector2.new(-900, 9999))
+	check(
+		window.position.X >= 0
+			and window.position.Y + window.root.Size.Y.Offset * window.scale <= window:Viewport().Y + 0.01,
+		"drag bounds left part of the window outside the viewport"
+	)
+	local old = window.gui.AbsoluteSize
+	window.gui.AbsoluteSize = roblox.Vector2.new(375, 700)
+	window:Fit(true)
+	window.RefreshShortcuts()
+	local target = window:TouchTarget()
+	check(window:Viewport().X == 375 and target * window.scale >= 44, "safe bounds or minimum touch target")
+	check(
+		pinField.Size.Y.Offset * window.scale >= 44 and settingsTab.button.Size.Y.Offset * window.scale >= 44,
+		"compact controls too small"
+	)
+	check(window.shortcutReserve >= named("PinRail").Size.Y.Offset + 12, "pin rail did not reserve space")
+	window:SelectTab(settingsTab, true)
+	pinField.AbsoluteSize = roblox.Vector2.new(240, 44)
+	pinField.AbsolutePosition = roblox.Vector2.new(100, 670)
+	pinField.Activated:Fire()
+	local popup = window.popups[#window.popups].frame
+	check(
+		popup.Position.Y.Offset + popup.Size.Y.Offset * window.scale <= 700,
+		"popup extends below the safe area"
+	)
+	local swatch = library.Options.Color_Accent.Frame:FindFirstChild("Swatch")
+	check(swatch.Size.X.Offset * window.scale >= 44, "compact color swatch too small")
+	local dialog = window:Dialog({ Title = "Size check", Buttons = { { Title = "SizeCheck" } } })
+	for _, object in ipairs(window.gui:GetDescendants()) do
+		if object.Name == "SizeCheck" then
+			check(object.Parent.Size.Y.Offset >= 44, "compact dialog buttons too small")
+		end
+	end
+	dialog.Close()
+	window.gui.AbsoluteSize = roblox.Vector2.new(900, 400)
+	window:Fit(true)
+	window:_placeRestore(roblox.Vector2.new(850, 350))
+	window.gui.AbsoluteSize = roblox.Vector2.new(375, 700)
+	window:Fit(true)
+	check(window.restore.Position.X.Offset <= 375 - 46, "rotation stranded the restore button off screen")
+	window.gui.AbsoluteSize = old
+	window:Fit(true)
+	check(
+		#window.popups == 0 and not window:TouchTarget(),
+		"resize did not close popup or restore desktop controls"
+	)
+	set("ExorionShowActive", false)
+	set("ExorionShowKeys", false)
+	set("ExorionPins", {})
+	set("ExorionFavorites", {})
+	window.RefreshShortcuts()
+	check(not pins.Visible, "empty pin overlay stayed visible")
+	local notes = window:ShowWhatsNew()
+	check(notes ~= nil, "release notes did not open")
+	if notes then
+		notes.Close()
+	end
+end
+check(window.SettingsTab == settingsTab, "shared Settings missing")
+do
+	local function press(title)
+		for _, object in ipairs(window.gui:GetDescendants()) do
+			if object:IsA("TextButton") and object.Name == title then
+				object.Activated:Fire()
+				return
+			end
+		end
+		error("missing theme action: " .. title)
+	end
+	local themed = new("TextLabel")
+	library:BindTheme(themed, "TextColor3", "Accent")
+	local hex = roblox.Color3.fromHex("F012AB")
+	window:SelectTab(settingsTab, true)
+	set("Color_Accent", hex)
+	set("ExorionThemePreview", "Aurora")
+	check(
+		themed.TextColor3 ~= hex and value("Color_Accent") == hex and value("ThemeColor") == "Ocean",
+		"theme preview mutated saved colors"
+	)
+	set("ExorionThemePreview", "Afterglow")
+	press("Cancel preview")
+	check(themed.TextColor3 == hex, "cancel did not restore original custom colors")
+	set("ExorionThemePreview", "Aurora")
+	window:SelectTab(window.HomeTab, true)
+	check(themed.TextColor3 == hex, "changing tabs did not cancel preview")
+	window:SelectTab(settingsTab, true)
+	set("ExorionThemePreview", "Paper")
+	local paper = themed.TextColor3
+	press("Apply preview")
+	check(
+		value("ThemeColor") == "Paper" and value("Color_Accent") == paper and themed.TextColor3 == paper,
+		"apply did not commit preview"
+	)
+	set("ThemeColor", "Ocean")
+end
+for _, section in ipairs(window.sections) do
+	check(
+		section.stroke.BorderStrokePosition == roblox.Enum.BorderStrokePosition.Inner,
+		"card border can be clipped by its scrolling column"
+	)
+end
+check(not settingsTab.page.ScrollingEnabled, "wide page must not share scrolling")
+for side = 1, 2 do
+	check(settingsTab.columns[side]:IsA("ScrollingFrame"), "column is not independently scrollable")
+	check(settingsTab.columns[side].ScrollingEnabled, "column scrolling disabled")
+end
+settingsTab.columns[1].CanvasPosition = roblox.Vector2.new(0, 120)
+check(settingsTab.columns[2].CanvasPosition.Y == 0, "left scroll moved right column")
+settingsTab.columns[2].CanvasPosition = roblox.Vector2.new(0, 80)
+check(settingsTab.columns[1].CanvasPosition.Y == 120, "right scroll moved left column")
+window.size = roblox.Vector2.new(460, 520)
+window:Fit()
+check(settingsTab.single and settingsTab.page.ScrollingEnabled, "narrow page does not scroll")
+check(not settingsTab.columns[1].ScrollingEnabled, "narrow column steals outer scroll")
+window.size = nil
+window:Fit()
+check(
+	not settingsTab.single and settingsTab.columns[1].ScrollingEnabled,
+	"wide column scrolling not restored"
+)
+check(settingsTab.sections[1]:GetScroller() == settingsTab.columns[1], "search targets wrong scroller")
+check(set("DemoAmount", 999) and value("DemoAmount") == 200, "slider did not clamp")
+do
+	local frame = library.Options.DemoAmount.Frame
+	local hit = frame:FindFirstChild("Slider")
+	local grow
+	for _, object in ipairs(hit:GetDescendants()) do
+		if object.Name == "KnobGrow" then
+			grow = object
+		end
+	end
+	local pointer =
+		{ UserInputType = roblox.Enum.UserInputType.MouseButton1, Position = roblox.Vector3.new() }
+	hit.InputBegan:Fire(pointer)
+	check(grow and grow.Scale > 1.4, "slider knob did not swell while held")
+	input.InputEnded:Fire(pointer)
+	check(grow.Scale == 1, "slider knob stayed swollen")
+	set("DemoAmount", 200)
+	local toggle = library.Options.DemoRun
+	local was = toggle.Value
+	toggle:SetValue(not was)
+	local thumb
+	for _, object in ipairs(toggle.Frame:GetDescendants()) do
+		if object.Name == "SwitchThumb" then
+			thumb = object
+		end
+	end
+	check(
+		thumb.Size.X.Offset == 11 and thumb.Position.X.Offset == (toggle.Value and 18 or 3),
+		"switch did not settle after its animation"
+	)
+	toggle:SetValue(was)
+end
+check(not set("DemoMode", "Nope") and value("DemoMode") == "Nearest", "dropdown accepted an unknown value")
+check(
+	set("DemoMany", { "Bravo", "Zulu" }) and value("DemoMany").Bravo and not value("DemoMany").Zulu,
+	"multi dropdown selection wrong"
+)
+local field
+for _, object in ipairs(library.Options.DemoMany.Frame:GetDescendants()) do
+	if object.Name == "Field" then
+		field = object
+	end
+end
+field.Activated:Fire()
+check(#window.popups == 1, "dropdown did not open")
+click("Delta")
+check(value("DemoMany").Delta, "clicking a row did not select it")
+window:SelectTab(1, true)
+check(#window.popups == 0, "changing tab left a popup open")
+
+-- keybind capture, then the bound key flips the toggle
+local keybind = library.Options.DemoFeatureKey
+for _, object in ipairs(keybind.Frame:GetDescendants()) do
+	if object._class == "TextButton" then
+		object.Activated:Fire()
+	end
+end
+local function press(key)
+	input.InputBegan:Fire(
+		{ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = key, Position = roblox.Vector3.new() },
+		false
+	)
+	task.wait(0.05)
+end
+press(roblox.Enum.KeyCode.G)
+check(keybind.Value == "G", "key was not captured: " .. tostring(keybind.Value))
+local before = value("DemoFeature")
+press(roblox.Enum.KeyCode.G)
+check(value("DemoFeature") ~= before, "hotkey did not flip the toggle")
+press(roblox.Enum.KeyCode.RightAlt)
+check(not window.visible, "menu key did not hide the window")
+check(window.restore.Visible, "mobile button is not on by default")
+window:SetMobileButton(true)
+check(window.restore.Visible, "enabled mobile button missing while minimized")
+window:SetMobileButton(false)
+check(not window.restore.Visible, "disabling mobile button while minimized left it visible")
+press(roblox.Enum.KeyCode.RightAlt)
+check(window.visible, "menu key did not show the window")
+window:SetMobileButton(true)
+check(not window.restore.Visible, "mobile button visible while menu is open")
+window:SetMobileButton(false)
+local oldScale = window.userScale
+window:SetScale(1.28)
+window.island.Refresh()
+check(
+	window.noticeLayer:FindFirstChild("Island"):FindFirstChildOfClass("UIScale").Scale == window.uiScale.Scale,
+	"island does not follow UI scale"
+)
+window:SetScale(oldScale)
+
+-- the island: shows running actions, stops them through the real control, pauses everything
+do
+	local island = window.island
+	local pill = window.noticeLayer:FindFirstChild("Island")
+	local function part(name)
+		for _, object in ipairs(pill:GetDescendants()) do
+			if object.Name == name then
+				return object
+			end
+		end
+	end
+	set("ExorionIsland", true)
+	set("DemoRun", true)
+	island:SetOpen(false)
+	check(pill.Visible and not part("IslandBody").Visible, "island pill missing or already open")
+	island.Refresh()
+	check(pill.Size.X.Offset >= 120 and pill.Size.X.Offset <= 280, "closed island does not fit its words")
+	part("IslandHeader").Activated:Fire()
+	check(island.open and part("IslandRow1").Visible, "island did not open with the running action")
+	local height = pill.Size.Y.Offset
+	check(height > 38, "island did not grow")
+	part("IslandStop1").Activated:Fire()
+	check(value("DemoRun") == false, "island stop did not use the original control")
+	set("DemoRun", true)
+	part("IslandPause").Activated:Fire()
+	check(value("DemoRun") == false, "island pause all failed")
+	check(part("IslandPause").Text:match("^Resume"), "stop all offers no resume")
+	part("IslandPause").Activated:Fire()
+	check(value("DemoRun") == true, "resume did not restore what was on")
+	part("IslandPause").Activated:Fire()
+	local boardWas = value("FarmDashboard")
+	part("IslandDashboard").Activated:Fire()
+	check(value("FarmDashboard") ~= boardWas, "island did not toggle the dashboard")
+	part("IslandDashboard").Activated:Fire()
+	part("IslandCopy").Activated:Fire()
+	check(clipboard == "job", "job id was not copied")
+	part("IslandTimer").Activated:Fire()
+	check(part("IslandTimer").Text:match("^Stops all in"), "stop timer did not start")
+	for _ = 1, 4 do
+		part("IslandTimer").Activated:Fire()
+	end
+	check(part("IslandTimer").Text == "Stop timer: off", "stop timer did not cycle back to off")
+	for _, name in ipairs({ "IslandRejoin", "IslandHop" }) do
+		part(name).Activated:Fire()
+		check(window.modal ~= nil, name .. " left without asking")
+		for _, object in ipairs(window.modal:GetDescendants()) do
+			if object.Name == "Cancel" then
+				object.Activated:Fire()
+				break
+			end
+		end
+		check(window.modal == nil, name .. " could not be cancelled")
+		island:SetOpen(true)
+	end
+	local shown = window.visible
+	part("IslandMenu").Activated:Fire()
+	check(window.visible ~= shown, "island menu button did nothing")
+	part("IslandMenu").Activated:Fire()
+	part("IslandHeader").Activated:Fire()
+	check(not island.open and pill.Size.Y.Offset == 38, "island did not shrink back")
+	local confirm = window:Dialog({ Title = "Island check" })
+	island.Refresh()
+	check(not pill.Visible, "island covers a dialog")
+	confirm.Close()
+	set("ExorionIsland", false)
+	check(not pill.Visible, "island ignored its switch")
+	set("ExorionIsland", true)
+end
+
+-- an open menu hides the dashboard and island; closing it brings them back
+do
+	local pill = window.noticeLayer:FindFirstChild("Island")
+	local board = window.backLayer:FindFirstChild("Dashboard")
+	set("FarmDashboard", true)
+	set("ExorionDashboardIdle", true)
+	set("ExorionHideOverlays", true)
+	window:SetVisible(true)
+	task.wait(0.3)
+	check(not pill.Visible and not board.Visible, "overlays stayed over the open menu")
+	window:SetVisible(false)
+	task.wait(0.3)
+	check(pill.Visible and board.Visible, "overlays did not return after closing the menu")
+	window:SetVisible(true)
+	set("ExorionHideOverlays", false)
+	set("ExorionDashboardIdle", false)
+end
+
+-- the sidebar stands proud of the window and the window still fits the screen
+check(window.sidebar.Parent == window.root and window.sidebar.Position.Y.Offset < 0, "sidebar is not raised")
+window:SetPosition(roblox.Vector2.new(0, -500))
+check(window.position.Y >= 12 * window.scale - 0.01, "raised sidebar can leave the screen")
+
+-- window opacity fades the window only
+do
+	local before = value("WindowOpacity")
+	local solid = window.sidebar.BackgroundTransparency
+	set("WindowOpacity", 70)
+	check(
+		math.abs(window.surface.BackgroundTransparency - 0.3) < 0.001
+			and window.sidebar.BackgroundTransparency == solid,
+		"window opacity also faded the sidebar"
+	)
+	set("WindowOpacity", before)
+end
+
+-- streamer mode and performance saver
+do
+	local before = window.maskedName
+	set("ExorionStreamer", true)
+	check(
+		window.maskedName == "Hidden" and window.face.ImageTransparency == 1,
+		"streamer mode shows the player"
+	)
+	set("ExorionStreamer", false)
+	check(window.maskedName == before and window.face.ImageTransparency == 0, "streamer mode did not restore")
+	set("ExorionPerformance", true)
+	check(window.dashboard.saver and window.saver, "performance saver did not apply")
+	set("ExorionPerformance", false)
+	check(not window.saver, "performance saver stayed on")
+end
+
+-- the recap records what happened
+window.recap:Update()
+set("DemoRun", true)
+window.recap:Update()
+set("DemoRun", false)
+window.recap:Update()
+check(#window.recap:Summary().timeline >= 2, "session recap recorded nothing")
+window.RefreshSession()
+
+-- search
+window.search.Text = "amount"
+window.search:GetPropertyChangedSignal("Text"):Fire()
+check(#window.popups == 1, "search showed no results")
+window:ClosePopups()
+
+-- dashboard
+set("DemoRun", true)
+task.wait(0.7)
+service("RunService").Heartbeat:Fire(0.03)
+local dashboard
+for _, object in ipairs(window.gui:GetDescendants()) do
+	if object.Name == "Dashboard" then
+		dashboard = object
+	end
+end
+check(dashboard and dashboard.Visible, "dashboard did not appear while running")
+set("ExorionIsland", true)
+window.dashboard:Set({
+	running = true,
+	mode = "Legacy",
+	targetName = "Bandit",
+	targetHealth = 5,
+	targetMaxHealth = 10,
+	kills = 3,
+	segments = { title = "Stage", current = 2, total = 5, note = "4 remaining" },
+})
+service("RunService").Heartbeat:Fire(0.03)
+window.dashboard:Set({
+	running = true,
+	lists = {
+		{ title = "Recent catch", lines = { { label = "Cod", value = "2 kg" } } },
+	},
+})
+task.wait(0.25)
+service("RunService").Heartbeat:Fire(0.03)
+service("RunService").RenderStepped:Fire(0.03)
+
+-- appearance and effects
+for _, weather in ipairs({ "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves", "Off" }) do
+	check(set("Weather", weather), "weather failed: " .. weather)
+	service("RunService").RenderStepped:Fire(0.03)
+end
+for _, pattern in ipairs({ "Dots", "Grid", "Diagonal", "None" }) do
+	set("Pattern", pattern)
+end
+set("AccentGradient", true)
+set("Shimmer", true)
+set("CustomCursor", true)
+set("DimBackground", true)
+service("RunService").RenderStepped:Fire(0.03)
+check(not input.MouseIconEnabled, "custom cursor did not hide the mouse icon")
+check(
+	window.cursorLayer:GetChildren()[1].Position.Y.Offset == 10 - 58 - 2,
+	"cursor ignores the top bar inset"
+)
+local screenDim = window.backdrop:FindFirstChild("Dim")
+check(
+	screenDim and screenDim.Visible and window.backdrop.ScreenInsets == roblox.Enum.ScreenInsets.None,
+	"dim background does not cover the top bar"
+)
+local confirm = window:Dialog({ Title = "Shade check" })
+check(window.backdrop:FindFirstChild("ModalDim") ~= nil, "dialog shade does not cover the top bar")
+confirm.Close()
+check(window.backdrop:FindFirstChild("ModalDim") == nil, "dialog shade stayed on screen")
+set("CustomCursor", false)
+service("RunService").RenderStepped:Fire(0.03)
+check(input.MouseIconEnabled, "mouse icon was not restored")
+set("CollapseSidebar", true)
+set("CollapseSidebar", false)
+set("Font", "Gotham")
+set("UIScale", 1.3)
+check(set("Wallpaper", "12345"), "wallpaper id rejected")
+task.wait(0.05)
+
+-- configs: same version-one format, verified writes, backups
+local path = root .. "/configs/one.json"
+set("ThemeColor", "Blue")
+set("DemoAmount", 50)
+set("DemoColour", "#112233")
+library.Options.ConfigName:SetValue("one")
+click("Create")
+local document = read(path)
+check(
+	document.Hub == "ExorionPanel" and document.UniverseId == 1 and document.Version == 1,
+	"config scope missing"
+)
+check(
+	document.Settings
+		and document.Settings.DemoAmount == 50
+		and document.Settings.DemoColour == "#112233"
+		and document.Settings.DemoFeatureKey == "G"
+		and document.Settings.DemoName ~= nil,
+	"config lost values"
+)
+check(
+	document.Settings
+		and document.Settings.Wallpaper == nil
+		and document.Settings.MenuKey == nil
+		and document.Settings.ConfigName == nil,
+	"config kept local or one-off values"
+)
+set("DemoAmount", 10)
+set("DemoColour", "#FFFFFF")
+set("ThemeColor", "Mint")
+set("DemoRun", false)
+click("Load")
+check(
+	value("DemoAmount") == 50 and value("ThemeColor") == "Blue" and value("DemoRun") == true,
+	"load did not restore values"
+)
+check(value("DemoColour"):ToHex() == "112233", "load did not restore the colour")
+local original = files[path]
+set("DemoAmount", 60)
+click("Save")
+click("Confirm")
+check(
+	files[path .. ".bak"] == original and read(path).Settings.DemoAmount == 60,
+	"overwrite did not keep a backup"
+)
+click("Copy code")
+check(clipboard and serde.decode("json", clipboard).Hub == "ExorionPanel", "copy code failed")
+set("DemoRun", false)
+library.Options.ConfigImport:SetValue(serde.encode("json", {
+	Hub = "ExorionPanel",
+	UniverseId = 1,
+	Version = 1,
+	Settings = { DemoRun = true, CardOpacity = -5, DemoAmount = "bad" },
+}))
+click("Import code")
+check(
+	value("DemoRun") == false and value("CardOpacity") == 65 and value("DemoAmount") == 60,
+	"import started an action or accepted bad values"
+)
+click("Set autoload")
+check(read(root .. "/startup.json").Config == "one", "autoload not written")
+
+-- themes
+library.Options.ThemeName:SetValue("Mine")
+set("Color_Accent", "#FF00AA")
+click("Create theme")
+check(value("ThemeColor") == "Mine" and value("Color_Accent"):ToHex() == "ff00aa", "custom theme not created")
+click("Copy theme code")
+set("ThemeColor", "Mint")
+library.Options.ThemeName:SetValue("Copy")
+library.Options.ThemeCode:SetValue(clipboard)
+click("Import theme code")
+check(
+	value("ThemeColor") == "Copy" and value("Color_Accent"):ToHex() == "ff00aa",
+	"theme code did not import"
+)
+
+-- unload saves preferences and releases everything
+set("Watermark", true)
+set("DemoRun", false)
+library:Destroy()
+task.wait(0.2)
+check(library.Unloaded and #window.gui:GetChildren() == 0, "unload left the interface behind")
+check(input.MouseIconEnabled, "unload left the mouse hidden")
+check(next(environment) == nil, "unload left the instance registered")
+local saved = read(root .. "/library.json")
+check(
+	saved.prefs and saved.prefs.Watermark == true and saved.themes and saved.themes.Copy,
+	"preferences were not saved"
+)
+check(saved.prefs and saved.prefs.DemoRun == nil, "an action was saved as a preference")
+
+game.PlaceId = 3 -- same universe, different place
+local again, second, secondWindow = pcall(load)
+check(again, "restart failed: " .. tostring(second))
+if again then
+	library, window = second, secondWindow
+	task.wait(0.2)
+	-- local preferences come back; the autoload config then wins for what it contains
+	check(
+		value("Wallpaper") == "12345" and window.configs.themes.Copy ~= nil,
+		"restart did not restore preferences"
+	)
+	check(value("ThemeColor") == "Blue", "autoload config did not apply over preferences")
+	check(value("DemoAmount") == 60 and value("DemoRun") == false, "autoload was not applied passively")
+	window:Destroy()
+	check(
+		library.Unloaded and library.Window == nil and window.scope.dead,
+		"window destroy did not unload library"
+	)
+end
+
+game.GameId = 2
+local otherOk, other, otherWindow = pcall(load)
+check(otherOk, "other universe startup failed: " .. tostring(other))
+if otherOk then
+	check(#otherWindow.configs.names() == 0, "another universe can list the saved config")
+	check(not otherWindow.configs.startup().Config, "another universe inherited autoload")
+	check(not pcall(otherWindow.configs.import, files[path]), "another universe accepted imported config")
+	check(other.Options.DemoAmount.Value == 100, "another universe inherited saved settings")
+	otherWindow:Destroy()
+end
+
+for _, text in ipairs(warnings) do
+	table.insert(failures, "warning: " .. text)
+end
+if #failures > 0 then
+	for _, failure in ipairs(failures) do
+		print("FAIL " .. failure)
+	end
+	process.exit(1)
+end
+print("smoke test passed")
+process.exit(0)

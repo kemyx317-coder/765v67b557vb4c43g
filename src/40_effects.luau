@@ -1,0 +1,389 @@
+-- Appearance and screen extras: gradients, wallpaper, pattern, dim, weather, cursor,
+-- and the watermark.
+do
+	local function resolveImage(source)
+		source = tostring(source or ""):match("^%s*(.-)%s*$")
+		if source == "" then
+			return ""
+		end
+		local id = source:match("^rbxassetid://(%d+)$") or source:match("^(%d+)$")
+		if id then
+			return "rbxassetid://" .. id
+		end
+		if not source:match("^https?://[^/%s]+[^%s]*$") or #source > 2048 then
+			return nil, "use rbxassetid://ID or a direct http(s) image link"
+		end
+		local register = getcustomasset or getsynasset
+		if type(register) ~= "function" or type(writefile) ~= "function" then
+			return nil, "image links are unavailable here; use rbxassetid://ID"
+		end
+		local ok, bytes = pcall(function()
+			-- selene: allow(incorrect_standard_library_use)
+			return game:HttpGet(source)
+		end)
+		if not ok or type(bytes) ~= "string" or #bytes == 0 or #bytes > 12 * 1024 * 1024 then
+			return nil, "could not download that image (12 MB limit)"
+		end
+		local extension = bytes:sub(1, 4) == "\137PNG" and "png"
+			or bytes:sub(1, 3) == "\255\216\255" and "jpg"
+		if not extension then
+			return nil, "the link must point at a PNG or JPG file"
+		end
+		local hash = 5381
+		for index = 1, #source do
+			hash = (hash * 33 + source:byte(index)) % 4294967296
+		end
+		local saved, asset = pcall(function()
+			local file = ("exorion-image-%08x.%s"):format(hash, extension)
+			writefile(file, bytes)
+			return register(file)
+		end)
+		if not saved then
+			return nil, "could not open the downloaded image"
+		end
+		return asset
+	end
+	X.resolveImage = resolveImage
+
+	X.PATTERNS = { "None", "Dots", "Grid", "Diagonal" }
+	X.WEATHER = { "Off", "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves" }
+	X.CORNERS = { "Top Left", "Top Right", "Bottom Left", "Bottom Right" }
+
+	function X.effects(window)
+		local scope = window.scope
+		local state = {
+			accentGradient = false,
+			windowGradient = false,
+			shimmer = false,
+			angle = 45,
+			wallpaperDim = 0.7,
+			pattern = "None",
+			patternStrength = 0.12,
+			dim = false,
+			weather = "Off",
+			weatherArea = "Inside UI",
+			weatherAmount = 1,
+			weatherSize = 1,
+			cursor = false,
+			watermark = false,
+			watermarkAt = "Top Right",
+		}
+		window.effects = state
+
+		-- ---- wallpaper, window gradient and pattern ----
+		local decor = window.decor
+		local wallpaper = X.round(
+			X.make("ImageLabel", {
+				Name = "Wallpaper",
+				Visible = false,
+				Size = UDim2.fromScale(1, 1),
+				ScaleType = Enum.ScaleType.Crop,
+			}, decor),
+			12
+		)
+		local shade = X.round(
+			X.make("Frame", {
+				Visible = false,
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = Color3.new(0, 0, 0),
+				ZIndex = 2,
+			}, decor),
+			12
+		)
+		local tint = X.round(
+			X.make("Frame", {
+				Name = "WindowGradient",
+				Visible = false,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 3,
+				Theme = { BackgroundColor3 = "Accent" },
+			}, decor),
+			12
+		)
+		local tintGradient = X.make("UIGradient", { Transparency = NumberSequence.new(0.82, 1) }, tint)
+		local pattern = X.make("Frame", {
+			Name = "Pattern",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ClipsDescendants = true,
+			ZIndex = 4,
+		}, decor)
+
+		function state.setWallpaper(source)
+			local image, problem = resolveImage(source)
+			if not image then
+				return false, problem
+			end
+			wallpaper.Image = image
+			wallpaper.Visible = image ~= ""
+			shade.Visible = image ~= ""
+			shade.BackgroundTransparency = 1 - state.wallpaperDim
+			return true
+		end
+		function state.setWallpaperDim(value)
+			state.wallpaperDim = value
+			shade.BackgroundTransparency = 1 - value
+		end
+
+		function state.drawPattern()
+			pattern:ClearAllChildren()
+			if state.pattern == "None" then
+				return
+			end
+			local width, height = 1200, 800
+			local function mark(properties)
+				properties.BackgroundTransparency = 1 - state.patternStrength
+				properties.Theme = { BackgroundColor3 = "Accent" }
+				return X.make("Frame", properties, pattern)
+			end
+			if state.pattern == "Dots" then
+				for x = 20, width, 40 do
+					for y = 20, height, 40 do
+						mark({ Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(2, 2) })
+					end
+				end
+			elseif state.pattern == "Grid" then
+				for x = 32, width, 32 do
+					mark({ Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 1, 1, 0) })
+				end
+				for y = 32, height, 32 do
+					mark({ Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1) })
+				end
+			else
+				for x = -height, width, 34 do
+					mark({
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromOffset(x + height / 2, height / 2),
+						Size = UDim2.fromOffset(1, height * 1.5),
+						Rotation = 45,
+					})
+				end
+			end
+		end
+
+		-- ---- accent gradient ----
+		local fills = {}
+		local function paintFill(entry)
+			if state.accentGradient then
+				X.unbind(entry.object, "BackgroundColor3")
+				entry.object.BackgroundColor3 = Color3.new(1, 1, 1)
+				entry.gradient.Color = ColorSequence.new(X.colors.Accent, X.colors.Accent2)
+				entry.gradient.Rotation = state.angle - 45
+			else
+				X.bind(entry.object, "BackgroundColor3", "Accent")
+			end
+			entry.gradient.Enabled = state.accentGradient
+		end
+		function window.accentFill(object)
+			local entry = { object = object, gradient = X.make("UIGradient", { Enabled = false }, object) }
+			table.insert(fills, entry)
+			paintFill(entry)
+		end
+		function state.refreshGradients()
+			for _, entry in ipairs(fills) do
+				paintFill(entry)
+			end
+			tint.Visible = state.windowGradient
+			tintGradient.Rotation = state.angle
+		end
+		scope:Add(X.paint(state.refreshGradients))
+
+		-- ---- dim ----
+		local dim = X.make("Frame", {
+			Name = "Dim",
+			Visible = false,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.45,
+		}, window.backdrop)
+
+		-- ---- weather ----
+		local inside = X.make("Frame", {
+			Name = "WeatherInside",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ClipsDescendants = true,
+			ZIndex = 7,
+		}, window.surface)
+		local outside = X.make("Frame", {
+			Name = "WeatherScreen",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ClipsDescendants = true,
+			ZIndex = 2,
+		}, window.backdrop)
+		local particles = {}
+		local random = Random.new()
+		local GLYPH = { Hearts = "♥", Stars = "☆", Leaves = "◆" }
+		function state.buildWeather()
+			for _, particle in ipairs(particles) do
+				particle.object:Destroy()
+			end
+			table.clear(particles)
+			local kind = state.weather
+			if kind == "Off" then
+				return
+			end
+			local whole = state.weatherArea == "Whole screen"
+			local parent = whole and outside or inside
+			local count = math.floor((whole and 70 or 34) * state.weatherAmount)
+			for _ = 1, count do
+				local size = state.weatherSize * random:NextNumber(0.7, 1.4)
+				local object
+				if GLYPH[kind] then
+					object = X.make("TextLabel", {
+						Text = GLYPH[kind],
+						TextSize = math.floor(12 * size),
+						Size = UDim2.fromOffset(16, 16),
+						TextTransparency = 0.35,
+						Theme = { TextColor3 = kind == "Leaves" and "Accent2" or "Accent" },
+					}, parent)
+				else
+					local w, h = 4 * size, 4 * size
+					if kind == "Rain" then
+						w, h = 1, 12 * size
+					elseif kind == "Petals" then
+						w, h = 7 * size, 4 * size
+					end
+					object = X.round(
+						X.make("Frame", {
+							Size = UDim2.fromOffset(w, h),
+							BackgroundTransparency = 0.3,
+							Theme = { BackgroundColor3 = kind == "Snow" and "Text" or "Accent" },
+						}, parent),
+						4
+					)
+				end
+				table.insert(particles, {
+					object = object,
+					x = random:NextNumber(),
+					y = random:NextNumber(),
+					fall = random:NextNumber(0.06, 0.14) * (kind == "Rain" and 5 or 1),
+					sway = random:NextNumber(0, 6.28),
+					spin = (kind == "Petals" or kind == "Leaves") and random:NextNumber(-120, 120) or 0,
+				})
+			end
+		end
+
+		-- ---- cursor ----
+		local pointer = X.icon(window.cursorLayer, "pointer", 18, "Accent", { Visible = false })
+		local hidMouse = false
+		local function restoreMouse()
+			if hidMouse then
+				hidMouse = false
+				X.Input.MouseIconEnabled = true
+			end
+			pointer.Visible = false
+		end
+		scope:Add(restoreMouse)
+
+		-- ---- watermark ----
+		local mark = X.round(
+			X.make("TextLabel", {
+				Name = "Watermark",
+				Visible = false,
+				BackgroundTransparency = 0.08,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, 28),
+				TextSize = 12,
+				Theme = { BackgroundColor3 = "Panel", TextColor3 = "Text" },
+			}, window.noticeLayer),
+			8
+		)
+		X.pad(mark, 10, 0)
+		X.stroke(mark, "Outline")
+		local CORNER = {
+			["Top Left"] = { Vector2.new(0, 0), UDim2.fromOffset(12, 60) },
+			["Top Right"] = { Vector2.new(1, 0), UDim2.new(1, -12, 0, 60) },
+			["Bottom Left"] = { Vector2.new(0, 1), UDim2.new(0, 12, 1, -12) },
+			["Bottom Right"] = { Vector2.new(1, 1), UDim2.new(1, -12, 1, -12) },
+		}
+		local frames, since = 0, os.clock()
+		state.fps, state.ping = 0, nil
+		local function sample()
+			local now = os.clock()
+			state.fps = math.floor(frames / math.max(now - since, 0.001) + 0.5)
+			frames, since = 0, now
+			local ok, ping = pcall(function()
+				return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
+			end)
+			state.ping = ok and math.floor(ping + 0.5) or nil
+			local pingText = state.ping and (state.ping .. " ms") or "-- ms"
+			mark.Text = ("%s  |  %s  |  %d FPS  |  %s"):format(
+				window.title,
+				window.maskedName,
+				state.fps,
+				pingText
+			)
+			mark.Visible = state.watermark
+			local corner = CORNER[state.watermarkAt] or CORNER["Top Right"]
+			mark.AnchorPoint, mark.Position = corner[1], corner[2]
+		end
+		state.sample = sample
+		local alive = true
+		scope:Add(function()
+			alive = false
+		end)
+		task.spawn(function()
+			while alive do
+				local ok, problem = pcall(sample)
+				if not ok then
+					X.report("watermark", problem)
+					return
+				end
+				task.wait(0.5)
+			end
+		end)
+
+		scope:Connect(X.RunService.RenderStepped, function(step)
+			frames += 1
+			step = math.min(tonumber(step) or 0.016, 0.1)
+			dim.Visible = state.dim and window.visible
+			local showCursor = state.cursor and window.visible and X.Input.MouseEnabled == true
+			if showCursor then
+				-- the mouse is measured from the screen corner, the layer from below the top bar
+				local at = X.Input:GetMouseLocation()
+					- game:GetService("GuiService"):GetGuiInset()
+					- window.cursorLayer.AbsolutePosition
+				pointer.Position = UDim2.fromOffset(at.X - 3, at.Y - 2)
+				pointer.Visible = true
+				if X.Input.MouseIconEnabled then
+					X.Input.MouseIconEnabled = false
+					hidMouse = true
+				end
+			elseif pointer.Visible then
+				restoreMouse()
+			end
+			inside.Visible = not state.saver
+			if state.saver then
+				outside.Visible = false
+				return
+			end
+			outside.Visible = window.visible
+			if state.shimmer and state.accentGradient and window.visible then
+				local offset = Vector2.new((os.clock() * 0.6) % 2 - 1, 0)
+				for _, entry in ipairs(fills) do
+					entry.gradient.Offset = offset
+				end
+			end
+			if #particles > 0 then
+				outside.Visible = window.visible
+				if window.visible then
+					local clock = os.clock()
+					for _, particle in ipairs(particles) do
+						particle.y += particle.fall * step
+						if particle.y > 1.03 then
+							particle.y, particle.x = -0.03, random:NextNumber()
+						end
+						particle.object.Position =
+							UDim2.fromScale(particle.x + math.sin(clock + particle.sway) * 0.012, particle.y)
+						if particle.spin ~= 0 then
+							particle.object.Rotation = (clock * particle.spin) % 360
+						end
+					end
+				end
+			end
+		end)
+		return state
+	end
+end

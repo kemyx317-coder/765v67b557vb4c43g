@@ -1,0 +1,115 @@
+# Elements
+
+All elements are created on a section.
+
+## Common to value elements
+
+Toggle, slider, dropdown, input, keybind and color picker take an **id** first and share:
+
+| Option | Meaning |
+|---|---|
+| `Title`, `Description` | Label and tooltip. |
+| `Default` | Starting value. |
+| `Callback(value)` | Runs on change. |
+| `Save = false` | Leave it out of saved files. |
+| `Shortcut = false` | Cannot be pinned or favorited. |
+
+Handles have `.Value`, `:SetValue(value, silent)`, `:OnChanged(fn)` and `:Destroy()`.
+
+## Button
+
+```lua
+local button = section:AddButton({ Title = "Say hello", Callback = function() end, Risky = false })
+button:SetTitle("Hi")
+button:Fire()
+
+section:AddButtonPair({ Title = "Left", Callback = function() end }, { Title = "Right", Callback = function() end })
+```
+
+## Toggle
+
+```lua
+local feature = section:AddToggle("AutoTask", {
+	Title = "Auto task",
+	Default = false,
+	Action = true,
+	Callback = function(on) end,
+})
+feature:AddKeybind("AutoTaskKey", { Title = "Hotkey", Default = "None" })
+```
+
+- `Action = true` marks something that *does* things. **Pause / Stop all** switches it off, it appears in the Island and the running list, and "settings only" config loads never switch it on.
+- `Risky = true` colors it as a warning and keeps it out of pins.
+- `feature:Settings(function(sub) ... end)` adds a gear popout; add elements to `sub`.
+
+## Slider
+
+```lua
+section:AddSlider("Delay", { Title = "Delay", Min = 0, Max = 5, Default = 1.5, Rounding = 1, Suffix = "s" })
+```
+
+`Rounding` is the number of decimals. Users can also type a value.
+
+## Dropdown
+
+```lua
+section:AddDropdown("Mode", { Title = "Mode", Values = { "Nearest", "Lowest" }, Default = "Nearest" })
+
+local several = section:AddDropdown("Several", {
+	Title = "Several",
+	Values = { "Alpha", "Bravo", "Charlie" },
+	Multi = true,
+	Default = { "Alpha" },
+	Callback = function(selected) end, -- { Alpha = true }
+})
+several:SetValues({ "Delta", "Echo" })
+```
+
+| Option | Meaning |
+|---|---|
+| `Multi` | Select several; the value is a set. |
+| `Searchable`, `SearchPlaceholder` | Search box (automatic above 6 entries). |
+| `Display(value)` | Text shown for a value. |
+| `AllowNull` | Clicking the selected entry clears it. |
+| `Retain` | Keep saved names that are not in the list yet. |
+| `Label = false` | No title above the field. |
+
+## Input
+
+```lua
+section:AddInput("Name", { Title = "Name", Placeholder = "type here", MaxLength = 32, Numeric = false })
+```
+
+## Keybind
+
+```lua
+section:AddKeybind("Boost", { Title = "Boost key", Default = "G", Pressed = function(key) end })
+```
+
+`Callback` runs when the bound key changes; `Pressed` runs when it is pressed. Backspace clears, Escape cancels.
+
+## Color picker
+
+```lua
+section:AddColorpicker("Colour", { Title = "Colour", Default = Color3.fromRGB(80, 200, 255) })
+```
+
+## Display elements
+
+```lua
+section:AddDivider("status")
+
+local note = section:AddParagraph({ Title = "Status", Content = "Ready" })
+note:SetValue("Still ready")
+note:SetTitle("State")
+
+local meter = section:AddProgress({ Title = "Cycle" })
+meter:Set(0.5, "halfway")
+
+local tiles = section:AddStats({ "wins", "losses" }, 2)
+tiles:Set("wins", 3)
+
+section:AddWelcome({ Title = "Welcome back", Detail = "v1.0" })
+
+local frame = section:AddPanel(80) -- an empty row for your own content
+```

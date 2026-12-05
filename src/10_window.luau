@@ -1,0 +1,1350 @@
+-- Window shell: sidebar with tab groups, header with search, two card columns, popups,
+-- tooltips, dialogs and notifications.
+do
+	local Window = {}
+	Window.__index = Window
+	X.Window = Window
+
+	local RAISE = 12
+	local SIDEBAR, HEADER = 176, 52
+
+	function X.createWindow(library, options)
+		local self = setmetatable({
+			library = library,
+			options = options,
+			scope = X.scope(),
+			tabs = {},
+			groups = {},
+			sections = {},
+			popups = {},
+			searchable = {},
+			title = options.Title or "Exorion Hub",
+			version = options.Version or options.SubTitle or "",
+			toggleKey = options.ToggleKey or options.MinimizeKey or Enum.KeyCode.RightAlt,
+			scale = 1,
+			userScale = 1,
+			autoScale = options.AutoScale ~= false,
+			visible = true,
+			draggableCards = true,
+			sidebarCollapsed = false,
+			baseSize = Vector2.new(820, 520),
+		}, Window)
+		if options.Size then
+			self.baseSize = Vector2.new(options.Size.X.Offset, options.Size.Y.Offset)
+		end
+		library.building = self -- lets a failed start clean up after itself
+		local scope = self.scope
+
+		local parent = options.Parent
+			or (type(gethui) == "function" and gethui())
+			or X.player:WaitForChild("PlayerGui")
+		local gui = X.make("ScreenGui", {
+			Name = "ExorionUI",
+			ResetOnSpawn = false,
+			ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+			DisplayOrder = 100,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		}, parent)
+		self.gui = gui
+		self.touchLayouts = {}
+		scope:Add(gui)
+
+		-- The main gui stays inside the safe area. Screen-wide shading has nothing
+		-- to press, so it lives in its own gui that also covers the top bar.
+		local backdrop = X.make("ScreenGui", {
+			Name = "ExorionBackdrop",
+			ResetOnSpawn = false,
+			ScreenInsets = Enum.ScreenInsets.None,
+			ClipToDeviceSafeArea = false,
+			SafeAreaCompatibility = Enum.SafeAreaCompatibility.None,
+			DisplayOrder = 99,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		}, parent)
+		self.backdrop = backdrop
+		scope:Add(backdrop)
+
+		local function layer(name, z)
+			return X.make("Frame", {
+				Name = name,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = z,
+			}, gui)
+		end
+		self.backLayer = layer("Back", 1)
+		local root = X.make("Frame", {
+			Name = "Window",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(self.baseSize.X, self.baseSize.Y),
+			ZIndex = 5,
+		}, gui)
+		self.root = root
+		self.Root = root
+		self.popupLayer = layer("Popups", 50)
+		self.modalLayer = layer("Modals", 70)
+		self.noticeLayer = layer("Notices", 80)
+		self.tipLayer = layer("Tips", 90)
+		self.cursorLayer = layer("Cursor", 100)
+		self.uiScale = X.make("UIScale", {}, root)
+
+		local glow = X.make("ImageLabel", {
+			Name = "Glow",
+			Image = "rbxassetid://8992230677",
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(99, 99, 99, 99),
+			Size = UDim2.new(1, 90, 1, 90),
+			Position = UDim2.fromOffset(-45, -45),
+			ImageTransparency = 0.45,
+			ZIndex = 0,
+		}, root)
+		self.glow = glow
+		self.windowGlow = false
+		scope:Add(X.paint(function()
+			glow.ImageColor3 = self.windowGlow and X.colors.Accent or Color3.new(0, 0, 0)
+		end))
+
+		local surface = X.round(
+			X.make("Frame", {
+				Name = "Surface",
+				Size = UDim2.fromScale(1, 1),
+				ClipsDescendants = true,
+				Active = true,
+				Theme = { BackgroundColor3 = "Background" },
+			}, root),
+			12
+		)
+		self.surface = surface
+		local surfaceEdge = X.stroke(surface, "Outline", 0.25)
+		surfaceEdge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+		self.decor = X.make("Frame", {
+			Name = "Decor",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 0,
+		}, surface)
+
+		-- ---- sidebar ----
+		-- it stands a little proud of the window, above and below
+		local sidebar = X.round(
+			X.make("Frame", {
+				Name = "Sidebar",
+				Position = UDim2.fromOffset(0, -RAISE),
+				Size = UDim2.new(0, SIDEBAR, 1, RAISE * 2),
+				Active = true,
+				ZIndex = 6,
+				Theme = { BackgroundColor3 = "Panel" },
+			}, root),
+			16
+		)
+		X.stroke(sidebar, "Outline", 0.2)
+		self.sidebar = sidebar
+		local brand = X.make("TextButton", {
+			Name = "Brand",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 62),
+		}, sidebar)
+		local badge = X.round(
+			X.make("Frame", {
+				Size = UDim2.fromOffset(32, 32),
+				Position = UDim2.fromOffset(14, 15),
+				Theme = { BackgroundColor3 = "Element" },
+			}, brand),
+			10
+		)
+		self.brandImage = X.make("ImageLabel", {
+			Size = UDim2.new(1, -4, 1, -4),
+			Position = UDim2.fromOffset(2, 2),
+			ScaleType = Enum.ScaleType.Fit,
+		}, badge)
+		local letter = X.make("TextLabel", {
+			Text = self.title:sub(1, 1):upper(),
+			TextSize = 17,
+			Weight = Enum.FontWeight.Bold,
+			Size = UDim2.fromScale(1, 1),
+			Theme = { TextColor3 = "Accent" },
+		}, badge)
+		self.logo = options.Logo or (X.logo and X.logo.asset()) or nil
+		function self:SetIcon(source)
+			local image = source or self.logo
+			self.brandImage.Image = image or ""
+			letter.Visible = not image
+		end
+		self:SetIcon(nil)
+		self.brandText = X.make("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(56, 14),
+			Size = UDim2.new(1, -62, 0, 34),
+		}, brand)
+		X.make("TextLabel", {
+			Text = self.title,
+			TextSize = 15,
+			Weight = Enum.FontWeight.Bold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Size = UDim2.new(1, 0, 0, 18),
+			Theme = { TextColor3 = "Text" },
+		}, self.brandText)
+		X.make("TextLabel", {
+			Text = self.version,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(0, 18),
+			Size = UDim2.new(1, 0, 0, 15),
+			Theme = { TextColor3 = "DimText" },
+		}, self.brandText)
+
+		local tabList = X.make("ScrollingFrame", {
+			Name = "Tabs",
+			Position = UDim2.fromOffset(8, 66),
+			Size = UDim2.new(1, -12, 1, -134),
+			CanvasSize = UDim2.fromOffset(0, 0),
+			ScrollBarImageTransparency = 0.5,
+			Theme = { ScrollBarImageColor3 = "Outline" },
+		}, sidebar)
+		self.tabList = tabList
+		local tabLayout = X.list(tabList, 2)
+		scope:Connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+			tabList.CanvasSize = UDim2.fromOffset(0, tabLayout.AbsoluteContentSize.Y / self.scale + 6)
+		end)
+		X.make("Frame", {
+			Size = UDim2.new(1, -24, 0, 1),
+			Position = UDim2.new(0, 12, 1, -62),
+			Theme = { BackgroundColor3 = "Outline" },
+		}, sidebar)
+
+		local footer = options.Footer or {}
+		local profile = X.make("TextButton", {
+			Name = "Profile",
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 0, 1, -58),
+			Size = UDim2.new(1, 0, 0, 54),
+		}, sidebar)
+		local face = X.round(
+			X.make("ImageLabel", {
+				BackgroundTransparency = 0,
+				Size = UDim2.fromOffset(32, 32),
+				Position = UDim2.fromOffset(14, 11),
+				Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(X.player.UserId) .. "&w=150&h=150",
+				Theme = { BackgroundColor3 = "Element" },
+			}, profile),
+			16
+		)
+		self.face = face
+		local name = X.player.Name
+		self.maskedName = name:sub(1, 2) .. string.rep("*", math.max(3, #name - 2))
+		self.profileText = X.make("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(54, 10),
+			Size = UDim2.new(1, -60, 0, 34),
+		}, profile)
+		local who = X.make("TextLabel", {
+			Text = footer.Name or self.maskedName,
+			Weight = Enum.FontWeight.Medium,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Size = UDim2.new(1, 0, 0, 17),
+			Theme = { TextColor3 = "Text" },
+		}, self.profileText)
+		self.realName = self.maskedName
+		self.identity = {}
+		self:TrackIdentity(who, face)
+		local detail = X.make("TextLabel", {
+			RichText = true,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(0, 17),
+			Size = UDim2.new(1, 0, 0, 16),
+			Theme = { TextColor3 = "DimText" },
+		}, self.profileText)
+		scope:Add(X.paint(function()
+			detail.Text = ('%s <font color="#%s">%s</font>'):format(
+				footer.Label or "Plan:",
+				X.colors.Accent:ToHex(),
+				footer.Value or "Free"
+			)
+		end))
+		scope:Connect(profile.Activated, function()
+			X.call("footer", footer.Callback)
+		end)
+
+		-- ---- header ----
+		local header = X.make("TextButton", {
+			Name = "Header",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(SIDEBAR, 0),
+			Size = UDim2.new(1, -SIDEBAR, 0, HEADER),
+			ZIndex = 2,
+		}, surface)
+		self.header = header
+		local crumb = X.make("TextLabel", {
+			Name = "Breadcrumb",
+			RichText = true,
+			TextSize = 15,
+			Weight = Enum.FontWeight.Bold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(14, 0),
+			Size = UDim2.new(1, -260, 0, HEADER),
+			Theme = { TextColor3 = "Text" },
+		}, header)
+		self.crumb = crumb
+		scope:Add(X.paint(function()
+			self:_crumb()
+		end))
+
+		local function windowButton(name2, icon, right, action)
+			local button = X.round(
+				X.make("TextButton", {
+					Name = name2,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -right, 0, HEADER / 2),
+					Size = UDim2.fromOffset(30, 30),
+					Theme = { BackgroundColor3 = "Panel" },
+				}, header),
+				8
+			)
+			X.icon(button, icon, 14, "DimText", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			})
+			self:TrackTouch(button, function(extra)
+				local size = extra or 30
+				local offset = right == 12 and 12 or size + 18
+				button.Size = UDim2.fromOffset(size, size)
+				button.Position = UDim2.new(1, -offset, 0, (self.headingHeight or HEADER) / 2)
+			end)
+			X.ripple(scope, button)
+			scope:Connect(button.MouseEnter, function()
+				X.fade(button, "BackgroundColor3", "Hover", 0.15)
+			end)
+			scope:Connect(button.MouseLeave, function()
+				X.fade(button, "BackgroundColor3", "Panel", 0.25)
+			end)
+			scope:Connect(button.Activated, action)
+			return button
+		end
+		windowButton("Close", "x", 12, function()
+			self:Dialog({
+				Title = "Unload " .. self.title,
+				Content = "Stop all features and close the interface?",
+				Buttons = {
+					{ Title = "Cancel" },
+					{
+						Title = "Unload",
+						Callback = function()
+							library:Destroy()
+						end,
+					},
+				},
+			})
+		end)
+		windowButton("Minimize", "minus", 48, function()
+			self:SetVisible(false)
+		end)
+
+		local searchBox = X.round(
+			X.make("Frame", {
+				Name = "Search",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -88, 0.5, 0),
+				Size = UDim2.fromOffset(150, 30),
+				Theme = { BackgroundColor3 = "Panel" },
+			}, header),
+			8
+		)
+		X.icon(searchBox, "search", 14, "DimText", { Position = UDim2.fromOffset(10, 8) })
+		local search = X.make("TextBox", {
+			PlaceholderText = "Find a control…",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(32, 0),
+			Size = UDim2.new(1, -38, 1, 0),
+			Theme = { TextColor3 = "Text", PlaceholderColor3 = "DimText" },
+		}, searchBox)
+		self.search = search
+		self.searchIcon = searchBox
+		X.make("Frame", {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 12, 1, 0),
+			Size = UDim2.new(1, -24, 0, 1),
+			BackgroundTransparency = 0.36,
+			Theme = { BackgroundColor3 = "Outline" },
+		}, header)
+
+		self.pages = X.make("Frame", {
+			Name = "Pages",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(SIDEBAR + 12, HEADER),
+			Size = UDim2.new(1, -SIDEBAR - 20, 1, -HEADER - 8),
+			ClipsDescendants = true,
+			ZIndex = 1,
+		}, surface)
+
+		self:_buildSearch(searchBox)
+		self:_buildTooltip()
+		self:_buildNotices()
+		self:_buildRestore()
+		self:_buildResize()
+
+		-- drag by the header or the brand block
+		for _, handle in ipairs({ header, brand }) do
+			local origin
+			X.drag(scope, handle, function(input)
+				if searchBox.Visible and X.inside(searchBox, input.Position) then
+					return false
+				end
+				origin = self.position
+				self:ClosePopups()
+			end, function(delta)
+				self:SetPosition(origin + Vector2.new(delta.X, delta.Y))
+			end)
+		end
+
+		scope:Connect(X.Input.InputBegan, function(input, processed)
+			self:_input(input, processed)
+		end)
+		scope:Connect(X.RunService.RenderStepped, function()
+			self:_follow()
+		end)
+		local camera = workspace.CurrentCamera
+		if camera then
+			scope:Connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
+				self:Fit()
+			end)
+		end
+		scope:Connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function()
+			self:Fit()
+		end)
+		self:Fit(true)
+		return self
+	end
+
+	function Window:Viewport()
+		local safe = self.gui and self.gui.AbsoluteSize
+		if safe and safe.X > 0 and safe.Y > 0 then
+			return safe
+		end
+		local camera = workspace.CurrentCamera
+		return camera and camera.ViewportSize or Vector2.new(1280, 720)
+	end
+
+	-- every place that shows who is playing registers here
+	function Window:TrackIdentity(label, face)
+		table.insert(self.identity, { label = label, face = face, text = label.Text })
+		if self.library.Streamer then
+			label.Text = "Hidden"
+			face.ImageTransparency = 1
+		end
+	end
+
+	function Window:SetStreamer(on)
+		on = on == true
+		self.library.Streamer = on
+		self.maskedName = on and "Hidden" or self.realName
+		for _, entry in ipairs(self.identity) do
+			entry.label.Text = on and "Hidden" or entry.text
+			entry.face.ImageTransparency = on and 1 or 0
+		end
+		local input = self.webhookInput
+		if input then
+			for _, object in ipairs(input.Frame:GetDescendants()) do
+				if object:IsA("TextBox") then
+					object.TextTransparency = on and 1 or 0
+				end
+			end
+		end
+	end
+
+	-- the open menu has the screen to itself, unless the user prefers otherwise
+	function Window:Covered()
+		return self.hideOverlays == true and self.visible and self.ready == true
+	end
+
+	function Window:RefreshOverlays()
+		if self.dashboard and self.dashboard.Refresh then
+			self.dashboard.Refresh()
+		end
+		if self.island then
+			self.island.Refresh()
+		end
+	end
+
+	function Window:IsNarrow()
+		local view = self:Viewport()
+		return view.X < 720 or (X.Input.TouchEnabled == true and math.min(view.X, view.Y) < 600)
+	end
+
+	function Window:TouchTarget()
+		local view = self:Viewport()
+		if view.X < 620 or (X.Input.TouchEnabled == true and self:IsNarrow()) then
+			return math.ceil(44 / self.scale)
+		end
+		return nil
+	end
+
+	function Window:TrackTouch(object, layout)
+		self.touchLayouts[object] = layout
+		object.Destroying:Connect(function()
+			self.touchLayouts[object] = nil
+		end)
+		layout(self:TouchTarget())
+	end
+
+	function Window:SetPosition(at)
+		local view = self:Viewport()
+		local width = self.root.Size.X.Offset * self.scale
+		local height = self.root.Size.Y.Offset * self.scale
+		local x = math.clamp(at.X, 0, math.max(0, view.X - width))
+		local raise = RAISE * self.scale
+		local y = math.clamp(at.Y, raise, math.max(raise, view.Y - height - raise))
+		self.position = Vector2.new(x, y)
+		self.root.Position = UDim2.fromOffset(x, y)
+	end
+
+	function Window:Fit(center)
+		local view = self:Viewport()
+		local narrow = self:IsNarrow()
+		local size = self.size or self.baseSize
+		if narrow then
+			size = Vector2.new(math.min(size.X, view.X - 16), math.min(size.Y, view.Y - 16 - RAISE * 2))
+		end
+		local scale = self.userScale
+		if self.autoScale and not narrow then
+			scale *= math.clamp(view.Y / 980, 1, 1.5)
+		end
+		scale = math.max(0.4, math.min(scale, (view.X - 16) / size.X, (view.Y - 16) / (size.Y + RAISE * 2)))
+		self.scale = scale
+		X.stopMotion(self.uiScale)
+		self.uiScale.Scale = scale
+		self.root.Size = UDim2.fromOffset(size.X, size.Y)
+		self:_layout()
+		if center or not self.position then
+			self:SetPosition((view - size * scale) / 2)
+		else
+			self:SetPosition(self.position)
+		end
+		if self.restoreAt then
+			self:_placeRestore(self.restoreAt)
+		end
+		self:ClosePopups()
+	end
+
+	function Window:_layout()
+		local width = self.root.Size.X.Offset
+		local icons = self.sidebarCollapsed or width < 560
+		local side = icons and 60 or SIDEBAR
+		self.sidebarWidth = side
+		self.sidebar.Size = UDim2.new(0, side, 1, RAISE * 2)
+		self.header.Position = UDim2.fromOffset(side, 0)
+		local touch = self:TouchTarget()
+		local headingHeight = math.max(HEADER, touch and touch + 8 or 0)
+		self.headingHeight = headingHeight
+		local compact = width - side <= 330 or touch ~= nil
+		local searchHeight = touch or 32
+		local headerHeight = compact and headingHeight + searchHeight + 6 or headingHeight
+		self.header.Size = UDim2.new(1, -side, 0, headerHeight)
+		self.pages.Position = UDim2.fromOffset(side + 12, headerHeight + 8)
+		self.pages.Size = UDim2.new(1, -side - 20, 1, -headerHeight - 16)
+		self.brandText.Visible = not icons
+		self.profileText.Visible = not icons
+		local search = self.searchIcon
+		if compact then
+			search.Position = UDim2.new(1, -12, 0, headingHeight + searchHeight / 2)
+			search.Size = UDim2.new(1, -24, 0, searchHeight)
+		else
+			search.Position = UDim2.new(1, -88, 0, HEADER / 2)
+			search.Size = UDim2.fromOffset(150, 30)
+		end
+		self.crumb.Size =
+			UDim2.new(1, touch and -2 * touch - 38 or (compact and -100 or -260), 0, headingHeight)
+		for object, resize in pairs(self.touchLayouts) do
+			if object.Parent then
+				resize(touch)
+			end
+		end
+		for _, tab in ipairs(self.tabs) do
+			tab.label.Visible = not icons
+		end
+		for _, group in pairs(self.groups) do
+			group.header.Visible = not icons
+			self:_groupVisible(group)
+		end
+		for _, tab in ipairs(self.tabs) do
+			tab:_arrange()
+		end
+	end
+
+	function Window:SetSidebarCollapsed(collapsed)
+		self.sidebarCollapsed = collapsed == true
+		self:_layout()
+	end
+
+	function Window:SetScale(value)
+		self.userScale = math.clamp(value, 0.6, 1.6)
+		self:Fit()
+	end
+
+	function Window:_buildResize()
+		local grip = X.resizeGrip(self.surface, "ResizeGrip")
+		local origin
+		X.drag(self.scope, grip, function()
+			if self:IsNarrow() then
+				return false
+			end
+			origin = Vector2.new(self.root.Size.X.Offset, self.root.Size.Y.Offset)
+			self:ClosePopups()
+		end, function(delta)
+			local view = self:Viewport()
+			self.size = Vector2.new(
+				math.clamp(origin.X + delta.X / self.scale, 460, math.max(460, view.X / self.scale)),
+				math.clamp(origin.Y + delta.Y / self.scale, 340, math.max(340, view.Y / self.scale))
+			)
+			self.root.Size = UDim2.fromOffset(self.size.X, self.size.Y)
+			self:_layout()
+		end)
+		self.grip = grip
+	end
+
+	-- ---- visibility ----
+	function Window:_placeRestore(at)
+		local view = self:Viewport()
+		self.restoreAt = Vector2.new(
+			math.clamp(at.X, 4, math.max(4, view.X - 50)),
+			math.clamp(at.Y, 4, math.max(4, view.Y - 50))
+		)
+		self.restore.AnchorPoint = Vector2.zero
+		self.restore.Position = UDim2.fromOffset(self.restoreAt.X, self.restoreAt.Y)
+	end
+
+	function Window:_buildRestore()
+		local button = X.round(
+			X.make("TextButton", {
+				Name = "Restore",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -12, 0.5, 0),
+				Size = UDim2.fromOffset(46, 46),
+				Visible = false,
+				Theme = { BackgroundColor3 = "Panel" },
+			}, self.noticeLayer),
+			23
+		)
+		X.stroke(button, "Accent", 0.35, 1.5)
+		if self.logo then
+			X.make("ImageLabel", {
+				Image = self.logo,
+				ScaleType = Enum.ScaleType.Fit,
+				Size = UDim2.fromScale(0.65, 0.65),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			}, button)
+		else
+			X.icon(button, "menu", 20, "Accent", { Position = UDim2.fromOffset(13, 13) })
+		end
+		self.restore = button
+		self.restorePop = X.make("UIScale", {}, button)
+		self.mobileButton = false
+		local origin, moved
+		X.drag(self.scope, button, function()
+			origin, moved = button.AbsolutePosition - self.noticeLayer.AbsolutePosition, false
+		end, function(delta)
+			if delta.Magnitude > 6 then
+				moved = true
+				self:_placeRestore(origin + Vector2.new(delta.X, delta.Y))
+			end
+		end)
+		self.scope:Connect(button.Activated, function()
+			if not moved then
+				self:Toggle()
+			end
+			moved = false
+		end)
+	end
+
+	function Window:SetMobileButton(always)
+		self.mobileButton = always == true
+		self.restore.Visible = self.mobileButton and not self.visible
+	end
+
+	function Window:SetVisible(visible)
+		local opening = visible == true and not self.visible
+		self.visible = visible == true
+		self.root.Visible = self.visible
+		if opening and self.ready and not X.instant then
+			self.uiScale.Scale = self.scale * 0.9
+			X.tween(self.uiScale, 0.34, { Scale = self.scale }, Enum.EasingStyle.Back)
+		end
+		if not self.visible then
+			self:ClosePopups()
+			self.search:ReleaseFocus()
+			if self.cancelThemePreview then
+				self.cancelThemePreview()
+			end
+		end
+		self.restore.Visible = self.mobileButton and not self.visible
+		if self.restore.Visible then
+			X.pop(self.restorePop, 0.3, 1, 0.45)
+		end
+		if self.ready and self.hideOverlays then
+			self:RefreshOverlays()
+		end
+		if self.onVisible then
+			self.onVisible(self.visible)
+		end
+	end
+
+	function Window:Toggle()
+		self:SetVisible(not self.visible)
+	end
+	Window.Minimize = Window.Toggle
+
+	function Window:_input(input, processed)
+		if X.isPress(input) then
+			self:_pressOutside(input.Position)
+			return
+		end
+		if input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Escape and not self.capturing then
+			local top = self.popups[#self.popups]
+			if top then
+				self:ClosePopup(top.frame)
+			end
+			return
+		end
+		if X.Input:GetFocusedTextBox() or self.capturing then
+			return
+		end
+		local control = X.Input:IsKeyDown(Enum.KeyCode.LeftControl)
+			or X.Input:IsKeyDown(Enum.KeyCode.RightControl)
+		if control and input.KeyCode == Enum.KeyCode.K and self.visible then
+			self.search:CaptureFocus()
+		elseif self.toggleKey and input.KeyCode == self.toggleKey and not (processed and self.modal) then
+			self:Toggle()
+		end
+	end
+
+	-- ---- popups: persistent frames shown in a screen layer, one chain at a time ----
+	function Window:IsOpen(frame)
+		for _, popup in ipairs(self.popups) do
+			if popup.frame == frame then
+				return true
+			end
+		end
+		return false
+	end
+
+	function Window:OpenPopup(anchor, frame, options)
+		options = options or {}
+		-- keep only the popups the new anchor lives in (a dropdown inside a gear popout)
+		for index = #self.popups, 1, -1 do
+			if not anchor:IsDescendantOf(self.popups[index].frame) then
+				self:ClosePopup(self.popups[index].frame)
+			end
+		end
+		local popup = { frame = frame, anchor = anchor, options = options }
+		table.insert(self.popups, popup)
+		frame.Parent = self.popupLayer
+		frame.ZIndex = #self.popups
+		local scale = frame:FindFirstChildOfClass("UIScale") or X.make("UIScale", {}, frame)
+		scale.Scale = self.scale
+		frame.Visible = true
+		self:_place(popup)
+		X.pop(scale, 0.88, self.scale, 0.26)
+		if not X.instant then
+			frame.BackgroundTransparency = 0.28
+			X.tween(frame, 0.15, { BackgroundTransparency = 0 })
+		end
+	end
+
+	function Window:ClosePopup(frame)
+		for index = #self.popups, 1, -1 do
+			local popup = self.popups[index]
+			table.remove(self.popups, index)
+			popup.frame.Visible = false
+			if popup.options.closed then
+				popup.options.closed()
+			end
+			if popup.frame == frame then
+				return
+			end
+		end
+	end
+
+	function Window:ClosePopups()
+		local first = self.popups[1]
+		if first then
+			self:ClosePopup(first.frame)
+		end
+		if self.hideTip then
+			self.hideTip()
+		end
+	end
+
+	function Window:_place(popup)
+		local anchor, frame = popup.anchor, popup.frame
+		local origin = self.popupLayer.AbsolutePosition
+		local at, size = anchor.AbsolutePosition - origin, anchor.AbsoluteSize
+		local view = self:Viewport()
+		local scale = self.scale
+		local width = math.min(popup.options.width or size.X / scale, math.max(1, (view.X - 12) / scale))
+		local height = frame.Size.Y.Offset
+		if frame.Size.X.Offset ~= width then
+			frame.Size = UDim2.fromOffset(width, height)
+		end
+		local x = math.clamp(at.X + size.X - width * scale, 6, math.max(6, view.X - width * scale - 6))
+		local y = at.Y + size.Y + 4
+		if y + height * scale > view.Y - 6 then
+			y = at.Y - height * scale - 4
+		end
+		y = math.clamp(y, 6, math.max(6, view.Y - height * scale - 6))
+		frame.Position = UDim2.fromOffset(x, y)
+	end
+
+	function Window:_follow()
+		for _, popup in ipairs(self.popups) do
+			if not X.shown(popup.anchor) then
+				self:ClosePopup(popup.frame)
+				return
+			end
+			self:_place(popup)
+		end
+	end
+
+	function Window:_pressOutside(point)
+		for index = #self.popups, 1, -1 do
+			local popup = self.popups[index]
+			if X.inside(popup.frame, point) or X.inside(popup.anchor, point) then
+				return
+			end
+			self:ClosePopup(popup.frame)
+		end
+	end
+
+	function X.popupFrame(window, width, height)
+		local frame = X.round(
+			X.make("TextButton", {
+				Name = "Popup",
+				Visible = false,
+				Size = UDim2.fromOffset(width, height),
+				Theme = { BackgroundColor3 = "Element" },
+			}, window.popupLayer),
+			8
+		)
+		X.stroke(frame, "Outline")
+		return frame
+	end
+
+	-- ---- tooltip ----
+	function Window:_buildTooltip()
+		local tip = X.round(
+			X.make("TextLabel", {
+				Visible = false,
+				BackgroundTransparency = 0,
+				AutomaticSize = Enum.AutomaticSize.XY,
+				TextSize = 12,
+				Theme = { BackgroundColor3 = "Panel", TextColor3 = "Text" },
+			}, self.tipLayer),
+			6
+		)
+		X.pad(tip, 9, 6)
+		X.stroke(tip, "Outline")
+		local owner, pending = nil, 0
+		self.hideTip = function()
+			pending += 1
+			owner = nil
+			tip.Visible = false
+		end
+		function self:Tooltip(object, text)
+			if not text or text == "" then
+				return
+			end
+			local function show(delay)
+				self.hideTip()
+				owner = object
+				local ticket = pending
+				task.delay(delay, function()
+					if ticket ~= pending or owner ~= object or not X.shown(object) then
+						return
+					end
+					local at = object.AbsolutePosition - self.tipLayer.AbsolutePosition
+					tip.Text = text
+					tip.Position = UDim2.fromOffset(at.X + 12, at.Y + object.AbsoluteSize.Y + 2)
+					tip.Visible = true
+				end)
+			end
+			self.scope:Connect(object.MouseEnter, function()
+				show(0.45)
+			end)
+			self.scope:Connect(object.MouseLeave, self.hideTip)
+			if object:IsA("GuiButton") then
+				self.scope:Connect(object.TouchLongPress, function()
+					show(0)
+					task.delay(2.5, self.hideTip)
+				end)
+			end
+		end
+	end
+
+	-- ---- notifications ----
+	function Window:_buildNotices()
+		local stack = X.make("Frame", {
+			Name = "Stack",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -14, 1, -14),
+			Size = UDim2.new(0, 280, 1, -28),
+		}, self.noticeLayer)
+		X.list(stack, 8, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
+		local live, order = {}, 0
+		function self:Notify(config)
+			if self.scope.dead then
+				return nil
+			end
+			order += 1
+			local card = X.round(
+				X.make("TextButton", {
+					Name = "Notice",
+					LayoutOrder = order,
+					AutomaticSize = Enum.AutomaticSize.Y,
+					Size = UDim2.new(1, 0, 0, 0),
+					Theme = { BackgroundColor3 = "Panel" },
+				}, stack),
+				9
+			)
+			X.stroke(card, "Outline")
+			X.pad(card, 14, 10)
+			X.list(card, 3)
+			X.make("TextLabel", {
+				Text = tostring(config.Title or self.title),
+				Weight = Enum.FontWeight.Bold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.new(1, 0, 0, 16),
+				LayoutOrder = 1,
+				Theme = { TextColor3 = "Accent" },
+			}, card)
+			X.make("TextLabel", {
+				Text = tostring(config.Content or ""),
+				TextSize = 12,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.new(1, 0, 0, 15),
+				LayoutOrder = 2,
+				Theme = { TextColor3 = "Text" },
+			}, card)
+			local notice = {}
+			function notice:Close()
+				local index = table.find(live, notice)
+				if index then
+					table.remove(live, index)
+					card:Destroy()
+				end
+			end
+			table.insert(live, notice)
+			while #live > 5 do
+				live[1]:Close()
+			end
+			card.Activated:Connect(function()
+				notice:Close()
+			end)
+			task.delay(config.Duration or 4, function()
+				notice:Close()
+			end)
+			return notice
+		end
+	end
+
+	-- ---- dialog ----
+	function Window:Dialog(config)
+		if self.modal or self.scope.dead then
+			return nil
+		end
+		self:ClosePopups()
+		local shade = X.make("TextButton", {
+			Name = "Shade",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Modal = true,
+		}, self.modalLayer)
+		local veil = X.make("Frame", {
+			Name = "ModalDim",
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 3,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.45,
+		}, self.backdrop)
+		self.modal = shade
+		local box = X.round(
+			X.make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.fromOffset(math.min(340, self:Viewport().X - 30), 0),
+				Theme = { BackgroundColor3 = "Panel" },
+			}, shade),
+			12
+		)
+		X.stroke(box, "Outline")
+		X.pad(box, 16)
+		X.pop(X.make("UIScale", {}, box), 0.82)
+		if not X.instant then
+			veil.BackgroundTransparency = 1
+			X.tween(veil, 0.25, { BackgroundTransparency = 0.45 })
+		end
+		X.list(box, 10)
+		X.make("TextLabel", {
+			Text = config.Title or "Confirm",
+			TextSize = 16,
+			Weight = Enum.FontWeight.Bold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, 0, 0, 20),
+			LayoutOrder = 1,
+			Theme = { TextColor3 = "Text" },
+		}, box)
+		X.make("TextLabel", {
+			Text = config.Content or "",
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 16),
+			LayoutOrder = 2,
+			Theme = { TextColor3 = "DimText" },
+		}, box)
+		local row = X.make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 32),
+			LayoutOrder = 3,
+		}, box)
+		self:TrackTouch(row, function(touch)
+			row.Size = UDim2.new(1, 0, 0, touch and 44 or 32)
+			box.Size = UDim2.fromOffset(math.max(1, math.min(340, self:Viewport().X - 30)), 0)
+		end)
+		local buttons = config.Buttons or { { Title = "OK" } }
+		local dialog = {}
+		function dialog.Close()
+			if self.modal == shade then
+				self.modal = nil
+			end
+			shade:Destroy()
+			veil:Destroy()
+		end
+		for index, entry in ipairs(buttons) do
+			local primary = index == #buttons
+			local button = X.round(
+				X.make("TextButton", {
+					Name = entry.Title,
+					Text = entry.Title,
+					Weight = Enum.FontWeight.Medium,
+					Position = UDim2.new((index - 1) / #buttons, index > 1 and 4 or 0, 0, 0),
+					Size = UDim2.new(1 / #buttons, #buttons > 1 and -4 or 0, 1, 0),
+					Theme = {
+						BackgroundColor3 = primary and "Accent" or "Element",
+						TextColor3 = primary and "Background" or "Text",
+					},
+				}, row),
+				7
+			)
+			X.ripple(self.scope, button)
+			button.Activated:Connect(function()
+				dialog.Close()
+				X.call("dialog", entry.Callback)
+			end)
+		end
+		return dialog
+	end
+
+	-- ---- tabs and groups ----
+	function Window:_groupVisible(group)
+		local icons = (self.sidebarWidth or SIDEBAR) < 100
+		for _, tab in ipairs(group.tabs) do
+			tab.button.Visible = icons or group.open
+		end
+		group.chevron.Image = X.iconId(group.open and "chevron-down" or "chevron-right")
+	end
+
+	function Window:_group(name)
+		local group = self.groups[name]
+		if group then
+			return group
+		end
+		self.groupCount = (self.groupCount or 0) + 1
+		local order = (name == "Settings" or name == "Other") and 900 or self.groupCount
+		group = { name = name, open = true, tabs = {}, order = order * 1000 }
+		group.header = X.make("TextButton", {
+			Name = "Group_" .. name,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -4, 0, 28),
+			LayoutOrder = group.order,
+		}, self.tabList)
+		X.make("TextLabel", {
+			Text = name,
+			TextSize = 12,
+			Weight = Enum.FontWeight.Medium,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(10, 2),
+			Size = UDim2.new(1, -34, 1, 0),
+			Theme = { TextColor3 = "DimText" },
+		}, group.header)
+		group.chevron = X.icon(group.header, "chevron-down", 12, "DimText", {
+			Position = UDim2.new(1, -20, 0.5, -5),
+		})
+		self.scope:Connect(group.header.Activated, function()
+			self:ClosePopups()
+			group.open = not group.open
+			self:_groupVisible(group)
+		end)
+		self.groups[name] = group
+		return group
+	end
+
+	function Window:_crumb()
+		local tab = self.selected
+		if not tab then
+			self.crumb.Text = ""
+			return
+		end
+		local function escape(text)
+			return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+		end
+		self.crumb.Text = ('<font color="#%s">%s</font>  ›  %s'):format(
+			X.colors.Accent:ToHex(),
+			escape(tab.group.name),
+			escape(tab.title)
+		)
+	end
+
+	function Window:AddTab(config)
+		local group = self:_group(config.Group or "Main")
+		local tab = setmetatable({
+			window = self,
+			title = config.Title,
+			Name = config.Title,
+			group = group,
+			sections = {},
+		}, X.Tab)
+		table.insert(self.tabs, tab)
+		table.insert(group.tabs, tab)
+		tab.index = #self.tabs
+		tab.button = X.round(
+			X.make("TextButton", {
+				Name = "Tab_" .. config.Title,
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -4, 0, 32),
+				LayoutOrder = group.order + #group.tabs,
+				Theme = { BackgroundColor3 = "Element" },
+			}, self.tabList),
+			8
+		)
+		tab.marker = X.round(
+			X.make("Frame", {
+				Visible = false,
+				Size = UDim2.fromOffset(3, 18),
+				Position = UDim2.fromOffset(0, 7),
+				Theme = { BackgroundColor3 = "Accent" },
+			}, tab.button),
+			2
+		)
+		tab.icon =
+			X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 8) })
+		self:TrackTouch(tab.button, function(touch)
+			local height = touch or 32
+			tab.button.Size = UDim2.new(1, -4, 0, height)
+			tab.marker.Position = UDim2.fromOffset(0, (height - 18) / 2)
+			tab.icon.Position = UDim2.fromOffset(13, (height - 16) / 2)
+		end)
+		tab.label = X.make("TextLabel", {
+			Text = config.Title,
+			Weight = Enum.FontWeight.Medium,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(38, 0),
+			Size = UDim2.new(1, -42, 1, 0),
+			Theme = { TextColor3 = "DimText" },
+		}, tab.button)
+		tab:_page()
+		X.ripple(self.scope, tab.button)
+		self.scope:Connect(tab.button.Activated, function()
+			self:SelectTab(tab)
+		end)
+		self.scope:Connect(tab.button.MouseEnter, function()
+			if self.selected ~= tab then
+				X.tween(tab.button, 0.15, { BackgroundTransparency = 0.5 })
+			end
+		end)
+		self.scope:Connect(tab.button.MouseLeave, function()
+			if self.selected ~= tab then
+				X.tween(tab.button, 0.15, { BackgroundTransparency = 1 })
+			end
+		end)
+		self:_layout()
+		if not self.selected then
+			self:SelectTab(tab, true)
+		end
+		return tab
+	end
+
+	function Window:SelectTab(which, instant)
+		local tab = type(which) == "number" and self.tabs[which] or which
+		if type(tab) ~= "table" or not table.find(self.tabs, tab) then
+			return false
+		end
+		self:ClosePopups()
+		local previous = self.selected
+		if previous == self.SettingsTab and previous ~= tab and self.cancelThemePreview then
+			self.cancelThemePreview()
+		end
+		self.selected = tab
+		for _, other in ipairs(self.tabs) do
+			local on = other == tab
+			other.page.Visible = on
+			other.marker.Visible = on
+			X.stopMotion(other.button)
+			other.button.BackgroundTransparency = on and 0.2 or 1
+			X.bind(other.label, "TextColor3", on and "Text" or "DimText")
+			X.bind(other.icon, "ImageColor3", on and "Accent" or "DimText")
+		end
+		if not tab.group.open then
+			tab.group.open = true
+			self:_groupVisible(tab.group)
+		end
+		self:_crumb()
+		tab:_arrange()
+		if previous ~= tab and not instant then
+			tab.marker.Size = UDim2.fromOffset(3, 0)
+			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Back)
+			if not X.instant then
+				for index, section in ipairs(tab.sections) do
+					section.popScale.Scale = 0.9
+					task.delay((index - 1) * 0.05, function()
+						X.tween(section.popScale, 0.38, { Scale = 1 }, Enum.EasingStyle.Back)
+					end)
+				end
+			end
+			tab.page.Position = UDim2.fromOffset(0, 10)
+			X.tween(tab.page, 0.22, { Position = UDim2.fromOffset(0, 0) })
+		else
+			tab.page.Position = UDim2.fromOffset(0, 0)
+		end
+		return true
+	end
+
+	-- ---- search ----
+	function Window:_buildSearch(box)
+		local popup = X.popupFrame(self, 260, 40)
+		local results = X.make("ScrollingFrame", {
+			Position = UDim2.fromOffset(4, 4),
+			Size = UDim2.new(1, -8, 1, -8),
+			CanvasSize = UDim2.fromOffset(0, 0),
+		}, popup)
+		X.list(results, 2)
+		local function build()
+			for _, child in ipairs(results:GetChildren()) do
+				if not child:IsA("UIListLayout") then
+					child:Destroy()
+				end
+			end
+			local query = self.search.Text:lower()
+			if query == "" then
+				self:ClosePopup(popup)
+				return
+			end
+			local count = 0
+			for _, entry in ipairs(self.searchable) do
+				local text = (entry.title .. " " .. entry.section.title .. " " .. entry.section.tab.title):lower()
+				if text:find(query, 1, true) and entry.row.Parent then
+					count += 1
+					local row = X.round(
+						X.make("TextButton", {
+							LayoutOrder = count,
+							Size = UDim2.new(1, -4, 0, 38),
+							Theme = { BackgroundColor3 = "Panel" },
+						}, results),
+						6
+					)
+					X.make("TextLabel", {
+						Text = entry.title,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+						Position = UDim2.fromOffset(9, 3),
+						Size = UDim2.new(1, -14, 0, 17),
+						Theme = { TextColor3 = "Text" },
+					}, row)
+					X.make("TextLabel", {
+						Text = entry.section.tab.title .. " › " .. entry.section.title,
+						TextSize = 11,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+						Position = UDim2.fromOffset(9, 20),
+						Size = UDim2.new(1, -14, 0, 14),
+						Theme = { TextColor3 = "DimText" },
+					}, row)
+					row.Activated:Connect(function()
+						self:ClosePopups()
+						self.search.Text = ""
+						self.search:ReleaseFocus()
+						self:Reveal(entry)
+					end)
+					if count >= 30 then
+						break
+					end
+				end
+			end
+			if count == 0 then
+				X.make("TextLabel", {
+					Text = "Nothing found",
+					Size = UDim2.new(1, 0, 0, 32),
+					Theme = { TextColor3 = "DimText" },
+				}, results)
+			end
+			results.CanvasSize = UDim2.fromOffset(0, math.max(1, count) * 40)
+			popup.Size = UDim2.fromOffset(260, math.min(6, math.max(1, count)) * 40 + 8)
+			if not self:IsOpen(popup) then
+				self:OpenPopup(box, popup, { width = 260 })
+			end
+		end
+		self.scope:Connect(self.search:GetPropertyChangedSignal("Text"), build)
+		self.scope:Connect(self.search.Focused, function()
+			if self.search.Text ~= "" then
+				build()
+			end
+		end)
+	end
+
+	function Window:Reveal(entry)
+		local section = entry.section
+		self:SelectTab(section.tab, true)
+		section:SetCollapsed(false)
+		task.delay(0.05, function()
+			if self.scope.dead or not entry.row.Parent then
+				return
+			end
+			local page = section:GetScroller()
+			local offset = (entry.row.AbsolutePosition.Y - page.AbsolutePosition.Y) / self.scale
+			page.CanvasPosition = Vector2.new(0, math.max(0, page.CanvasPosition.Y + offset - 20))
+			local flash = X.round(
+				X.make("Frame", {
+					Size = UDim2.new(1, 8, 1, 4),
+					Position = UDim2.fromOffset(-4, -2),
+					BackgroundTransparency = 0.8,
+					Theme = { BackgroundColor3 = "Accent" },
+				}, entry.row),
+				6
+			)
+			task.delay(1.1, function()
+				flash:Destroy()
+			end)
+		end)
+	end
+
+	function Window:Destroy()
+		if not self.library.Unloaded then
+			self.library:Destroy()
+			return
+		end
+		self:ClosePopups()
+		self.scope:Destroy()
+	end
+end

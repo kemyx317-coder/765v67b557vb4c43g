@@ -1,0 +1,813 @@
+-- The built-in Settings tab: Configs, Menu, Dashboard and Theme.
+do
+	function X.settings(library, window, options)
+		local configs = window.configs
+		local effects = window.effects
+		local dashboard = window.dashboard
+		local before = #library.order
+		local tab =
+			window:AddTab({ Title = "Settings", Icon = "settings", Group = options.SettingsGroup or "Other" })
+
+		local function notify(message)
+			window:Notify({ Title = window.title, Content = message })
+		end
+		local function guard(title, action)
+			return function()
+				local ok, problem = pcall(action)
+				if not ok then
+					notify(title .. " failed: " .. tostring(problem):gsub("^.-:%d+: ", ""))
+				end
+			end
+		end
+		local function pair(section, left, onLeft, right, onRight)
+			section:AddButtonPair(
+				{ Title = left, Callback = guard(left, onLeft) },
+				{ Title = right, Callback = guard(right, onRight) }
+			)
+		end
+		local function button(section, title, action, risky)
+			return section:AddButton({ Title = title, Callback = guard(title, action), Risky = risky })
+		end
+		local function confirm(title, content, action)
+			window:Dialog({
+				Title = title,
+				Content = content,
+				Buttons = { { Title = "Cancel" }, { Title = "Confirm", Callback = guard(title, action) } },
+			})
+		end
+		local function share(text)
+			if X.copy(text) then
+				notify("Code copied.")
+			else
+				notify("Clipboard unavailable; the code was printed to the console.")
+				print(text)
+			end
+		end
+
+		-- ============ Configs ============
+		local files = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
+		local typed, pasted = "", ""
+		local nameBox = files:AddInput("ConfigName", {
+			Title = "Config name",
+			Label = false,
+			Placeholder = "config name",
+			Save = false,
+			Callback = function(value)
+				typed = value
+			end,
+		})
+		local list = files:AddDropdown("ConfigList", {
+			Title = "Saved configs",
+			Label = false,
+			Values = {},
+			Save = false,
+			Callback = function(value)
+				if value then
+					nameBox:SetValue(value)
+				end
+			end,
+		})
+		local status
+		local function refresh(selection)
+			local ok, names = pcall(configs.names)
+			list:SetValues(ok and names or {})
+			if selection then
+				list:SetValue(selection, true)
+				nameBox:SetValue(selection)
+			end
+			local choice = configs.startup()
+			status:SetValue(
+				("loaded: %s  |  autoload: %s%s"):format(
+					configs.loaded or "none",
+					choice.Config or (choice.LoadLast and "last used" or "none"),
+					choice.Config and choice.Start and " (with actions)" or ""
+				)
+			)
+		end
+		window.refreshConfigs = refresh
+		pair(
+			files,
+			"Create",
+			function()
+				assert(not configs.exists(typed), typed .. " already exists; use Save")
+				refresh(configs.save(typed))
+				notify("Created " .. configs.loaded .. ".")
+			end,
+			"Save",
+			function()
+				assert(configs.exists(typed), "that config does not exist yet; use Create")
+				local name = typed
+				confirm("Overwrite config", "Replace " .. name .. " with the current settings?", function()
+					refresh(configs.save(name))
+					configs.partial = false
+					notify("Saved " .. name .. ".")
+				end)
+			end
+		)
+		pair(
+			files,
+			"Load",
+			function()
+				local skipped, name = configs.load(typed, false)
+				refresh(name)
+				notify("Loaded " .. name .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."))
+			end,
+			"Delete",
+			function()
+				assert(configs.exists(typed), "that config does not exist")
+				local name = typed
+				confirm("Delete config", "Delete " .. name .. "?", function()
+					configs.delete(name)
+					nameBox:SetValue("")
+					list:SetValue(nil, true)
+					refresh()
+					notify("Deleted " .. name .. ".")
+				end)
+			end
+		)
+		local starts
+		pair(
+			files,
+			"Set autoload",
+			function()
+				configs.setAutoload(typed, starts.Value)
+				refresh()
+				notify(typed .. " will load on start.")
+			end,
+			"Clear autoload",
+			function()
+				configs.setAutoload(nil)
+				refresh()
+			end
+		)
+		status = files:AddParagraph({ Content = "loaded: none" })
+		local choice = configs.startup()
+		files:AddDropdown("AutoloadMode", {
+			Title = "Autoload mode",
+			Values = { "Global", "Per account" },
+			Default = choice.Mode,
+			Save = false,
+			Callback = function(value)
+				guard("Autoload mode", function()
+					configs.writeStartup({ Mode = value })
+					refresh()
+				end)()
+			end,
+		})
+		starts = files:AddToggle("DefaultStarts", {
+			Title = "Autoload starts features",
+			Description = "Off: only preferences load",
+			Default = choice.Start,
+			Save = false,
+			Callback = function(value)
+				if window.ready then
+					guard("Autoload", function()
+						configs.writeStartup({ Start = value })
+						refresh()
+					end)()
+				end
+			end,
+		})
+		files:AddToggle("LoadLast", {
+			Title = "Autoload last used",
+			Description = "Used when no autoload config is set",
+			Default = choice.LoadLast,
+			Save = false,
+			Callback = function(value)
+				if window.ready then
+					guard("Autoload", function()
+						configs.writeStartup({ LoadLast = value })
+						refresh()
+					end)()
+				end
+			end,
+		})
+		local autosave = files:AddToggle("AutosaveConfig", {
+			Title = "Autosave loaded config",
+			Default = false,
+			Callback = function(value)
+				configs.autosave = value
+			end,
+		})
+		autosave.Local = true
+		button(files, "Refresh list", function()
+			refresh()
+		end)
+		files:AddDivider("share")
+		button(files, "Copy code", function()
+			share(configs.export())
+		end)
+		files:AddInput("ConfigImport", {
+			Title = "Shared config",
+			Label = false,
+			Placeholder = "paste a config code...",
+			Save = false,
+			Callback = function(value)
+				pasted = value
+			end,
+		})
+		button(files, "Import code", function()
+			local skipped = configs.import(pasted)
+			refresh()
+			notify("Imported" .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."))
+		end)
+		if not configs.persistent then
+			files:AddParagraph({ Content = "No file access: configs last for this session only." })
+		end
+
+		-- ============ Menu ============
+		local menu = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 1 })
+		local function localOnly(control)
+			control.Local = true
+			return control
+		end
+		localOnly(menu:AddKeybind("MenuKey", {
+			Title = "Toggle menu",
+			Default = window.toggleKey and window.toggleKey.Name or "RightAlt",
+			Callback = function(value)
+				local ok, key = pcall(function()
+					return Enum.KeyCode[value]
+				end)
+				window.toggleKey = ok and key or nil
+			end,
+		}))
+		local function toggle(id, title, default, apply, description)
+			return menu:AddToggle(
+				id,
+				{ Title = title, Default = default, Callback = apply, Description = description }
+			)
+		end
+		localOnly(
+			toggle(
+				"AutoHide",
+				"Auto hide UI after execute",
+				false,
+				function() end,
+				"Starts hidden; use the toggle key"
+			)
+		)
+		toggle("Watermark", "Watermark", false, function(value)
+			effects.watermark = value
+			effects.sample()
+		end)
+		menu:AddDropdown("WatermarkPosition", {
+			Title = "Watermark position",
+			Values = X.CORNERS,
+			Default = "Top Right",
+			Callback = function(value)
+				effects.watermarkAt = value
+				effects.sample()
+			end,
+		})
+		toggle("MobileButton", "Mobile toggle button", true, function(value)
+			window:SetMobileButton(value)
+		end, "A round button that brings the hub back while it is hidden")
+		toggle("CustomCursor", "Custom cursor", false, function(value)
+			effects.cursor = value
+		end)
+		toggle("DimBackground", "Dim background", false, function(value)
+			effects.dim = value
+		end, "Darkens the game behind the menu")
+		local function weather(key, value)
+			effects[key] = value
+			effects.buildWeather()
+		end
+		menu:AddDropdown("Weather", {
+			Title = "Weather",
+			Values = X.WEATHER,
+			Default = "Off",
+			Callback = function(value)
+				weather("weather", value)
+			end,
+		})
+		menu:AddDropdown("WeatherArea", {
+			Title = "Weather area",
+			Values = { "Inside UI", "Whole screen" },
+			Default = "Inside UI",
+			Callback = function(value)
+				weather("weatherArea", value)
+			end,
+		})
+		for _, spec in ipairs({
+			{ "WeatherAmount", "Weather amount", "weatherAmount" },
+			{ "WeatherSize", "Weather size", "weatherSize" },
+		}) do
+			local last
+			menu:AddSlider(spec[1], {
+				Title = spec[2],
+				Min = 25,
+				Max = 250,
+				Default = 100,
+				Suffix = "%",
+				Callback = function(value)
+					if value ~= last then
+						last = value
+						weather(spec[3], value / 100)
+					end
+				end,
+			})
+		end
+		toggle("DraggableCards", "Draggable cards", true, function(value)
+			window.draggableCards = value
+		end, "Drag a card by its header to move it")
+		toggle("CollapseSidebar", "Collapse sidebar", false, function(value)
+			window:SetSidebarCollapsed(value)
+		end)
+		local reduced, saver = false, false
+		local function motion()
+			X.setInstant(reduced or saver)
+		end
+		toggle("ReduceTabMotion", "Reduce UI motion", false, function(value)
+			reduced = value
+			motion()
+		end)
+		toggle("ExorionPerformance", "Performance saver", false, function(value)
+			saver = value
+			window.saver, effects.saver, window.dashboard.saver = value, value, value
+			motion()
+		end, "No motion, weather or model previews, and slower refreshing")
+		toggle("ExorionStreamer", "Streamer mode", false, function(value)
+			window:SetStreamer(value)
+		end, "Hides your name, avatar, Job ID and webhook address")
+		toggle("ExorionHideOverlays", "Hide dashboard and Island in menu", true, function(value)
+			window.hideOverlays = value
+			if window.ready then
+				window:RefreshOverlays()
+			end
+		end, "They come back when you close the menu")
+		button(menu, "Reset card layout", function()
+			for _, other in ipairs(window.tabs) do
+				other:ResetLayout()
+				other:_arrange()
+			end
+			configs.dirty()
+		end)
+		localOnly(toggle("AutoScale", "Auto scale to screen", true, function(value)
+			window.autoScale = value
+			window:Fit()
+		end))
+		local pending
+		localOnly(menu:AddSlider("UIScale", {
+			Title = "UI scale",
+			Min = 0.6,
+			Max = 1.6,
+			Default = 1,
+			Rounding = 2,
+			Suffix = "x",
+			Callback = function(value)
+				-- applied when the drag ends, so the slider does not move under the pointer
+				pending = value
+				task.spawn(function()
+					while
+						pending == value and X.Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+					do
+						task.wait(0.05)
+					end
+					if pending == value and not library.Unloaded and window.userScale ~= value then
+						window:SetScale(value)
+					end
+				end)
+			end,
+		}))
+		menu:AddDropdown("Font", {
+			Title = "Font",
+			Values = X.FONT_NAMES,
+			Default = "Roboto",
+			Callback = X.setFont,
+		})
+		button(menu, "Unload", function()
+			library:Destroy()
+		end, true)
+
+		-- ============ Dashboard ============
+		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
+		window.DashboardSection = board
+		local statusText = {
+			live = "Live · Receiving session data",
+			waiting = "Waiting · Start a feature that provides dashboard data",
+			unavailable = "Unavailable · See the error log in Quick access",
+		}
+		local feed = board:AddParagraph({ Title = "Data feed", Content = statusText[dashboard.State] })
+		dashboard.onStateChanged = function(state)
+			feed:SetValue(statusText[state])
+		end
+		board:AddToggle("FarmDashboard", {
+			Title = "Show dashboard",
+			Description = "Shows live stats while a feature sends data",
+			Default = true,
+			Callback = function(value)
+				dashboard:SetEnabled(value)
+			end,
+		})
+		board:AddToggle("ExorionDashboardIdle", {
+			Title = "Keep dashboard visible while idle",
+			Description = "Show a waiting message instead of hiding the dashboard",
+			Callback = function(value)
+				dashboard:SetShowIdle(value)
+			end,
+		})
+		board:AddToggle("ExorionIsland", {
+			Title = "Exorion Island",
+			Description = "A pill at the top that shows what is running. Press it for controls.",
+			Default = true,
+			Callback = function(value)
+				window.island:SetEnabled(value)
+			end,
+		})
+		button(board, "Reset positions", function()
+			dashboard:ResetPosition()
+		end)
+		button(board, "Reset dashboard size", function()
+			dashboard:ResetSize()
+		end)
+		X.dashboardEditor(board, dashboard)
+
+		-- ============ Theme ============
+		local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
+		local preset
+		local pickers = {}
+		local committed, previewName
+		local previewNote, previewChoice
+		local function discardPreview()
+			if committed then
+				X.colors = committed
+				committed, previewName = nil, nil
+				previewChoice:SetValue(nil, true)
+				X.repaint()
+				previewNote:SetValue("Preview canceled. Your saved theme is unchanged.")
+			end
+		end
+		window.cancelThemePreview = discardPreview
+		local function presetColours(name)
+			if X.PRESETS[name] then
+				return X.PRESETS[name]
+			end
+			local custom = configs.themes[name]
+			if type(custom) ~= "table" then
+				return nil
+			end
+			local result = table.clone(X.PRESETS.Mint)
+			for _, slot in ipairs(X.SLOTS) do
+				local ok, colour = pcall(Color3.fromHex, custom[slot])
+				if ok then
+					result[slot] = colour
+				end
+			end
+			return result
+		end
+		local function applyPreset(name)
+			local colours = presetColours(name)
+			if not colours then
+				discardPreview()
+				return
+			end
+			if committed then
+				committed, previewName = nil, nil
+				previewChoice:SetValue(nil, true)
+				previewNote:SetValue("Choose a theme to preview it without saving.")
+			end
+			X.colors = table.clone(colours)
+			for slot, picker in pairs(pickers) do
+				picker:SetValue(colours[slot], true)
+			end
+			X.repaint()
+		end
+		local function themeNames()
+			local names = table.clone(X.PRESET_NAMES)
+			local custom = {}
+			for name in pairs(configs.themes) do
+				table.insert(custom, name)
+			end
+			table.sort(custom)
+			table.move(custom, 1, #custom, #names + 1, names)
+			return names
+		end
+		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or "Mint"
+		preset = theme:AddDropdown("ThemeColor", {
+			Title = "Active theme",
+			Values = themeNames(),
+			Default = initial,
+			Callback = applyPreset,
+		})
+		previewChoice = theme:AddDropdown("ExorionThemePreview", {
+			Title = "Try a theme",
+			Values = themeNames(),
+			Searchable = true,
+			Save = false,
+			Callback = function(name)
+				local colours = presetColours(name)
+				if not colours then
+					discardPreview()
+					return
+				end
+				committed = committed or table.clone(X.colors)
+				previewName = name
+				X.colors = table.clone(colours)
+				X.repaint()
+				previewNote:SetValue("Previewing " .. name .. " · Not saved")
+			end,
+		})
+		previewNote = theme:AddParagraph({ Content = "Choose a theme to preview it without saving." })
+		local swatches = theme:AddPanel(24)
+		X.list(swatches, 4, { FillDirection = Enum.FillDirection.Horizontal })
+		for _, slot in ipairs({ "Background", "Panel", "Element", "Accent", "Accent2", "Text" }) do
+			local swatch = X.round(
+				X.make("Frame", {
+					Size = UDim2.new(1 / 6, -4, 1, 0),
+					Theme = { BackgroundColor3 = slot },
+				}, swatches),
+				5
+			)
+			X.stroke(swatch, "Outline")
+		end
+		pair(theme, "Apply preview", function()
+			if not previewName then
+				notify("Choose a theme to preview first.")
+				return
+			end
+			local name = previewName
+			preset:SetValue(name)
+			previewNote:SetValue(name .. " applied.")
+		end, "Cancel preview", discardPreview)
+		configs.onThemes = function()
+			discardPreview()
+			preset:SetValues(themeNames())
+			previewChoice:SetValues(themeNames())
+		end
+		local look = { glow = false, cards = false, card = 100, window = 100 }
+		local function cards()
+			X.setCardAppearance(window, (100 - look.card) / 100, look.cards)
+		end
+		local function surface()
+			-- only the window fades; the raised sidebar stays solid
+			window.surface.BackgroundTransparency = (100 - look.window) / 100
+		end
+		theme:AddToggle("WindowGlow", {
+			Title = "Window glow",
+			Default = true,
+			Callback = function(value)
+				window.windowGlow = value
+				window.glow.ImageColor3 = value and X.colors.Accent or Color3.new(0, 0, 0)
+			end,
+		})
+		theme:AddToggle("CardGlow", {
+			Title = "Element glow",
+			Callback = function(value)
+				look.cards = value
+				cards()
+			end,
+		})
+		theme:AddSlider("CardOpacity", {
+			Title = "Card opacity",
+			Min = 65,
+			Max = 100,
+			Default = 100,
+			Suffix = "%",
+			Callback = function(value)
+				look.card = value
+				cards()
+			end,
+		})
+		theme:AddSlider("WindowOpacity", {
+			Title = "Window opacity",
+			Min = 70,
+			Max = 100,
+			Default = 100,
+			Suffix = "%",
+			Callback = function(value)
+				look.window = value
+				surface()
+			end,
+		})
+		theme:AddDivider("gradient")
+		local function gradient(key, value)
+			effects[key] = value
+			effects.refreshGradients()
+		end
+		theme:AddToggle("AccentGradient", {
+			Title = "Accent gradient",
+			Callback = function(value)
+				gradient("accentGradient", value)
+			end,
+		})
+		theme:AddSlider("GradientAngle", {
+			Title = "Gradient angle",
+			Min = 0,
+			Max = 360,
+			Default = 45,
+			Suffix = "°",
+			Callback = function(value)
+				gradient("angle", value)
+			end,
+		})
+		theme:AddToggle("Shimmer", {
+			Title = "Shimmer",
+			Description = "Moves the accent gradient",
+			Callback = function(value)
+				effects.shimmer = value
+			end,
+		})
+		theme:AddToggle("WindowGradient", {
+			Title = "Window gradient",
+			Callback = function(value)
+				gradient("windowGradient", value)
+			end,
+		})
+		theme:AddDivider()
+		local titles = { DimText = "Dim text", Accent2 = "Accent 2" }
+		for _, slot in ipairs(X.SLOTS) do
+			pickers[slot] = theme:AddColorpicker("Color_" .. slot, {
+				Title = titles[slot] or slot,
+				Default = X.colors[slot],
+				Callback = function(value)
+					discardPreview()
+					if X.colors[slot] ~= value then
+						X.colors[slot] = value
+						X.repaint()
+					end
+				end,
+			})
+		end
+		applyPreset(initial)
+
+		theme:AddDivider("wallpaper")
+		local wallpaper = localOnly(theme:AddInput("Wallpaper", {
+			Title = "Wallpaper",
+			Label = false,
+			Placeholder = "image url or rbxassetid://...",
+			Callback = function(value)
+				task.spawn(function()
+					local ok, problem = effects.setWallpaper(value)
+					if not ok then
+						notify(problem)
+					end
+				end)
+			end,
+		}))
+		theme:AddSlider("WallpaperDim", {
+			Title = "Wallpaper dim",
+			Min = 0,
+			Max = 1,
+			Rounding = 2,
+			Default = 0.7,
+			Callback = effects.setWallpaperDim,
+		})
+		pair(
+			theme,
+			"Apply wallpaper",
+			function()
+				wallpaper.Callback(wallpaper.Value)
+			end,
+			"Clear",
+			function()
+				wallpaper:SetValue("")
+			end
+		)
+		theme:AddDivider("icon")
+		local function useIcon(value)
+			task.spawn(function()
+				local image, problem = X.resolveImage(value)
+				if not image then
+					notify(problem)
+				else
+					window:SetIcon(image ~= "" and image or nil)
+				end
+			end)
+		end
+		local icon = localOnly(theme:AddInput("WindowIcon", {
+			Title = "Icon",
+			Label = false,
+			Placeholder = "image url or rbxassetid://...",
+			Callback = useIcon,
+		}))
+		pair(
+			theme,
+			"Apply icon",
+			function()
+				useIcon(icon.Value)
+			end,
+			"Reset icon",
+			function()
+				icon:SetValue("")
+			end
+		)
+		theme:AddDivider("pattern")
+		theme:AddDropdown("Pattern", {
+			Title = "Pattern",
+			Values = X.PATTERNS,
+			Default = "None",
+			Callback = function(value)
+				effects.pattern = value
+				effects.drawPattern()
+			end,
+		})
+		local strength
+		theme:AddSlider("PatternStrength", {
+			Title = "Pattern strength",
+			Min = 3,
+			Max = 60,
+			Default = 12,
+			Suffix = "%",
+			Callback = function(value)
+				if value ~= strength then
+					strength = value
+					effects.patternStrength = value / 100
+					effects.drawPattern()
+				end
+			end,
+		})
+
+		theme:AddDivider("your themes")
+		local themeName, themeCode = "", ""
+		local function snapshot()
+			local result = {}
+			for _, slot in ipairs(X.SLOTS) do
+				result[slot] = "#" .. (committed or X.colors)[slot]:ToHex()
+			end
+			return result
+		end
+		local function store(name, colours)
+			name = tostring(name):match("^%s*(.-)%s*$")
+			assert(#name >= 1 and #name <= 32 and name:match("^[%w _-]+$"), "name the theme first")
+			assert(not X.PRESETS[name], "that name belongs to a built-in preset")
+			configs.themes[name] = colours
+			configs.onThemes()
+			preset:SetValue(name)
+			configs.dirty()
+		end
+		theme:AddInput("ThemeName", {
+			Title = "Theme name",
+			Label = false,
+			Placeholder = "theme name",
+			Save = false,
+			Callback = function(value)
+				themeName = value
+			end,
+		})
+		pair(
+			theme,
+			"Create theme",
+			function()
+				store(themeName, snapshot())
+				notify("Theme saved.")
+			end,
+			"Delete theme",
+			function()
+				local name = preset.Value
+				assert(configs.themes[name], "pick one of your own themes under Active theme")
+				confirm("Delete theme", "Delete " .. name .. "?", function()
+					configs.themes[name] = nil
+					configs.onThemes()
+					preset:SetValue("Mint")
+					configs.dirty()
+				end)
+			end
+		)
+		theme:AddParagraph({ Content = "Create saves the active colours, not an unapplied preview." })
+		button(theme, "Copy theme code", function()
+			share(X.HttpService:JSONEncode({ Exorion = "theme", Colors = snapshot() }))
+		end)
+		theme:AddInput("ThemeCode", {
+			Title = "Theme code",
+			Label = false,
+			Placeholder = "paste a theme code...",
+			Save = false,
+			Callback = function(value)
+				themeCode = value
+			end,
+		})
+		button(theme, "Import theme code", function()
+			assert(#themeCode <= 4096, "that code is too long")
+			local ok, document = pcall(function()
+				return X.HttpService:JSONDecode(themeCode)
+			end)
+			assert(
+				ok
+					and type(document) == "table"
+					and document.Exorion == "theme"
+					and type(document.Colors) == "table",
+				"that is not a theme code"
+			)
+			local colours = {}
+			for _, slot in ipairs(X.SLOTS) do
+				local value = document.Colors[slot]
+				assert(
+					type(value) == "string" and value:match("^#%x%x%x%x%x%x$"),
+					"the code has a bad colour"
+				)
+				colours[slot] = value
+			end
+			store(themeName ~= "" and themeName or "Imported", colours)
+			notify("Theme imported.")
+		end)
+		button(theme, "Reset theme", function()
+			applyPreset(preset.Value)
+			configs.dirty()
+		end)
+		-- marks the interface's own controls (see HostSavesSettings)
+		for index = before + 1, #library.order do
+			library.Options[library.order[index]].Interface = true
+		end
+		return tab
+	end
+end

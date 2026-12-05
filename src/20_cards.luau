@@ -1,0 +1,328 @@
+-- Tabs (two columns of cards) and sections (collapsible, draggable cards).
+do
+	local Tab = {}
+	Tab.__index = Tab
+	X.Tab = Tab
+
+	local Section = {}
+	Section.__index = Section
+	X.Section = Section
+
+	function Tab:_page()
+		local window = self.window
+		self.page = X.make("ScrollingFrame", {
+			Name = "Page_" .. self.title,
+			Visible = false,
+			Size = UDim2.fromScale(1, 1),
+			CanvasSize = UDim2.fromOffset(0, 0),
+			ScrollingEnabled = false,
+			ScrollBarImageTransparency = 0.3,
+			Theme = { ScrollBarImageColor3 = "Outline" },
+		}, window.pages)
+		self.columns, self.layouts = {}, {}
+		for side = 1, 2 do
+			local column = X.make("ScrollingFrame", {
+				Name = "Column" .. side,
+				BackgroundTransparency = 1,
+				Size = UDim2.new(0.5, -5, 1, 0),
+				CanvasSize = UDim2.fromOffset(0, 0),
+				ScrollBarImageTransparency = 0.3,
+				Theme = { ScrollBarImageColor3 = "Outline" },
+			}, self.page)
+			X.pad(column, 0, 0, 6, 0)
+			self.columns[side] = column
+			self.layouts[side] = X.list(column, 10)
+			window.scope:Connect(column:GetPropertyChangedSignal("CanvasPosition"), function()
+				window:ClosePopups()
+			end)
+			window.scope:Connect(
+				self.layouts[side]:GetPropertyChangedSignal("AbsoluteContentSize"),
+				function()
+					self:_canvas()
+				end
+			)
+		end
+		window.scope:Connect(self.page:GetPropertyChangedSignal("CanvasPosition"), function()
+			window:ClosePopups()
+		end)
+	end
+
+	function Tab:_canvas()
+		local scale = self.window.scale
+		local first = self.layouts[1].AbsoluteContentSize.Y / scale
+		local second = self.layouts[2].AbsoluteContentSize.Y / scale
+		if self.single then
+			self.page.CanvasSize = UDim2.fromOffset(0, first + second + 20)
+			self.columns[1].Size = UDim2.new(1, -8, 0, first + 10)
+			self.columns[2].Size = UDim2.new(1, -8, 0, second + 10)
+			self.columns[2].Position = UDim2.fromOffset(0, first + 10)
+			for _, column in ipairs(self.columns) do
+				column.CanvasSize = UDim2.fromOffset(0, 0)
+			end
+		else
+			self.page.CanvasSize = UDim2.fromOffset(0, 0)
+			self.columns[1].CanvasSize = UDim2.fromOffset(0, first + 10)
+			self.columns[2].CanvasSize = UDim2.fromOffset(0, second + 10)
+		end
+	end
+
+	function Tab:_arrange()
+		local window = self.window
+		local width = window.root.Size.X.Offset - (window.sidebarWidth or 176) - 20
+		local single = width < 480
+		local changed = self.single ~= single
+		self.single = single
+		self.page.ScrollingEnabled = single
+		for _, column in ipairs(self.columns) do
+			column.ScrollingEnabled = not single
+			if changed then
+				column.CanvasPosition = Vector2.zero
+			end
+		end
+		if changed then
+			self.page.CanvasPosition = Vector2.zero
+		end
+		if not self.single then
+			self.columns[1].Size = UDim2.new(0.5, -5, 1, 0)
+			self.columns[2].Size = UDim2.new(0.5, -5, 1, 0)
+			self.columns[2].Position = UDim2.new(0.5, 1, 0, 0)
+		end
+		self.columns[1].Position = UDim2.fromOffset(0, 0)
+		self:_canvas()
+	end
+
+	function Section:GetScroller()
+		return self.tab.single and self.tab.page or self.tab.columns[self.column]
+	end
+
+	function Tab:_renumber()
+		for side = 1, 2 do
+			local order = 0
+			for _, section in ipairs(self.sections) do
+				if section.column == side then
+					order += 1
+					section.Root.LayoutOrder = order * 10
+				end
+			end
+		end
+	end
+
+	-- moves a card to a column, before the card that is currently below `y`
+	function Tab:Move(section, column, y)
+		local list = self.sections
+		table.remove(list, table.find(list, section))
+		local position = #list + 1
+		for index, other in ipairs(list) do
+			if other.column == column then
+				local middle = other.Root.AbsolutePosition.Y + other.Root.AbsoluteSize.Y / 2
+				if y < middle then
+					position = index
+					break
+				end
+			end
+		end
+		table.insert(list, position, section)
+		section.column = column
+		section.Root.Parent = self.columns[column]
+		self:_renumber()
+		self:_canvas()
+	end
+
+	function Tab:ResetLayout()
+		table.sort(self.sections, function(a, b)
+			return a.created < b.created
+		end)
+		for _, section in ipairs(self.sections) do
+			section.column = section.homeColumn
+			section.Root.Parent = self.columns[section.column]
+			section:SetCollapsed(section.startCollapsed)
+		end
+		self:_renumber()
+	end
+
+	function Tab:AddSection(spec)
+		spec = type(spec) == "table" and spec or { Title = spec }
+		local window = self.window
+		local title = assert(spec.Title or spec.Name, "section needs a title")
+		local column = (spec.Column == 1 or spec.Column == 2) and spec.Column or (#self.sections % 2) + 1
+		local section = setmetatable({
+			tab = self,
+			window = window,
+			title = title,
+			column = column,
+			homeColumn = column,
+			startCollapsed = spec.Collapsed == true,
+			count = 0,
+		}, Section)
+		window.sectionCount = (window.sectionCount or 0) + 1
+		section.created = window.sectionCount
+		section.key = self.title .. "/" .. title
+
+		local root = X.round(
+			X.make("Frame", {
+				Name = "Card_" .. title,
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.new(1, 0, 0, 0),
+				BackgroundTransparency = window.cardTransparency or 0,
+				Theme = { BackgroundColor3 = "Panel" },
+			}, self.columns[column]),
+			12
+		)
+		section.Root = root
+		section.popScale = X.make("UIScale", { Name = "CardPop" }, root)
+		section.stroke = X.stroke(
+			root,
+			window.cardGlow and "Accent" or "Outline",
+			window.cardGlow and 0.55 or 0.7,
+			window.cardGlow and 1.5 or 1
+		)
+		-- Keep the entire rounded border inside the card: a centered stroke
+		-- loses its top/left halves against the scrolling column's clip rect.
+		section.stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+		section.stroke.LineJoinMode = Enum.LineJoinMode.Round
+		window.scope:Connect(root.MouseEnter, function()
+			X.bind(section.stroke, "Color", "Accent")
+			X.tween(section.stroke, 0.25, { Transparency = 0.35 })
+		end)
+		window.scope:Connect(root.MouseLeave, function()
+			X.bind(section.stroke, "Color", window.cardGlow and "Accent" or "Outline")
+			X.tween(section.stroke, 0.35, { Transparency = window.cardGlow and 0.55 or 0.7 })
+		end)
+		X.list(root, 0)
+		local header = X.make("TextButton", {
+			Name = "Header",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 40),
+			LayoutOrder = 1,
+		}, root)
+		window:TrackTouch(header, function(touch)
+			header.Size = UDim2.new(1, 0, 0, touch or 40)
+		end)
+		local tile = X.round(
+			X.make("Frame", {
+				Size = UDim2.fromOffset(24, 24),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 12, 0.5, 0),
+				BackgroundTransparency = 0.85,
+				Theme = { BackgroundColor3 = "Accent" },
+			}, header),
+			7
+		)
+		X.icon(tile, spec.Icon or "layers", 14, "Accent", { Position = UDim2.fromOffset(5, 5) })
+		X.make("TextLabel", {
+			Text = title,
+			Weight = Enum.FontWeight.Bold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(46, 0),
+			Size = UDim2.new(1, -78, 1, 0),
+			Theme = { TextColor3 = "Text" },
+		}, header)
+		section.chevron =
+			X.icon(header, "chevron-down", 14, "DimText", { Position = UDim2.new(1, -26, 0.5, -7) })
+
+		local body = X.make("Frame", {
+			Name = "Body",
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			LayoutOrder = 2,
+		}, root)
+		X.pad(body, 12, 0, 12, 12)
+		X.list(body, 6)
+		section.Container = body
+		table.insert(self.sections, section)
+		table.insert(window.sections, section)
+		self:_renumber()
+		section:SetCollapsed(section.startCollapsed)
+
+		-- tap collapses; dragging the header moves the card
+		local dragging, moved, ghost, at
+		X.drag(window.scope, header, function()
+			dragging, moved = false, false
+		end, function(delta, point)
+			at = point
+			if not window.draggableCards or delta.Magnitude < 8 then
+				return
+			end
+			if not dragging then
+				dragging, moved = true, true
+				window:ClosePopups()
+				self.page.ScrollingEnabled = false
+				for _, scroll in ipairs(self.columns) do
+					scroll.ScrollingEnabled = false
+				end
+				ghost = X.round(
+					X.make("TextLabel", {
+						Text = title,
+						Weight = Enum.FontWeight.Bold,
+						BackgroundTransparency = 0.15,
+						Size = UDim2.fromOffset(root.AbsoluteSize.X, 36),
+						Theme = { BackgroundColor3 = "Element", TextColor3 = "Accent" },
+					}, window.tipLayer),
+					10
+				)
+				root.BackgroundTransparency = 0.6
+			end
+			local origin = window.tipLayer.AbsolutePosition
+			ghost.Position =
+				UDim2.fromOffset(point.X - origin.X - ghost.Size.X.Offset / 2, point.Y - origin.Y - 18)
+		end, function(cancelled)
+			if not dragging then
+				return
+			end
+			dragging = false
+			self.page.ScrollingEnabled = self.single
+			for _, scroll in ipairs(self.columns) do
+				scroll.ScrollingEnabled = not self.single
+			end
+			ghost:Destroy()
+			root.BackgroundTransparency = window.cardTransparency or 0
+			if not cancelled and at then
+				local middle = self.page.AbsolutePosition.X + self.page.AbsoluteSize.X / 2
+				local target = self.single and section.column or (at.X < middle and 1 or 2)
+				self:Move(section, target, at.Y)
+				if window.onLayout then
+					window.onLayout()
+				end
+			end
+		end)
+		window.scope:Connect(header.Activated, function()
+			if moved then
+				return
+			end
+			window:ClosePopups()
+			section:SetCollapsed(body.Visible)
+			if window.onLayout then
+				window.onLayout()
+			end
+		end)
+		return section
+	end
+	Tab.CreateSection = Tab.AddSection
+
+	function Section:SetCollapsed(collapsed)
+		local changed = self.collapsed ~= nil and self.collapsed ~= (collapsed == true)
+		self.collapsed = collapsed == true
+		self.Container.Visible = not self.collapsed
+		self.chevron.Image = X.iconId(self.collapsed and "chevron-right" or "chevron-down")
+		if changed then
+			X.spin(self.chevron, self.collapsed and 90 or -90)
+		end
+	end
+
+	function Section:SetVisible(visible)
+		self.Root.Visible = visible == true
+		self.tab:_canvas()
+	end
+
+	function X.setCardAppearance(window, transparency, glow)
+		window.cardTransparency, window.cardGlow = transparency, glow
+		for _, section in ipairs(window.sections) do
+			section.Root.BackgroundTransparency = transparency
+			section.stroke.Transparency = glow and 0.55 or 0.7
+			section.stroke.Thickness = glow and 1.5 or 1
+			X.bind(section.stroke, "Color", glow and "Accent" or "Outline")
+		end
+	end
+end

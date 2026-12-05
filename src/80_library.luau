@@ -1,0 +1,245 @@
+-- Public entry point.
+--
+-- local Exorion = loadstring(readfile("ExorionUI.luau"))()
+-- local window = Exorion:CreateWindow({ Title = "Exorion Hub", Version = "v2.0" })
+-- local tab = window:AddTab({ Title = "Tools", Icon = "wrench", Group = "Main" })
+-- tab:AddSection("Demo"):AddToggle("Example", { Title = "Example", Callback = print })
+-- window:Start()
+--
+-- Every panel gets the same Settings tab and dashboard. Optional host hooks for a
+-- panel that already has its own state (see v2\README.md):
+--   Actions, ConfigIgnore, ReadOnly, OnPauseAll, OnUnload, OnConfigApply,
+--   Dashboard, HostSavesSettings, InitialPreferences, LegacyConfigs, SkipAutoload,
+--   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
+--   Request (replaces the executor's request function for the webhook)
+do
+	Exorion.Version = "2.3.0"
+	Exorion.IntegrationVersion = 1
+	Exorion.Options = {}
+	Exorion.order = {}
+	Exorion.Actions = {}
+	Exorion.Unloaded = false
+	Exorion.ReadOnly = false
+	Exorion.Errors = X.errors
+	Exorion.cleanups = {}
+
+	local INSTANCE = "ExorionUI_instance"
+
+	local function assemble(self, options)
+		self.actionSource = options.Actions
+		self.ConfigIgnore = options.ConfigIgnore or {}
+		self.ReadOnly = options.ReadOnly == true
+		self.onPauseAll = options.OnPauseAll
+		self.onRejoin = options.OnRejoin
+		self.onServerHop = options.OnServerHop
+		if options.OnUnload then
+			self:OnUnload(options.OnUnload)
+		end
+		if type(getgenv) == "function" then
+			local env = getgenv()
+			local key = INSTANCE .. (options.Folder or "ExorionPanel")
+			if env[key] and env[key] ~= self then
+				pcall(env[key].Destroy, env[key])
+			end
+			env[key] = self
+			self.envKey = key
+		end
+		local window = X.createWindow(self, options)
+		self.Window = window
+		X.effects(window)
+		X.dashboard(window)
+		X.island(self, window)
+		self.request = options.Request
+		self.Streamer = false
+		window.recap = X.recap(self, window)
+		if type(options.Dashboard) == "function" then
+			window.dashboard:Bind(options.Dashboard)
+		elseif type(options.Dashboard) == "table" then
+			window.dashboard:Set(options.Dashboard)
+		end
+		window.configs = X.configs(self, window, options)
+		window.dashboard.onLayoutChanged = window.configs.dirty
+		window.onLayout = window.configs.dirty
+		self.Configs = window.configs
+		self.Dashboard = window.dashboard
+		if options.Home ~= false then
+			window.HomeTab = X.home(self, window, options)
+		end
+
+		-- Call once every tab has been added.
+		function window:Start()
+			if self.ready or self.scope.dead then
+				return
+			end
+			local selected = self.selected
+			local function run(name, step)
+				local ok, problem = pcall(step)
+				if not ok then
+					X.report(name, problem)
+					self:Notify({ Title = self.title, Content = name .. " failed: " .. tostring(problem) })
+				end
+			end
+			-- first, so the Settings controls show the imported autoload choice
+			run("import saved configs", self.configs.importLegacy)
+			if options.Settings ~= false then
+				self.SettingsTab = X.settings(Exorion, self, options)
+				X.shortcuts(Exorion, self)
+				X.session(Exorion, self)
+				-- streamer mode was applied before the address box existed
+				self:SetStreamer(Exorion.Streamer)
+			end
+			for _, step in ipairs({
+				{ "restore preferences", self.configs.restore },
+				{ "autoload", self.configs.applyStartup },
+				{
+					"config list",
+					function()
+						if self.refreshConfigs then
+							self.refreshConfigs(self.configs.loaded)
+						end
+					end,
+				},
+			}) do
+				run(step[1], step[2])
+			end
+			self.ready = true
+			self.configs.ready = true
+			self:SelectTab(selected or 1, true)
+			self:Fit()
+			if self.RefreshShortcuts then
+				self.RefreshShortcuts()
+			end
+			local previousVersion = self.configs.seenVersion
+			local function acknowledge()
+				self.configs.seenVersion = Exorion.Version
+				self.configs.dirty()
+			end
+			local function showUpdate(visible)
+				if visible and self:ShowWhatsNew(acknowledge) then
+					self.onVisible = nil
+				end
+			end
+			if not previousVersion then
+				acknowledge()
+			elseif self.ShowWhatsNew and previousVersion ~= Exorion.Version then
+				self.onVisible = showUpdate
+			end
+			local hide = Exorion.Options.AutoHide
+			if hide and hide.Value then
+				self:SetVisible(false)
+				self:Notify({
+					Title = self.title,
+					Content = "Hidden. Press "
+						.. (self.toggleKey and self.toggleKey.Name or "the button")
+						.. " to open.",
+				})
+			elseif self.onVisible == showUpdate then
+				showUpdate(true)
+			end
+		end
+
+		window.scope:Connect(window.gui.Destroying, function()
+			task.defer(function()
+				Exorion:Destroy()
+			end)
+		end)
+		return window
+	end
+
+	function Exorion:CreateWindow(options)
+		assert(not self.Unloaded, "this interface was unloaded; load the library again")
+		if self.Window then
+			return self.Window
+		end
+		local ok, result = pcall(assemble, self, options or {})
+		local partial = self.building
+		self.building = nil
+		if ok then
+			return result
+		end
+		-- never leave half a window on the screen
+		if partial then
+			partial.scope:Destroy()
+		end
+		self.Window = nil
+		if self.envKey and getgenv()[self.envKey] == self then
+			getgenv()[self.envKey] = nil
+		end
+		error(result, 0)
+	end
+
+	function Exorion:_changed()
+		local window = self.Window
+		if window and window.configs then
+			window.configs.dirty()
+		end
+	end
+
+	function Exorion:Notify(config)
+		return self.Window and self.Window:Notify(config)
+	end
+
+	function Exorion:GetIcon(name)
+		return X.iconId(name)
+	end
+
+	-- Custom host content follows the same presets, pickers and imported themes.
+	function Exorion:GetPalette()
+		return table.clone(X.colors)
+	end
+
+	-- paints one property of a host object from a theme slot, now and after every change
+	function Exorion:BindTheme(object, property, slot)
+		assert(X.colors[slot], "unknown theme slot: " .. tostring(slot))
+		return X.bind(object, property, slot)
+	end
+
+	function Exorion:OnThemeChanged(callback)
+		assert(type(callback) == "function", "theme listener must be a function")
+		local disconnect = X.paint(function()
+			X.call("host theme", callback, self:GetPalette())
+		end)
+		self:OnUnload(disconnect)
+		return disconnect
+	end
+
+	function Exorion:OnUnload(callback)
+		table.insert(self.cleanups, callback)
+	end
+
+	-- switches every action off
+	function Exorion:PauseAll()
+		for id in pairs(self.Actions) do
+			local option = self.Options[id]
+			if option and option.Value == true then
+				option:SetValue(false)
+			end
+		end
+		X.call("pause all", self.onPauseAll)
+	end
+
+	function Exorion:Destroy()
+		if self.Unloaded then
+			return
+		end
+		local window = self.Window
+		if window and window.configs then
+			window.configs.flush()
+		end
+		self.Unloaded = true
+		for index = #self.cleanups, 1, -1 do
+			X.call("unload", self.cleanups[index])
+		end
+		if window then
+			window:Destroy()
+		end
+		if self.envKey and getgenv()[self.envKey] == self then
+			getgenv()[self.envKey] = nil
+		end
+		table.clear(self.Options)
+		table.clear(self.order)
+		table.clear(self.Actions)
+		X.instant = false
+		self.Window = nil
+	end
+end

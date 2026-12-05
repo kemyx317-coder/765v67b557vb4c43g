@@ -1,0 +1,33 @@
+# Tabs and sections
+
+## Tabs
+
+```lua
+local tab = window:AddTab({ Title = "Main", Icon = "wrench", Group = "Main" })
+```
+
+| Field | Meaning |
+|---|---|
+| `Title` | Required. |
+| `Icon` | Icon name or asset id. |
+| `Group` | Sidebar heading. Defaults to `"Main"`. |
+
+### Icon names
+
+`home info swords sword lock sliders scroll clipboard shield hammer crosshair move wrench box user users skull eye eye-off activity map-pin map camera gauge settings folder palette search chevron-down chevron-right chevron-up check x minus pointer star server lightbulb hand chart timer trophy target trending gem coins clock life-buoy heart send layers menu sprout bag package gift monitor list bell alert plus play tag gamepad link copy save trash refresh power maximize`
+
+An asset id number or an `rbx…` string also works.
+
+## Sections (cards)
+
+```lua
+local section = tab:AddSection("Basics")
+local other = tab:AddSection({ Title = "Display", Icon = "list", Column = 2, Collapsed = false })
+```
+
+| Method | Meaning |
+|---|---|
+| `section:SetCollapsed(bool)` | Fold or unfold. |
+| `section:SetVisible(bool)` | Show or hide the card. |
+
+Columns, order and folded cards are remembered between sessions.

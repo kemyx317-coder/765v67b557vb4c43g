@@ -1,0 +1,54 @@
+# Windows
+
+## `Exorion:CreateWindow(options)`
+
+Every option is optional.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `Title` | string | `"Exorion Hub"` | Window title. |
+| `Version` | string | `""` | Shown under the title. |
+| `Folder` | string | `"ExorionPanel"` | Workspace folder for saved files. Running a panel with the same folder replaces the earlier one. |
+| `ConfigId` | string | `Folder` | Identity written into configs. |
+| `ToggleKey` | `Enum.KeyCode` | `RightAlt` | Opens and closes the menu. |
+| `Size` | `UDim2` (offsets) | 820 × 520 | Starting size. |
+| `AutoScale` | boolean | `true` | Scale with the screen. |
+| `Logo` | asset string | Exorion logo | Image next to the title. |
+| `Footer` | table | | `{ Label, Value, Name, Callback }` for the profile area. |
+| `Home` | boolean | `true` | `false` if your panel has its own Home tab. |
+| `HomeDetail` | string | `Version` | Line in the Home welcome card. |
+| `Settings` | boolean | `true` | `false` removes Settings, Session and Webhook. |
+
+State-related options are listed under [Hooks](hooks.md).
+
+## Window methods
+
+| Method | Meaning |
+|---|---|
+| `window:Start()` | Finish setup. Call once, last. |
+| `window:Toggle()` / `window:SetVisible(bool)` | Show or hide the menu. |
+| `window:SelectTab(tabOrIndex)` | Switch tab. |
+| `window:SetScale(0.6 – 1.6)` | Interface scale. |
+| `window:SetSidebarCollapsed(bool)` | Icons-only sidebar. |
+| `window:SetMobileButton(bool)` | Round button that brings a hidden menu back. |
+| `window:Notify({ Title, Content, Duration })` | Toast. Duration defaults to 4 seconds. |
+| `window:Dialog({ Title, Content, Buttons })` | Modal. `Buttons = { { Title, Callback }, ... }`; the last is highlighted. |
+| `window:OpenErrorLog()` | Errors caught by the library (after `Start`). |
+
+```lua
+window:Dialog({
+	Title = "Reset",
+	Content = "Reset everything?",
+	Buttons = { { Title = "Cancel" }, { Title = "Reset", Callback = function() end } },
+})
+```
+
+## Built into every window
+
+- **Search** in the header (Ctrl+K while the menu is open).
+- Drag cards by their header; resize the window from the bottom-right dots.
+- While the menu is open, the dashboard and Island are hidden. Users can turn this off in **Settings → Menu**.
+
+## Menu settings your users get
+
+Toggle key, auto hide, watermark, mobile button, custom cursor, dim background, weather, draggable cards, collapse sidebar, reduce UI motion, **performance saver**, **streamer mode**, UI scale and font.
