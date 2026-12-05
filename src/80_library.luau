@@ -13,7 +13,7 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.4.3"
+	Exorion.Version = "2.4.4"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
@@ -181,6 +181,10 @@ do
 
 	function Exorion:GetIcon(name)
 		return X.iconId(name)
+	end
+
+	function Exorion:GetDiscordLink()
+		return "https://discord.gg/cnVgGqusgX"
 	end
 
 	-- Custom host content follows the same presets, pickers and imported themes.
