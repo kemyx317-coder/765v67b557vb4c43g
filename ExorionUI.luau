@@ -2095,17 +2095,17 @@ do
 		group.header = X.make("TextButton", {
 			Name = "Group_" .. name,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, -4, 0, 28),
+			Size = UDim2.new(1, -4, 0, 34),
 			LayoutOrder = group.order,
 		}, self.tabList)
 		X.make("TextLabel", {
 			Text = name,
-			TextSize = 12,
-			Weight = Enum.FontWeight.Medium,
+			TextSize = 15,
+			Weight = Enum.FontWeight.Bold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.fromOffset(10, 2),
 			Size = UDim2.new(1, -34, 1, 0),
-			Theme = { TextColor3 = "DimText" },
+			Theme = { TextColor3 = "Accent" },
 		}, group.header)
 		group.chevron = X.icon(group.header, "chevron-down", 12, "DimText", {
 			Position = UDim2.new(1, -20, 0.5, -5),
@@ -9184,7 +9184,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.3.2"
+	Exorion.Version = "2.3.3"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
