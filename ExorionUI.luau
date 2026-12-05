@@ -8006,7 +8006,7 @@ do
 		function window:ShowWhatsNew(onDismiss)
 			return self:Dialog({
 				Title = "What's new · " .. library.Version,
-				Content = "The Island now sits in the Roblox top bar, and animations are on in every panel. Exorion Island replaces the compact HUD. New: Session recap, a Discord webhook tab, streamer mode, performance saver, a resizable dashboard, theme previews and smoother motion.",
+				Content = "A new Exorion Island: your logo in the top bar, a status card, live FPS, ping and player graphs, icon buttons, a Recently on list and one-press stop timers.",
 				Buttons = { { Title = "Got it", Callback = onDismiss } },
 			})
 		end
@@ -9681,7 +9681,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.4.0"
+	Exorion.Version = "2.4.1"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
