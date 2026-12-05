@@ -1022,6 +1022,27 @@ for _, weather in ipairs({ "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves"
 	check(set("Weather", weather), "weather failed: " .. weather)
 	service("RunService").RenderStepped:Fire(0.03)
 end
+do
+	-- whole-screen weather can outlive a minimized menu; inside weather cannot
+	local screen = window.backdrop:FindFirstChild("WeatherScreen")
+	local function minimized(area, keep)
+		set("Weather", "Snow")
+		set("WeatherArea", area)
+		set("WeatherMinimized", keep)
+		local was = window.visible
+		window.visible = false
+		service("RunService").RenderStepped:Fire(0.03)
+		local seen = screen.Visible
+		window.visible = was
+		return seen
+	end
+	check(not minimized("Whole screen", false), "weather stayed on although the setting is off")
+	check(minimized("Whole screen", true), "weather vanished with the minimized menu")
+	check(not minimized("Inside UI", true), "inside weather leaked onto the screen")
+	set("WeatherMinimized", false)
+	set("WeatherArea", "Inside UI")
+	set("Weather", "Off")
+end
 for _, pattern in ipairs({ "Dots", "Grid", "Diagonal", "None" }) do
 	set("Pattern", pattern)
 end

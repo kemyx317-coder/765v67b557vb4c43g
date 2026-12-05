@@ -288,6 +288,9 @@ do
 				weather("weatherArea", value)
 			end,
 		})
+		toggle("WeatherMinimized", "Weather when minimized", false, function(value)
+			effects.weatherMinimized = value
+		end, "Keeps whole-screen weather falling while the menu is hidden")
 		for _, spec in ipairs({
 			{ "WeatherAmount", "Weather amount", "weatherAmount" },
 			{ "WeatherSize", "Weather size", "weatherSize" },

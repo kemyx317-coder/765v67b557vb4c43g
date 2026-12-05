@@ -62,6 +62,7 @@ do
 			dim = false,
 			weather = "Off",
 			weatherArea = "Inside UI",
+			weatherMinimized = false,
 			weatherAmount = 1,
 			weatherSize = 1,
 			cursor = false,
@@ -359,7 +360,10 @@ do
 				outside.Visible = false
 				return
 			end
-			outside.Visible = window.visible
+			-- screen-wide weather may stay on after the menu is minimized
+			local weathered = window.visible
+				or (state.weatherMinimized and state.weatherArea == "Whole screen")
+			outside.Visible = weathered
 			if state.shimmer and state.accentGradient and window.visible then
 				local offset = Vector2.new((os.clock() * 0.6) % 2 - 1, 0)
 				for _, entry in ipairs(fills) do
@@ -367,8 +371,7 @@ do
 				end
 			end
 			if #particles > 0 then
-				outside.Visible = window.visible
-				if window.visible then
+				if weathered then
 					local clock = os.clock()
 					for _, particle in ipairs(particles) do
 						particle.y += particle.fall * step
