@@ -456,6 +456,24 @@ do
 		}, object)
 	end
 
+	function X.overlayEdge(holder, scope)
+		local edge = X.make("UIStroke", {
+			Color = Color3.new(1, 1, 1),
+			Thickness = 1.4,
+			Transparency = 0.6,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}, holder)
+		local sheen = X.make("UIGradient", {}, edge)
+		scope:Add(X.paint(function()
+			sheen.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, X.colors.Accent),
+				ColorSequenceKeypoint.new(0.5, X.colors.Accent2),
+				ColorSequenceKeypoint.new(1, X.colors.Accent),
+			})
+		end))
+		return edge, sheen
+	end
+
 	function X.list(parent, padding, extra)
 		local properties = { Padding = UDim.new(0, padding or 0), SortOrder = Enum.SortOrder.LayoutOrder }
 		for key, value in pairs(extra or {}) do

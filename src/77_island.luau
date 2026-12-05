@@ -95,20 +95,7 @@ do
 			19
 		)
 		-- the border is a two-colour gradient that circles while something runs
-		local edge = X.make("UIStroke", {
-			Color = Color3.new(1, 1, 1),
-			Thickness = 1.4,
-			Transparency = 0.6,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}, holder)
-		local sheen = X.make("UIGradient", {}, edge)
-		scope:Add(X.paint(function()
-			sheen.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, X.colors.Accent),
-				ColorSequenceKeypoint.new(0.5, X.colors.Accent2),
-				ColorSequenceKeypoint.new(1, X.colors.Accent),
-			})
-		end))
+		local edge, sheen = X.overlayEdge(holder, scope)
 		local scaler = X.make("UIScale", {}, holder)
 
 		local function text(parent, properties)

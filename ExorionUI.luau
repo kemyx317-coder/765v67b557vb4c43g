@@ -461,6 +461,24 @@ do
 		}, object)
 	end
 
+	function X.overlayEdge(holder, scope)
+		local edge = X.make("UIStroke", {
+			Color = Color3.new(1, 1, 1),
+			Thickness = 1.4,
+			Transparency = 0.6,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}, holder)
+		local sheen = X.make("UIGradient", {}, edge)
+		scope:Add(X.paint(function()
+			sheen.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, X.colors.Accent),
+				ColorSequenceKeypoint.new(0.5, X.colors.Accent2),
+				ColorSequenceKeypoint.new(1, X.colors.Accent),
+			})
+		end))
+		return edge, sheen
+	end
+
 	function X.list(parent, padding, extra)
 		local properties = { Padding = UDim.new(0, padding or 0), SortOrder = Enum.SortOrder.LayoutOrder }
 		for key, value in pairs(extra or {}) do
@@ -4694,7 +4712,7 @@ do
 			}, holder),
 			12
 		)
-		X.stroke(panel, "Outline")
+		local edge, sheen = X.overlayEdge(panel, scope)
 
 		local function text(parent, properties)
 			local base = {
@@ -5673,6 +5691,7 @@ do
 			local info = D.normalize(raw)
 			local running = info ~= nil and info.running == true
 			local state = running and "live" or (sourceRead and "waiting" or "unavailable")
+			edge.Transparency = running and 0.1 or 0.6
 			if state ~= self.State then
 				self.State = state
 				if self.onStateChanged then
@@ -5895,6 +5914,13 @@ do
 		end)
 		scope:Connect(X.RunService.Heartbeat, function()
 			local now = os.clock()
+			if holder.Visible then
+				sheen.Rotation = self.State == "live"
+						and not X.instant
+						and not self.saver
+						and (now * 110) % 360
+					or 0
+			end
 			if orbit and holder.Visible and not self.collapsed then
 				if not X.instant then
 					updatePose()
@@ -8126,20 +8152,7 @@ do
 			19
 		)
 		-- the border is a two-colour gradient that circles while something runs
-		local edge = X.make("UIStroke", {
-			Color = Color3.new(1, 1, 1),
-			Thickness = 1.4,
-			Transparency = 0.6,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}, holder)
-		local sheen = X.make("UIGradient", {}, edge)
-		scope:Add(X.paint(function()
-			sheen.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, X.colors.Accent),
-				ColorSequenceKeypoint.new(0.5, X.colors.Accent2),
-				ColorSequenceKeypoint.new(1, X.colors.Accent),
-			})
-		end))
+		local edge, sheen = X.overlayEdge(holder, scope)
 		local scaler = X.make("UIScale", {}, holder)
 
 		local function text(parent, properties)
@@ -9691,7 +9704,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.4.2"
+	Exorion.Version = "2.4.3"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

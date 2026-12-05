@@ -74,7 +74,7 @@ do
 			}, holder),
 			12
 		)
-		X.stroke(panel, "Outline")
+		local edge, sheen = X.overlayEdge(panel, scope)
 
 		local function text(parent, properties)
 			local base = {
@@ -1053,6 +1053,7 @@ do
 			local info = D.normalize(raw)
 			local running = info ~= nil and info.running == true
 			local state = running and "live" or (sourceRead and "waiting" or "unavailable")
+			edge.Transparency = running and 0.1 or 0.6
 			if state ~= self.State then
 				self.State = state
 				if self.onStateChanged then
@@ -1275,6 +1276,13 @@ do
 		end)
 		scope:Connect(X.RunService.Heartbeat, function()
 			local now = os.clock()
+			if holder.Visible then
+				sheen.Rotation = self.State == "live"
+						and not X.instant
+						and not self.saver
+						and (now * 110) % 360
+					or 0
+			end
 			if orbit and holder.Visible and not self.collapsed then
 				if not X.instant then
 					updatePose()
