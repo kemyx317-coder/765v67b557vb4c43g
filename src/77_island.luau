@@ -325,6 +325,7 @@ do
 
 		local known, activeSince, flashText, flashUntil = nil, nil, nil, 0
 		local lastWidth, lastHeight, live = 0, 0, false
+		local lastX, lastY
 
 		-- a short message and a flash of the border whenever a feature changes
 		local function announce(actions, now)
@@ -352,6 +353,26 @@ do
 				end
 			end
 			known = current
+		end
+
+		-- Level with Roblox's own top bar buttons, centred on the screen but kept in
+		-- the part of the bar Roblox leaves free; just below it when there is no room.
+		local function topBar(width, height)
+			local ok, x, y = pcall(function()
+				local service = game:GetService("GuiService")
+				local free = service.TopbarInset
+				local inset = service:GetGuiInset()
+				assert(free.Height >= height and free.Width >= width + 16, "no room")
+				local layer = window.noticeLayer.AbsolutePosition
+				local middle = layer.X + inset.X + window:Viewport().X / 2
+				local centre = math.clamp(middle, free.Min.X + width / 2 + 8, free.Max.X - width / 2 - 8)
+				local top = math.max(free.Min.Y, free.Max.Y - height - 4)
+				return centre - middle, top - inset.Y - layer.Y
+			end)
+			if ok then
+				return x, y
+			end
+			return 0, 8
 		end
 
 		local function render()
@@ -525,15 +546,16 @@ do
 
 			local entering = not holder.Visible
 			holder.Visible = true
-			window.islandReserve = pillHeight * scale + 16
+			local x, y = topBar(width * scale, pillHeight * scale)
+			window.islandReserve = math.max(0, y + pillHeight * scale + 8)
 			if entering then
-				holder.Position = UDim2.new(0.5, 0, 0, -pillHeight)
+				holder.Position = UDim2.new(0.5, x, 0, y - pillHeight * scale - 8)
 			end
-			if entering or width ~= lastWidth or height ~= lastHeight then
-				lastWidth, lastHeight = width, height
+			if entering or width ~= lastWidth or height ~= lastHeight or x ~= lastX or y ~= lastY then
+				lastWidth, lastHeight, lastX, lastY = width, height, x, y
 				-- one tween for both: a second tween on the same frame would cancel the drop-in
 				X.tween(holder, 0.34, {
-					Position = UDim2.new(0.5, 0, 0, 8),
+					Position = UDim2.new(0.5, x, 0, y),
 					Size = UDim2.fromOffset(width, height),
 				}, Enum.EasingStyle.Back)
 			end

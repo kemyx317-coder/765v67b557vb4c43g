@@ -524,7 +524,7 @@ do
 							CardGlow = look.cardGlow,
 							CardOpacity = look.cardOpacity,
 							WindowOpacity = look.windowOpacity,
-							ReduceTabMotion = look.reduceMotion,
+							ExorionReduceMotion = look.reduceMotion,
 							WatermarkPosition = extra.watermarkAt,
 						},
 					}

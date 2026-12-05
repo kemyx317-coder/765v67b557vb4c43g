@@ -425,7 +425,7 @@ do
 		function window:ShowWhatsNew(onDismiss)
 			return self:Dialog({
 				Title = "What's new · " .. library.Version,
-				Content = "Exorion Island replaces the compact HUD. New: Session recap, a Discord webhook tab, streamer mode, performance saver, a resizable dashboard, theme previews and smoother motion.",
+				Content = "The Island now sits in the Roblox top bar, and animations are on in every panel. Exorion Island replaces the compact HUD. New: Session recap, a Discord webhook tab, streamer mode, performance saver, a resizable dashboard, theme previews and smoother motion.",
 				Buttons = { { Title = "Got it", Callback = onDismiss } },
 			})
 		end

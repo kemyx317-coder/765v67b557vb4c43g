@@ -317,7 +317,7 @@ do
 		local function motion()
 			X.setInstant(reduced or saver)
 		end
-		toggle("ReduceTabMotion", "Reduce UI motion", false, function(value)
+		toggle("ExorionReduceMotion", "Reduce UI motion", false, function(value)
 			reduced = value
 			motion()
 		end)

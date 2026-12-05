@@ -1,6 +1,6 @@
 # Exorion Island
 
-A small pill at the top of the screen. Collapsed, it shows what is running and for how long. Pressed, it opens:
+A small pill in Roblox's top bar, level with the Roblox buttons (just below the bar when there is no room). Collapsed, it shows what is running and for how long. Pressed, it opens:
 
 - status, progress and up to four dashboard stats
 - every running **action** with its own **Stop**

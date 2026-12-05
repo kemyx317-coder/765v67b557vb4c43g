@@ -843,6 +843,35 @@ window.recap:Update()
 check(#window.recap:Summary().timeline >= 2, "session recap recorded nothing")
 window.RefreshSession()
 
+-- the island sits in the Roblox top bar, and steps below it when the bar is crowded
+do
+	local gui = service("GuiService")
+	local pill = window.noticeLayer:FindFirstChild("Island")
+	local function bar(width)
+		gui._props.TopbarInset = {
+			Min = roblox.Vector2.new(0, 0),
+			Max = roblox.Vector2.new(width, 58),
+			Width = width,
+			Height = 58,
+		}
+		window.island.Refresh()
+	end
+	set("ExorionIsland", true)
+	bar(1920)
+	local top = pill.Position.Y.Offset
+	check(top < 0 and top + 38 * window.scale <= 0.01, "island is not level with the top bar")
+	bar(60)
+	check(pill.Position.Y.Offset == 8, "island did not step below a crowded top bar")
+	gui._props.TopbarInset = nil
+	window.island.Refresh()
+end
+
+-- animations are on unless this version's own switch says otherwise
+check(
+	value("ExorionReduceMotion") == false and library.Options.ReduceTabMotion == nil,
+	"motion is muted by default"
+)
+
 -- search
 window.search.Text = "amount"
 window.search:GetPropertyChangedSignal("Text"):Fire()
