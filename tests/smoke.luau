@@ -803,6 +803,56 @@ do
 	service("RunService").Heartbeat:Fire(0.03)
 	check(not body.Visible and pill.Size.Y.Offset == 38, "collapse did not settle")
 	tweenService._props.Create = create
+
+	-- rows slide in one after another each time the island opens
+	local function wait(seconds)
+		local until_ = os.clock() + seconds
+		while os.clock() < until_ do
+		end
+		service("RunService").Heartbeat:Fire(0.03)
+	end
+	island:SetOpen(true)
+	local first = part("IslandRow1")
+	check(first.Visible, "island test needs at least one row")
+	local card = first:FindFirstChild("IslandCard")
+	check(not card.Visible or card.Position.X.Offset > 0, "row did not start its slide")
+	wait(0.8)
+	check(card.Visible and card.Position.X.Offset == 0, "row did not finish its slide")
+	island:SetOpen(false)
+
+	-- phones and tablets: the open island fits, and everything on it is big enough to tap
+	local desktop = window.gui.AbsoluteSize
+	local fingers = service("UserInputService")
+	fingers._props.TouchEnabled = true
+	fingers._props.MouseEnabled = false
+	for _, screen in ipairs({ { 375, 667 }, { 390, 844 }, { 844, 390 }, { 768, 1024 }, { 1180, 820 } }) do
+		local label = screen[1] .. "x" .. screen[2]
+		window.gui.AbsoluteSize = roblox.Vector2.new(screen[1], screen[2])
+		window:Fit(true)
+		island:SetOpen(true)
+		wait(0.8)
+		local target = window:TouchTarget()
+		check(target ~= nil, label .. ": no touch sizes on a touch screen")
+		local scale = window.scale
+		check(
+			pill.Size.X.Offset * scale <= screen[1] and pill.Size.Y.Offset * scale <= screen[2],
+			label .. ": open island is larger than the screen"
+		)
+		local wide = pill.Size.X.Offset - 20
+		for _, name in ipairs({ "IslandMinutes15", "IslandMinutes120", "IslandTimer", "IslandHop" }) do
+			local button = part(name)
+			local width = button.Size.X.Scale * wide + button.Size.X.Offset
+			check(width * scale >= 44, label .. ": " .. name .. " too narrow to tap")
+			check(button.Size.Y.Offset * scale >= 43.9, label .. ": " .. name .. " too short to tap")
+		end
+		island:SetOpen(false)
+	end
+	fingers._props.TouchEnabled = false
+	fingers._props.MouseEnabled = true
+	window.gui.AbsoluteSize = desktop
+	window:Fit(true)
+	island:SetOpen(false)
+
 	local confirm = window:Dialog({ Title = "Island check" })
 	island.Refresh()
 	check(not pill.Visible, "island covers a dialog")

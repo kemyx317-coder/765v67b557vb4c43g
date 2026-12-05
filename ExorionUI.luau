@@ -1513,7 +1513,9 @@ do
 
 	function Window:TouchTarget()
 		local view = self:Viewport()
-		if view.X < 620 or (X.Input.TouchEnabled == true and self:IsNarrow()) then
+		-- a tablet is wide, but without a mouse it is still worked by finger
+		local fingers = X.Input.TouchEnabled == true and (X.Input.MouseEnabled == false or self:IsNarrow())
+		if view.X < 620 or fingers then
 			return math.ceil(44 / self.scale)
 		end
 		return nil
@@ -8046,6 +8048,8 @@ end
 do
 	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 38, 120, 280, 320, 5
 	local MAX_RECENT, SAMPLES = 3, 10
+	-- how far a row slides in, how long it takes, and the wait between two rows
+	local SLIDE, SLIDE_TIME, STAGGER = 28, 0.3, 0.06
 	local WARN = Color3.fromRGB(235, 148, 28)
 	local MINUTES = { 0, 15, 30, 60, 120 }
 
@@ -8427,25 +8431,35 @@ do
 		for index = 1, MAX_ROWS do
 			local row = block("IslandRow" .. index, 4 + index, 36)
 			row.Visible = false
-			card(row)
+			-- the list owns the row's place, so the card inside it is what slides
+			local face = X.make("Frame", { Name = "IslandCard", Size = UDim2.fromScale(1, 1) }, row)
+			local edging = card(face)
 			local dot =
-				dotAt(row, 7, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0) })
-			local name = text(row, {
+				dotAt(face, 7, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0) })
+			local name = text(face, {
 				Weight = Enum.FontWeight.Medium,
 				Position = UDim2.new(0, 26, 0.5, -14),
 				Size = UDim2.new(1, -96, 0, 15),
 			})
-			local detail = text(row, {
+			local detail = text(face, {
 				TextSize = 10,
 				Position = UDim2.new(0, 26, 0.5, 1),
 				Size = UDim2.new(1, -96, 0, 13),
 				Theme = { TextColor3 = "DimText" },
 			})
-			local stop, outline = tinted(row, "IslandStop" .. index, "Stop", "Risky")
+			local stop, outline = tinted(face, "IslandStop" .. index, "Stop", "Risky")
 			stop.AnchorPoint = Vector2.new(1, 0.5)
 			stop.Position = UDim2.new(1, -6, 0.5, 0)
-			local entry =
-				{ row = row, dot = dot, name = name, detail = detail, stop = stop, outline = outline }
+			local entry = {
+				row = row,
+				face = face,
+				edging = edging,
+				dot = dot,
+				name = name,
+				detail = detail,
+				stop = stop,
+				outline = outline,
+			}
 			rows[index] = entry
 			scope:Connect(stop.Activated, function()
 				local option = entry.id and library.Options[entry.id]
@@ -8642,13 +8656,20 @@ do
 				entry.button.Size = UDim2.new(1 / #tools, -4, 0, tall)
 			end
 			local third = lead + tall + 6
-			timer.Position = UDim2.fromOffset(0, third)
-			timer.Size = UDim2.new(0.44, -2, 0, low)
-			for index, chip in pairs(chips) do
-				chip.button.Position = UDim2.new(0.44 + (index - 2) * 0.14, 2, 0, third)
-				chip.button.Size = UDim2.new(0.14, -2, 0, low)
+			-- a finger needs wider chips, so they get a line of their own under the timer
+			local from, share = 0.44, 0.14
+			local fourth = third
+			if touch then
+				from, share = 0, 1 / (#MINUTES - 1)
+				fourth = third + low + 6
 			end
-			footer.Size = UDim2.new(1, -20, 0, third + low)
+			timer.Position = UDim2.fromOffset(0, third)
+			timer.Size = UDim2.new(touch and 1 or from, touch and 0 or -2, 0, low)
+			for index, chip in pairs(chips) do
+				chip.button.Position = UDim2.new(from + (index - 2) * share, 2, 0, fourth)
+				chip.button.Size = UDim2.new(share, -2, 0, low)
+			end
+			footer.Size = UDim2.new(1, -20, 0, fourth + low)
 		end
 
 		local known, activeSince, flashText, flashUntil = nil, nil, nil, 0
@@ -8845,6 +8866,23 @@ do
 			end
 		end
 
+		-- puts a row's card where its slide has got to
+		local function slide(entry, now)
+			if not entry.from then
+				return
+			end
+			local passed = (X.instant or window.saver) and 1
+				or math.clamp((now - entry.from) / SLIDE_TIME, 0, 1)
+			local eased = 1 - (1 - passed) ^ 3
+			entry.face.Visible = now >= entry.from or passed == 1
+			entry.face.Position = UDim2.fromOffset(math.floor(SLIDE * (1 - eased) + 0.5), 0)
+			entry.face.BackgroundTransparency = 1 - eased
+			entry.edging.Transparency = 1 - 0.55 * eased
+			if passed == 1 then
+				entry.from = nil
+			end
+		end
+
 		local function drawRows(actions, now, touch)
 			local listed, earlier = {}, #actions == 0
 			if earlier then
@@ -8876,17 +8914,22 @@ do
 				entry.row.Size = UDim2.new(1, -20, 0, rowHeight)
 				entry.stop.Size = UDim2.fromOffset(math.max(52, touch or 0), touch or 24)
 				if item then
+					if self.cascade or arrived then
+						entry.from = now + (self.cascade and 0.08 or 0) + (index - 1) * STAGGER
+						slide(entry, now)
+					end
 					entry.name.Text = item.option.Title
 					entry.detail.Text = item.detail
 					entry.stop.Text = earlier and "Start" or "Stop"
 					retint(entry.stop, entry.outline, earlier and "Accent" or "Risky")
 					tone(entry.dot, "BackgroundColor3", earlier and "Outline" or "Accent")
 					if arrived and not X.instant then
-						entry.row.BackgroundColor3 = X.colors.Panel:Lerp(X.colors.Accent, 0.35)
-						X.tween(entry.row, 0.7, { BackgroundColor3 = X.colors.Panel })
+						entry.face.BackgroundColor3 = X.colors.Panel:Lerp(X.colors.Accent, 0.35)
+						X.tween(entry.face, 0.7, { BackgroundColor3 = X.colors.Panel })
 					end
 				end
 			end
+			self.cascade = false
 			noteRow.Visible = #listed > count
 			note.Text = ("+ %d more in the menu"):format(#listed - count)
 		end
@@ -9057,7 +9100,7 @@ do
 			if entering or width ~= lastWidth or height ~= lastHeight or x ~= lastX or y ~= lastY then
 				lastWidth, lastHeight, lastX, lastY = width, height, x, y
 				-- one tween for both: a second tween on the same frame would cancel the drop-in
-				X.tween(holder, self.open and 0.32 or 0.24, {
+				X.tween(holder, self.open and 0.42 or 0.3, {
 					Position = UDim2.new(0.5, x, 0, y),
 					Size = UDim2.fromOffset(width, height),
 				})
@@ -9071,7 +9114,8 @@ do
 			self.open = open == true
 			body.ScrollingEnabled = self.open
 			if was ~= self.open then
-				X.tween(chevron, 0.24, { Rotation = self.open and 180 or 0 })
+				self.cascade = self.open
+				X.tween(chevron, 0.34, { Rotation = self.open and 180 or 0 })
 			end
 			render()
 		end
@@ -9188,15 +9232,22 @@ do
 			end
 			settleBody()
 			local still = X.instant or window.saver
-			local moving = live and not still
 			if live then
 				for index, bar in ipairs(bars) do
-					local size = moving and 6 + 9 * math.abs(math.sin(now * (3.1 + index * 0.9) + index)) or 8
+					local size = still and 8 or 6 + 9 * math.abs(math.sin(now * (3.1 + index * 0.9) + index))
 					bar.Size = UDim2.fromOffset(3, size)
 				end
 			end
-			sheen.Rotation = moving and (now * 110) % 360 or 0
-			ring.Transparency = moving and 0.35 + 0.35 * math.sin(now * 3) or 0.75
+			-- idle moves too, only slower and softer than while something runs
+			sheen.Rotation = still and 0 or (now * (live and 110 or 60)) % 360
+			ring.Transparency = still and 0.75 or 0.35 + 0.35 * math.sin(now * (live and 3 or 1.8))
+			local beat = (still or live) and 0 or 0.5 + 0.5 * math.sin(now * 2.6)
+			signal.Size = UDim2.fromOffset(6 + 2 * beat, 6 + 2 * beat)
+			signal.BackgroundTransparency = 0.35 * beat
+			-- a change flash owns the border until it ends
+			if not live and now >= flashUntil then
+				edge.Transparency = still and 0.6 or 0.3 + 0.15 * math.sin(now * 1.8)
+			end
 			if self.open then
 				-- a ring spreading from the status emblem, slow and faint while idle
 				local wave = still and 0 or (now * (live and 0.8 or 0.35)) % 1
@@ -9204,6 +9255,7 @@ do
 				halo.Size = UDim2.fromOffset(reach, reach)
 				halo.BackgroundTransparency = still and 1 or 0.78 + 0.22 * wave
 				for index, entry in ipairs(rows) do
+					slide(entry, now)
 					entry.dot.BackgroundTransparency = (still or entry.recent) and 0
 						or 0.35 + 0.35 * math.sin(now * 4 + index)
 				end
@@ -9687,7 +9739,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.4.6"
+	Exorion.Version = "2.5.0"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

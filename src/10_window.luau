@@ -476,7 +476,9 @@ do
 
 	function Window:TouchTarget()
 		local view = self:Viewport()
-		if view.X < 620 or (X.Input.TouchEnabled == true and self:IsNarrow()) then
+		-- a tablet is wide, but without a mouse it is still worked by finger
+		local fingers = X.Input.TouchEnabled == true and (X.Input.MouseEnabled == false or self:IsNarrow())
+		if view.X < 620 or fingers then
 			return math.ceil(44 / self.scale)
 		end
 		return nil
