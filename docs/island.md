@@ -1,15 +1,14 @@
 # Exorion Island
 
-A small pill in Roblox's top bar, level with the Roblox buttons (just below the bar when there is no room). Collapsed, it shows what is running and for how long. Pressed, it opens:
+A small pill in Roblox's top bar, level with the Roblox buttons (just below the bar when there is no room). Collapsed, it shows your logo, what is running and for how long. Pressed, it opens:
 
-- status, progress and up to four dashboard stats
-- every running **action** with its own **Stop**
+- a status card with timer, progress and up to four dashboard stats
+- every running **action** with how long it has been on and its own **Stop**
+- when nothing runs, a **Recently on** list with a one-press **Start**
+- FPS, ping and player count, each with a small live graph
 - **Stop all**, then **Resume** to switch exactly those back on
-- show or hide the dashboard and menu
-- **Rejoin** and **Server hop** (both ask first)
-- **Copy Job ID**
-- **Stop timer**: 15, 30, 60 or 120 minutes
-- FPS, ping and player count
+- **Board**, **Menu**, **Rejoin**, **Hop** (both ask first) and **Copy ID**
+- **Stop timer**: one press for 15 minutes, 30 minutes, 1 hour or 2 hours
 
 Nothing to set up: it reads your `Action = true` toggles and the [dashboard](dashboard.md) feed.
 
