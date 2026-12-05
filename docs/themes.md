@@ -2,7 +2,7 @@
 
 ## Presets
 
-Aurora, Afterglow, Paper, Mint, Mono, Blue, Blush, Crimson, Ember, Forest, Lavender, Ocean, Amethyst, Emerald, Black, Light.
+Aurora, Afterglow, Paper, Mint, Mono, Blue, Blush, Crimson, Ember, Forest, Lavender, Ocean, Amethyst, Emerald, Black, Light. **Ocean** is the default.
 
 Users can **try** a theme and then apply or cancel it, edit every color, add gradients, wallpapers and patterns, and create, share or import their own themes.
 

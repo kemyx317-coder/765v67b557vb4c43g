@@ -320,7 +320,7 @@ do
 		"Light",
 	}
 
-	X.colors = table.clone(X.PRESETS.Mint)
+	X.colors = table.clone(X.PRESETS.Ocean)
 	local bound = {} -- instance -> { property -> slot }
 	local texts = {} -- instance -> weight
 	local painters = {}
@@ -7203,7 +7203,7 @@ do
 			if type(custom) ~= "table" then
 				return nil
 			end
-			local result = table.clone(X.PRESETS.Mint)
+			local result = table.clone(X.PRESETS.Ocean)
 			for _, slot in ipairs(X.SLOTS) do
 				local ok, colour = pcall(Color3.fromHex, custom[slot])
 				if ok then
@@ -7239,7 +7239,7 @@ do
 			table.move(custom, 1, #custom, #names + 1, names)
 			return names
 		end
-		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or "Mint"
+		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or "Ocean"
 		preset = theme:AddDropdown("ThemeColor", {
 			Title = "Active theme",
 			Values = themeNames(),
@@ -7515,7 +7515,7 @@ do
 				confirm("Delete theme", "Delete " .. name .. "?", function()
 					configs.themes[name] = nil
 					configs.onThemes()
-					preset:SetValue("Mint")
+					preset:SetValue("Ocean")
 					configs.dirty()
 				end)
 			end
@@ -9745,7 +9745,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.5.1"
+	Exorion.Version = "2.5.2"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

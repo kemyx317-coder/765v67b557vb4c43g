@@ -315,7 +315,7 @@ do
 		"Light",
 	}
 
-	X.colors = table.clone(X.PRESETS.Mint)
+	X.colors = table.clone(X.PRESETS.Ocean)
 	local bound = {} -- instance -> { property -> slot }
 	local texts = {} -- instance -> weight
 	local painters = {}
