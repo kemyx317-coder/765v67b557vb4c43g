@@ -9,11 +9,11 @@
 -- Every panel gets the same Settings tab and dashboard. Optional host hooks for a
 -- panel that already has its own state (see v2\README.md):
 --   Actions, ConfigIgnore, ReadOnly, OnPauseAll, OnUnload, OnConfigApply,
---   Dashboard, HostSavesSettings, InitialPreferences, LegacyConfigs, SkipAutoload,
+--   Dashboard, TaskPriority, HostSavesSettings, InitialPreferences, LegacyConfigs, SkipAutoload,
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.5.3"
+	Exorion.Version = "2.5.4"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

@@ -54,6 +54,15 @@ local function open()
 		Storage = storage,
 		Actions = actions,
 		HostSavesSettings = true,
+		TaskPriority = {
+			Tasks = {
+				{ Id = "craft", Label = "Craft tools" },
+				{ Id = "gather", Label = "Gather wood" },
+			},
+			OnChanged = function(order)
+				seen.order = order
+			end,
+		},
 		InitialPreferences = { ThemeColor = "Ocean" },
 		LegacyConfigs = { Folder = "Old/configs", Hub = "OldHub", Startup = "Old/startup.json" },
 		OnConfigApply = function(value)
@@ -96,7 +105,10 @@ end
 
 local library, window = open()
 local options = library.Options
-assert(window.SettingsTab and #window.SettingsTab.sections == 5, "full Settings tab missing")
+assert(window.SettingsTab and #window.SettingsTab.sections == 6, "full Settings tab missing")
+assert(seen.order[1] == "craft" and seen.order[2] == "gather", "default priority was not sent to host")
+options.ExorionTaskPriority:SetValue("gather")
+assert(seen.order[1] == "gather" and seen.order[2] == "craft", "priority did not change")
 local copy = "OtherPanel/universe-1/configs/mine.json"
 assert(files[copy], "earlier config was not imported")
 assert(files["Old/configs/mine.json"] == original, "earlier config was modified")
@@ -224,6 +236,7 @@ options.ExorionThemePreview:SetValue("Paper")
 window.configs.flush()
 local saved = HttpService:JSONDecode(files["OtherPanel/universe-1/library.json"])
 assert(saved.prefs.ThemeColor == "Blue" and saved.prefs.Amount == nil, "host values were saved as preferences")
+assert(saved.prefs.ExorionTaskPriority == "gather", "priority was not saved")
 assert(saved.prefs.ExorionThemePreview == nil, "temporary theme control was saved")
 assert(saved.dashboardLayout.order[1] == "list:inventory" and saved.dashboardLayout.hidden[1] == "stats:main", "dashboard preferences were not saved")
 library:Destroy()
@@ -241,6 +254,7 @@ updatedWindow:SetVisible(true)
 assert(not updatedWindow.modal and not updatedWindow.ShowWhatsNew, "release notes are still exposed")
 assert(not files[copy], "a deleted config was imported again")
 assert(again.Options.ThemeColor.Value == "Blue", "saved theme lost to the first-run preference")
+assert(again.Options.ExorionTaskPriority.Value == "gather" and seen.order[1] == "gather", "priority was not restored")
 local restored = updatedWindow.dashboard:GetLayout()
 assert(restored.size.width == 399 and restored.size.height == 201, "dashboard size lost on reopen")
 assert(restored.order[2] == "stats:main" and restored.hidden[1] == "stats:main" and restored.hud and #restored.hud == 0, "dashboard preferences lost on reopen")

@@ -382,6 +382,41 @@ do
 			library:Destroy()
 		end, true)
 
+		-- Priority only changes the order; the host decides what's ready to run.
+		local priority = options.TaskPriority
+		if priority and #priority.Tasks > 1 then
+			local tasks, values, names = priority.Tasks, {}, {}
+			for _, entry in ipairs(tasks) do
+				table.insert(values, entry.Id)
+				names[entry.Id] = entry.Label
+			end
+			local section = tab:AddSection({ Title = "Priority", Icon = "layers", Column = 1 })
+			local first = section:AddDropdown("ExorionTaskPriority", {
+				Title = "Do first",
+				Description = "Only applies to tasks you turned on",
+				Values = values,
+				Default = values[1],
+				Display = function(id)
+					return names[id]
+				end,
+				Shortcut = false,
+			})
+			first.Local = true
+			local nextUp = section:AddParagraph({ Title = "Then", Content = "" })
+			first:OnChanged(function(value)
+				local selected = value or values[1]
+				local order, labels = { selected }, {}
+				for _, id in ipairs(values) do
+					if id ~= selected then
+						table.insert(order, id)
+						table.insert(labels, names[id])
+					end
+				end
+				nextUp:SetValue(table.concat(labels, " → "))
+				X.call("task priority", priority.OnChanged, order)
+			end)
+		end
+
 		-- ============ Dashboard ============
 		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
 		window.DashboardSection = board
