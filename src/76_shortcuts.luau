@@ -421,19 +421,5 @@ do
 				window:OpenErrorLog()
 			end,
 		})
-
-		function window:ShowWhatsNew(onDismiss)
-			return self:Dialog({
-				Title = "What's new · " .. library.Version,
-				Content = "A new Exorion Island: your logo in the top bar, a status card, live FPS, ping and player graphs, icon buttons, a Recently on list and one-press stop timers.",
-				Buttons = { { Title = "Got it", Callback = onDismiss } },
-			})
-		end
-		menu:AddButton({
-			Title = "What's new",
-			Callback = function()
-				window:ShowWhatsNew()
-			end,
-		})
 	end
 end

@@ -226,7 +226,6 @@ local saved = HttpService:JSONDecode(files["OtherPanel/universe-1/library.json"]
 assert(saved.prefs.ThemeColor == "Blue" and saved.prefs.Amount == nil, "host values were saved as preferences")
 assert(saved.prefs.ExorionThemePreview == nil, "temporary theme control was saved")
 assert(saved.dashboardLayout.order[1] == "list:inventory" and saved.dashboardLayout.hidden[1] == "stats:main", "dashboard preferences were not saved")
-assert(saved.seenVersion == library.Version, "release acknowledgement was not saved")
 library:Destroy()
 assert(unloads == 1, "unload hook did not run once")
 
@@ -236,14 +235,10 @@ files["OtherPanel/universe-1/startup.json"] = encode({ Config = false })
 saved.seenVersion = "2.1.0"
 files["OtherPanel/universe-1/library.json"] = encode(saved)
 local again, updatedWindow = open()
-assert(updatedWindow.modal and updatedWindow.configs.seenVersion == "2.1.0", "version change did not show release notes")
-for _, object in ipairs(updatedWindow.modal:GetDescendants()) do
-	if object.Name == "Got it" then
-		object.Activated:Fire()
-		break
-	end
-end
-assert(not updatedWindow.modal and updatedWindow.configs.seenVersion == again.Version, "release acknowledgement failed")
+assert(not updatedWindow.modal, "a library update showed a popup")
+updatedWindow:SetVisible(false)
+updatedWindow:SetVisible(true)
+assert(not updatedWindow.modal and not updatedWindow.ShowWhatsNew, "release notes are still exposed")
 assert(not files[copy], "a deleted config was imported again")
 assert(again.Options.ThemeColor.Value == "Blue", "saved theme lost to the first-run preference")
 local restored = updatedWindow.dashboard:GetLayout()

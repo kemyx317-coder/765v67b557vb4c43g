@@ -554,11 +554,7 @@ do
 	set("ExorionFavorites", {})
 	window.RefreshShortcuts()
 	check(not pins.Visible, "empty pin overlay stayed visible")
-	local notes = window:ShowWhatsNew()
-	check(notes ~= nil, "release notes did not open")
-	if notes then
-		notes.Close()
-	end
+	check(not window.ShowWhatsNew, "release notes API is still exposed")
 end
 check(window.SettingsTab == settingsTab, "shared Settings missing")
 do

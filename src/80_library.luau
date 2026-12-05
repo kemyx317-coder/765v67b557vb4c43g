@@ -13,7 +13,7 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.4.4"
+	Exorion.Version = "2.4.5"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
@@ -109,21 +109,6 @@ do
 			if self.RefreshShortcuts then
 				self.RefreshShortcuts()
 			end
-			local previousVersion = self.configs.seenVersion
-			local function acknowledge()
-				self.configs.seenVersion = Exorion.Version
-				self.configs.dirty()
-			end
-			local function showUpdate(visible)
-				if visible and self:ShowWhatsNew(acknowledge) then
-					self.onVisible = nil
-				end
-			end
-			if not previousVersion then
-				acknowledge()
-			elseif self.ShowWhatsNew and previousVersion ~= Exorion.Version then
-				self.onVisible = showUpdate
-			end
 			local hide = Exorion.Options.AutoHide
 			if hide and hide.Value then
 				self:SetVisible(false)
@@ -133,8 +118,6 @@ do
 						.. (self.toggleKey and self.toggleKey.Name or "the button")
 						.. " to open.",
 				})
-			elseif self.onVisible == showUpdate then
-				showUpdate(true)
 			end
 		end
 
