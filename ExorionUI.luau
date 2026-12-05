@@ -8253,6 +8253,7 @@ do
 			Theme = { TextColor3 = "DimText" },
 		})
 		local chevron = X.icon(head, "chevron-down", 13, "DimText", {
+			Name = "IslandChevron",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(1, -16, 0.5, 0),
 		})
@@ -8261,6 +8262,7 @@ do
 		local body = X.make("ScrollingFrame", {
 			Name = "IslandBody",
 			Visible = false,
+			ScrollingEnabled = false,
 			Position = UDim2.fromOffset(0, PILL),
 			Size = UDim2.new(1, 0, 1, -PILL),
 			CanvasSize = UDim2.fromOffset(0, 0),
@@ -8447,7 +8449,7 @@ do
 			rows[index] = entry
 			scope:Connect(stop.Activated, function()
 				local option = entry.id and library.Options[entry.id]
-				if option and not window.modal then
+				if self.open and option and not window.modal then
 					option:SetValue(entry.recent == true)
 					self.Refresh()
 				end
@@ -8496,7 +8498,7 @@ do
 					Theme = { BackgroundColor3 = "Accent" },
 				}, tile)
 			end
-			meters[index] = { value = value, graph = graph, history = {} }
+			meters[index] = { value = value, graph = graph, history = {}, heights = {} }
 		end
 
 		-- ---- actions ----
@@ -8728,8 +8730,9 @@ do
 					local tall = reading
 							and math.max(2, math.floor(18 * math.clamp(reading / top, 0, 1) + 0.5))
 						or 2
-					if bar.Size.Y.Offset ~= tall then
-						X.tween(bar, 0.4, { Size = UDim2.fromOffset(2, tall) })
+					if meter.heights[column] ~= tall then
+						meter.heights[column] = tall
+						X.tween(bar, 0.24, { Size = UDim2.fromOffset(2, tall) })
 					end
 					tone(bar, "BackgroundColor3", colours[index])
 				end
@@ -8738,6 +8741,13 @@ do
 
 		local lastWidth, lastHeight, lastX, lastY = 0, 0, nil, nil
 		local lastLive, lastHeading
+
+		local function settleBody()
+			-- Let the shell clip the content during collapse instead of cutting to a blank panel.
+			if not self.open and holder.Size.Y.Offset <= pillNow then
+				body.Visible = false
+			end
+		end
 
 		-- Level with Roblox's own top bar buttons, centred on the screen but kept in
 		-- the part of the bar Roblox leaves free; just below it when there is no room.
@@ -8934,9 +8944,11 @@ do
 			if not shown then
 				if self.open and window:Covered() then
 					self.open = false
-					body.Visible = false
-					chevron.Image = X.iconId("chevron-down")
+					X.stopMotion(chevron)
+					chevron.Rotation = 0
 				end
+				body.Visible = false
+				body.ScrollingEnabled = false
 				holder.Visible = false
 				window.islandReserve = 0
 				return
@@ -8978,8 +8990,8 @@ do
 			title.Text = heading
 			if heading ~= lastHeading then
 				if lastHeading and not X.instant then
-					title.Position = UDim2.fromOffset(40, 9)
-					X.tween(title, 0.3, { Position = UDim2.fromOffset(40, 0) }, Enum.EasingStyle.Back)
+					title.Position = UDim2.fromOffset(40, 3)
+					X.tween(title, 0.2, { Position = UDim2.fromOffset(40, 0) })
 				end
 				lastHeading = heading
 			end
@@ -9021,6 +9033,8 @@ do
 			local width = math.clamp(fitted, MIN_WIDTH, MAX_WIDTH)
 			local height = pillHeight
 			if self.open then
+				body.Visible = true
+				body.ScrollingEnabled = true
 				width = OPEN_WIDTH
 				drawHero(actions, info, summary, elapsed)
 				drawStats(info)
@@ -9043,43 +9057,23 @@ do
 			if entering or width ~= lastWidth or height ~= lastHeight or x ~= lastX or y ~= lastY then
 				lastWidth, lastHeight, lastX, lastY = width, height, x, y
 				-- one tween for both: a second tween on the same frame would cancel the drop-in
-				X.tween(holder, 0.34, {
+				X.tween(holder, self.open and 0.32 or 0.24, {
 					Position = UDim2.new(0.5, x, 0, y),
 					Size = UDim2.fromOffset(width, height),
-				}, Enum.EasingStyle.Back)
+				})
 			end
+			settleBody()
 		end
 		self.Refresh = render
 
 		function self:SetOpen(open)
 			local was = self.open
 			self.open = open == true
-			body.Visible = self.open
-			chevron.Image = X.iconId(self.open and "chevron-up" or "chevron-down")
-			local arriving = self.open and not was and not X.instant
+			body.ScrollingEnabled = self.open
 			if was ~= self.open then
-				X.spin(chevron, -180)
-			end
-			if arriving then
-				-- the graphs grow from nothing each time the island opens
-				for _, meter in ipairs(meters) do
-					for _, bar in ipairs(meter.graph) do
-						X.stopMotion(bar)
-						bar.Size = UDim2.fromOffset(2, 0)
-					end
-				end
+				X.tween(chevron, 0.24, { Rotation = self.open and 180 or 0 })
 			end
 			render()
-			if arriving then
-				body.Position = UDim2.fromOffset(0, pillNow - 16)
-				X.tween(body, 0.38, { Position = UDim2.fromOffset(0, pillNow) }, Enum.EasingStyle.Back)
-				for index, entry in ipairs(tools) do
-					entry.grow.Scale = 0.3
-					task.delay(0.08 + index * 0.045, function()
-						X.pop(entry.grow, 0.3, 1, 0.34)
-					end)
-				end
-			end
 		end
 		function self:SetEnabled(enabled)
 			self.enabled = enabled == true
@@ -9097,12 +9091,14 @@ do
 			self:SetOpen(not self.open)
 		end)
 		scope:Connect(menuTool.button.Activated, function()
-			window:Toggle()
-			render()
+			if self.open and not window.modal then
+				window:Toggle()
+				render()
+			end
 		end)
 		local function press(button, action)
 			scope:Connect(button.Activated, function()
-				if not window.modal then
+				if self.open and not window.modal then
 					action()
 					render()
 				end
@@ -9190,6 +9186,7 @@ do
 			if not holder.Visible then
 				return
 			end
+			settleBody()
 			local still = X.instant or window.saver
 			local moving = live and not still
 			if live then
@@ -9690,7 +9687,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.4.5"
+	Exorion.Version = "2.4.6"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

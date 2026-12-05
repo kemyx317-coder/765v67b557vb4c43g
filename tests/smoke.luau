@@ -769,6 +769,40 @@ do
 	part("IslandMenu").Activated:Fire()
 	part("IslandHeader").Activated:Fire()
 	check(not island.open and pill.Size.Y.Offset == 38, "island did not shrink back")
+	local body, arrow = part("IslandBody"), part("IslandChevron")
+	-- The normal mock finishes tweens immediately; hold the shell in flight to exercise reversals.
+	local tweenService = service("TweenService")
+	local create, finish = tweenService.Create, nil
+	tweenService._props.Create = function(owner, object, spec, goal)
+		local tween = create(owner, object, spec, goal)
+		if object == pill then
+			return {
+				Play = function()
+					finish = tween.Play
+				end,
+				Cancel = function()
+					finish = nil
+				end,
+			}
+		end
+		return tween
+	end
+	island:SetOpen(true)
+	finish()
+	check(body.Position.Y.Offset == 38 and arrow.Rotation == 180, "open content moved into the header")
+	island:SetOpen(false)
+	check(
+		body.Visible and not body.ScrollingEnabled and arrow.Rotation == 0,
+		"collapse cut the content early"
+	)
+	island:SetOpen(true)
+	finish()
+	check(body.Visible and body.ScrollingEnabled, "reopening left the content hidden")
+	island:SetOpen(false)
+	finish()
+	service("RunService").Heartbeat:Fire(0.03)
+	check(not body.Visible and pill.Size.Y.Offset == 38, "collapse did not settle")
+	tweenService._props.Create = create
 	local confirm = window:Dialog({ Title = "Island check" })
 	island.Refresh()
 	check(not pill.Visible, "island covers a dialog")
