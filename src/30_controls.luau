@@ -273,7 +273,7 @@ do
 					thumb,
 					0.32,
 					{ Position = position, Size = UDim2.fromOffset(11, 11), BackgroundColor3 = goal },
-					Enum.EasingStyle.Back
+					Enum.EasingStyle.Quint
 				)
 				X.fade(box, "BackgroundColor3", boxColour, 0.25)
 				X.fade(edge, "Color", edgeColour, 0.25)
@@ -398,7 +398,7 @@ do
 		local dragging, hovering, lastRatio = false, false, nil
 		local function feel()
 			local size = dragging and 1.55 or (hovering and 1.3 or 1)
-			X.tween(grow, 0.24, { Scale = size }, Enum.EasingStyle.Back)
+			X.tween(grow, 0.24, { Scale = size }, Enum.EasingStyle.Quint)
 			X.tween(halo, 0.24, { Transparency = dragging and 0.4 or (hovering and 0.65 or 1) })
 		end
 		window.scope:Connect(hit.MouseEnter, function()

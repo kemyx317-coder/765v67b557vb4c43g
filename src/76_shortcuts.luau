@@ -177,7 +177,7 @@ do
 				entry.row.Visible = true
 				if fresh then
 					entry.inner.Position = UDim2.fromOffset(40, 0)
-					X.tween(entry.inner, 0.35, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Back)
+					X.tween(entry.inner, 0.35, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
 				end
 			end
 			for index = #entries + 1, #target.rows do

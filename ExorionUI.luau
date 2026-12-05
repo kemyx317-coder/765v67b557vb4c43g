@@ -651,7 +651,7 @@ do
 		X.tween(object, seconds or 0.2, { [property] = goal })
 	end
 
-	-- grows a UIScale back to full size with a little overshoot
+	-- grows a UIScale back to full size
 	function X.pop(scaler, from, full, seconds)
 		full = full or 1
 		X.stopMotion(scaler)
@@ -660,7 +660,7 @@ do
 			return
 		end
 		scaler.Scale = full * from
-		X.tween(scaler, seconds or 0.32, { Scale = full }, Enum.EasingStyle.Back)
+		X.tween(scaler, seconds or 0.32, { Scale = full }, Enum.EasingStyle.Quint)
 	end
 
 	-- briefly lights up a reading that just changed
@@ -673,7 +673,7 @@ do
 		X.tween(label, 0.7, { TextColor3 = X.colors.Text })
 	end
 
-	-- swings an arrow into the direction its new picture points
+	-- turns an arrow into the direction its new picture points
 	function X.spin(icon, from)
 		X.stopMotion(icon)
 		if X.instant then
@@ -681,7 +681,7 @@ do
 			return
 		end
 		icon.Rotation = from
-		X.tween(icon, 0.3, { Rotation = 0 }, Enum.EasingStyle.Back)
+		X.tween(icon, 0.3, { Rotation = 0 }, Enum.EasingStyle.Quint)
 	end
 
 	-- ---- pointer input ----
@@ -1710,7 +1710,7 @@ do
 		self.root.Visible = self.visible
 		if opening and self.ready and not X.instant then
 			self.uiScale.Scale = self.scale * 0.9
-			X.tween(self.uiScale, 0.34, { Scale = self.scale }, Enum.EasingStyle.Back)
+			X.tween(self.uiScale, 0.34, { Scale = self.scale }, Enum.EasingStyle.Quint)
 		end
 		if not self.visible then
 			self:ClosePopups()
@@ -2257,7 +2257,7 @@ do
 		tab:_arrange()
 		if previous ~= tab and not instant then
 			tab.marker.Size = UDim2.fromOffset(3, 0)
-			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Back)
+			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quint)
 			tab:_enter()
 		end
 		return true
@@ -2474,16 +2474,11 @@ do
 		self:_canvas()
 	end
 
-	-- Every tab arrives the same way: the page rises with its columns, the right one
-	-- a little slower. Whole columns move, so tall cards never push the ones below.
+	-- Every tab arrives the same way: one short, straight rise of the whole page,
+	-- so no column or card sways against another.
 	function Tab:_enter()
-		self.page.Position = UDim2.fromOffset(0, 18)
-		X.tween(self.page, 0.3, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Back)
-		if not self.single then
-			local right = self.columns[2]
-			right.Position = UDim2.new(0.5, 1, 0, 22)
-			X.tween(right, 0.44, { Position = UDim2.new(0.5, 1, 0, 0) }, Enum.EasingStyle.Back)
-		end
+		self.page.Position = UDim2.fromOffset(0, 8)
+		X.tween(self.page, 0.18, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
 	end
 
 	function Section:GetScroller()
@@ -2996,7 +2991,7 @@ do
 					thumb,
 					0.32,
 					{ Position = position, Size = UDim2.fromOffset(11, 11), BackgroundColor3 = goal },
-					Enum.EasingStyle.Back
+					Enum.EasingStyle.Quint
 				)
 				X.fade(box, "BackgroundColor3", boxColour, 0.25)
 				X.fade(edge, "Color", edgeColour, 0.25)
@@ -3121,7 +3116,7 @@ do
 		local dragging, hovering, lastRatio = false, false, nil
 		local function feel()
 			local size = dragging and 1.55 or (hovering and 1.3 or 1)
-			X.tween(grow, 0.24, { Scale = size }, Enum.EasingStyle.Back)
+			X.tween(grow, 0.24, { Scale = size }, Enum.EasingStyle.Quint)
 			X.tween(halo, 0.24, { Transparency = dragging and 0.4 or (hovering and 0.65 or 1) })
 		end
 		window.scope:Connect(hit.MouseEnter, function()
@@ -5842,7 +5837,7 @@ do
 					scaler.Scale = 0.75
 					task.delay(arriving * 0.08, function()
 						if not closed then
-							X.tween(scaler, 0.42, { Scale = 1 }, Enum.EasingStyle.Back)
+							X.tween(scaler, 0.42, { Scale = 1 }, Enum.EasingStyle.Quint)
 						end
 					end)
 					arriving += 1
@@ -5926,13 +5921,9 @@ do
 						and (now * 110) % 360
 					or 0
 			end
-			if orbit and holder.Visible and not self.collapsed then
-				if not X.instant then
-					updatePose()
-				end
-				local angle = X.instant and 0 or math.sin(now * 0.7) * 0.6
-				local turned = CFrame.Angles(0, angle, 0) * orbit.offset
-				camera.CFrame = CFrame.lookAt(orbit.centre + turned, orbit.centre)
+			-- the preview camera holds still; only the target's own animation moves
+			if orbit and holder.Visible and not self.collapsed and not X.instant then
+				updatePose()
 			end
 			if now < dirtyAt then
 				return
@@ -7802,7 +7793,7 @@ do
 				entry.row.Visible = true
 				if fresh then
 					entry.inner.Position = UDim2.fromOffset(40, 0)
-					X.tween(entry.inner, 0.35, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Back)
+					X.tween(entry.inner, 0.35, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
 				end
 			end
 			for index = #entries + 1, #target.rows do
@@ -8553,7 +8544,7 @@ do
 			})
 			scope:Connect(button.MouseEnter, function()
 				X.fade(button, "BackgroundColor3", "Hover", 0.15)
-				X.tween(grow, 0.25, { Scale = 1.18 }, Enum.EasingStyle.Back)
+				X.tween(grow, 0.25, { Scale = 1.18 }, Enum.EasingStyle.Quint)
 			end)
 			scope:Connect(button.MouseLeave, function()
 				X.fade(button, "BackgroundColor3", "Panel", 0.2)
@@ -9745,7 +9736,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.5.2"
+	Exorion.Version = "2.5.3"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

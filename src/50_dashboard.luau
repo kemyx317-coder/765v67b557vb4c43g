@@ -1199,7 +1199,7 @@ do
 					scaler.Scale = 0.75
 					task.delay(arriving * 0.08, function()
 						if not closed then
-							X.tween(scaler, 0.42, { Scale = 1 }, Enum.EasingStyle.Back)
+							X.tween(scaler, 0.42, { Scale = 1 }, Enum.EasingStyle.Quint)
 						end
 					end)
 					arriving += 1
@@ -1283,13 +1283,9 @@ do
 						and (now * 110) % 360
 					or 0
 			end
-			if orbit and holder.Visible and not self.collapsed then
-				if not X.instant then
-					updatePose()
-				end
-				local angle = X.instant and 0 or math.sin(now * 0.7) * 0.6
-				local turned = CFrame.Angles(0, angle, 0) * orbit.offset
-				camera.CFrame = CFrame.lookAt(orbit.centre + turned, orbit.centre)
+			-- the preview camera holds still; only the target's own animation moves
+			if orbit and holder.Visible and not self.collapsed and not X.instant then
+				updatePose()
 			end
 			if now < dirtyAt then
 				return

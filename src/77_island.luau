@@ -502,7 +502,7 @@ do
 			})
 			scope:Connect(button.MouseEnter, function()
 				X.fade(button, "BackgroundColor3", "Hover", 0.15)
-				X.tween(grow, 0.25, { Scale = 1.18 }, Enum.EasingStyle.Back)
+				X.tween(grow, 0.25, { Scale = 1.18 }, Enum.EasingStyle.Quint)
 			end)
 			scope:Connect(button.MouseLeave, function()
 				X.fade(button, "BackgroundColor3", "Panel", 0.2)

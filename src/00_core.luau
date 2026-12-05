@@ -646,7 +646,7 @@ do
 		X.tween(object, seconds or 0.2, { [property] = goal })
 	end
 
-	-- grows a UIScale back to full size with a little overshoot
+	-- grows a UIScale back to full size
 	function X.pop(scaler, from, full, seconds)
 		full = full or 1
 		X.stopMotion(scaler)
@@ -655,7 +655,7 @@ do
 			return
 		end
 		scaler.Scale = full * from
-		X.tween(scaler, seconds or 0.32, { Scale = full }, Enum.EasingStyle.Back)
+		X.tween(scaler, seconds or 0.32, { Scale = full }, Enum.EasingStyle.Quint)
 	end
 
 	-- briefly lights up a reading that just changed
@@ -668,7 +668,7 @@ do
 		X.tween(label, 0.7, { TextColor3 = X.colors.Text })
 	end
 
-	-- swings an arrow into the direction its new picture points
+	-- turns an arrow into the direction its new picture points
 	function X.spin(icon, from)
 		X.stopMotion(icon)
 		if X.instant then
@@ -676,7 +676,7 @@ do
 			return
 		end
 		icon.Rotation = from
-		X.tween(icon, 0.3, { Rotation = 0 }, Enum.EasingStyle.Back)
+		X.tween(icon, 0.3, { Rotation = 0 }, Enum.EasingStyle.Quint)
 	end
 
 	-- ---- pointer input ----

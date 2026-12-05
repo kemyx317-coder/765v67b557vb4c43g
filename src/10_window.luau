@@ -673,7 +673,7 @@ do
 		self.root.Visible = self.visible
 		if opening and self.ready and not X.instant then
 			self.uiScale.Scale = self.scale * 0.9
-			X.tween(self.uiScale, 0.34, { Scale = self.scale }, Enum.EasingStyle.Back)
+			X.tween(self.uiScale, 0.34, { Scale = self.scale }, Enum.EasingStyle.Quint)
 		end
 		if not self.visible then
 			self:ClosePopups()
@@ -1220,7 +1220,7 @@ do
 		tab:_arrange()
 		if previous ~= tab and not instant then
 			tab.marker.Size = UDim2.fromOffset(3, 0)
-			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Back)
+			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quint)
 			tab:_enter()
 		end
 		return true
