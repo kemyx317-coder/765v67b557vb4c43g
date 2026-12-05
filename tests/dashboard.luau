@@ -82,6 +82,7 @@ assert(#materials == 2 and label(materials[1], "25 / 100") and label(materials[2
 assert(label(board, "Health") and #find(board, "HealthCard", true) == 1, "flat player health")
 assert(label(board, "Next level") and label(board, "80%"), "regular progress")
 assert(label(board, "Scene") and label(board, "Upper island") and label(board, "No model"), "generic preview")
+assert(find(board, "PreviewStage", true)[1].Size.Y.Offset == 28, "empty preview was not compact")
 assert(dashboard.snapshot.segments.current == 2, "island feed lost the stage")
 assert(dashboard.snapshot.hud[1].label == "Sixth" and dashboard.snapshot.hud[2].label == "Coins", "stat order")
 assert(dashboard.snapshot.hud[3].label == "Rank" and not dashboard.snapshot.hud[5], "explicit stat selection")
@@ -197,6 +198,18 @@ published.preview.model = model
 tick(510)
 assert(replica and replica.Parent and replica.Anchored and not model.Archivable, "generic preview clone")
 assert(#replica:GetChildren() == 0 and not label(board, "No model"), "preview sanitation/placeholder")
+assert(find(board, "PreviewStage", true)[1].Size.Y.Offset == 130, "rendered preview did not expand")
+local camera = find(board, "Camera")[1]
+local fixed = camera.CFrame
+testClock = 512
+X.RunService.Heartbeat:Fire(0.1)
+assert(camera.CFrame == fixed, "preview camera moved between frames")
+dashboard.saver = true
+tick(513)
+assert(replica.Parent == nil and label(board, "Preview off (Performance saver)"), "saver did not hide the preview")
+assert(find(board, "PreviewStage", true)[1].Size.Y.Offset == 28, "saver placeholder was not compact")
+dashboard.saver = false
+tick(514)
 published.preview = nil
 published.targetName, published.targetHealth, published.targetMaxHealth = "Flat target", 40, 100
 tick(515)
@@ -226,6 +239,11 @@ dashboard:SetFeed(true)
 tick(531)
 assert(board.Visible and not dashboard.snapshot and dashboard.State == "waiting", "idle board or stale feed")
 assert(label(board, "Waiting for a session") and not label(board, "Bad number"), "idle state shows stale readings")
+dashboard:Set({ idle = true, mode = "Resting", status = "Nothing running", stats = { { id = "gold", label = "Gold", value = 42, track = true } } })
+tick(532)
+assert(board.Visible and label(board, "Gold") and label(board, "Resting") and label(board, "IDLE"), "idle readings were not shown")
+assert(dashboard.State == "waiting" and not dashboard.snapshot and not label(board, "LIVE"), "idle readings looked live")
+assert(#find(board, "Sample", true) == 0 and not label(board, "Waiting for a session"), "idle readings were tracked")
 dashboard:Set({ running = true, stats = { { id = "coins", value = 110, track = true } } })
 tick(535)
 assert(label(board, "Δ 0") and not label(board, "-7,200 /h"), "new run inherited tracking history")

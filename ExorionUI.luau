@@ -4517,7 +4517,9 @@ do
 		if not object(raw) then
 			return nil
 		end
-		if read(raw, "running") ~= true then
+		-- A host can send `idle = true` to keep showing current readings between runs.
+		local running = read(raw, "running") == true
+		if not running and read(raw, "idle") ~= true then
 			return { running = false }
 		end
 
@@ -4560,6 +4562,7 @@ do
 		local stats = indexed(read(raw, "stats"), D.limits.stats, stat)
 		local byId, hud, selected = {}, {}, {}
 		for _, entry in ipairs(stats) do
+			entry.track = entry.track and running -- no trends outside a run
 			if entry.id and not byId[entry.id] then
 				byId[entry.id] = entry
 			else
@@ -4575,7 +4578,8 @@ do
 			end
 		end
 		return {
-			running = true,
+			running = running,
+			idle = not running,
 			mode = D.text(read(raw, "mode")),
 			status = D.text(read(raw, "status"), ""),
 			elapsed = D.number(read(raw, "elapsed")),
@@ -4655,7 +4659,7 @@ end
 -- label. Legacy singular `list` and flat target/player-health fields still work.
 do
 	local D = X.dashboardData
-	local WIDTH, INTERVAL, MAX_PARTS, MAX_DESCENDANTS = 300, 0.2, 600, 3000
+	local WIDTH, INTERVAL, MAX_PARTS, MAX_DESCENDANTS = 320, 0.2, 600, 3000
 	local KEEP = {
 		"BasePart",
 		"Model",
@@ -4758,8 +4762,17 @@ do
 			return set, track
 		end
 
-		local header =
-			X.make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 52) }, panel)
+		local header = X.make("TextButton", {
+			Name = "DashboardHeader",
+			Size = UDim2.new(1, 0, 0, 52),
+			Theme = { BackgroundColor3 = "Panel" },
+		}, panel)
+		X.make("Frame", {
+			Position = UDim2.new(0, 0, 1, -1),
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundTransparency = 0.45,
+			Theme = { BackgroundColor3 = "Outline" },
+		}, header)
 		local tile = X.round(
 			X.make("Frame", {
 				Position = UDim2.fromOffset(12, 10),
@@ -4814,19 +4827,22 @@ do
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -7, 0, 4),
 				Size = UDim2.fromOffset(44, 44),
-				Theme = { BackgroundColor3 = "Panel" },
+				Theme = { BackgroundColor3 = "Element" },
 			}, header),
 			8
 		)
 		local foldIcon = X.icon(fold, "chevron-up", 16, "DimText", { Position = UDim2.fromOffset(14, 14) })
 
 		local body = X.make("ScrollingFrame", {
+			Name = "DashboardBody",
 			Position = UDim2.fromOffset(0, 52),
 			Size = UDim2.new(1, 0, 1, -52),
 			CanvasSize = UDim2.fromOffset(0, 0),
+			ScrollBarThickness = 3,
 			Theme = { ScrollBarImageColor3 = "Outline" },
 		}, panel)
 		local layout = X.list(body, 8, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+		X.pad(body, 0, 8, 0, 0)
 		local grip = X.resizeGrip(panel, "DashboardResizeGrip")
 
 		local function card(order, height, title, name)
@@ -4842,6 +4858,9 @@ do
 				10
 			)
 			X.make("UIScale", { Name = "CardPop" }, frame)
+			if title then
+				X.stroke(frame, "Outline", 0.58)
+			end
 			local heading
 			if title then
 				heading = text(frame, {
@@ -4890,6 +4909,7 @@ do
 		local targetCard, targetTitle = card(1, 224, "Target", "PreviewCard")
 		local view = X.round(
 			X.make("Frame", {
+				Name = "PreviewStage",
 				Position = UDim2.fromOffset(10, 30),
 				Size = UDim2.new(1, -20, 0, 130),
 				Theme = { BackgroundColor3 = "Element" },
@@ -4905,10 +4925,15 @@ do
 		local world = X.make("WorldModel", {}, viewport)
 		local camera = X.make("Camera", { FieldOfView = 40 }, viewport)
 		viewport.CurrentCamera = camera
-		local placeholder = dimmed(
-			view,
-			{ Text = "No target", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) }
-		)
+		local emptyIcon = X.icon(view, "eye-off", 14, "DimText", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 10, 0.5, 0),
+		})
+		local placeholder = dimmed(view, {
+			Text = "No target",
+			Position = UDim2.fromOffset(32, 0),
+			Size = UDim2.new(1, -42, 1, 0),
+		})
 		local distance = dimmed(view, {
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Position = UDim2.fromOffset(0, 6),
@@ -5017,8 +5042,18 @@ do
 			pooled(slot.rows, entry.lines, function()
 				local row =
 					X.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18) }, slot.frame)
+				local stripe = X.round(
+					X.make("Frame", {
+						Position = UDim2.fromOffset(7, 0),
+						Size = UDim2.new(1, -14, 1, 0),
+						BackgroundTransparency = 0.55,
+						Theme = { BackgroundColor3 = "Element" },
+					}, row),
+					4
+				)
 				return {
 					frame = row,
+					stripe = stripe,
 					label = dimmed(row, { Size = UDim2.new(1, -24, 1, 0) }),
 					value = text(row, {
 						TextSize = 12,
@@ -5031,6 +5066,7 @@ do
 			end, function(row, line)
 				local offset = line.icon and 28 or 12
 				row.frame.Position = UDim2.fromOffset(0, start + index * 18)
+				row.stripe.Visible = index % 2 == 0
 				row.label.Position = UDim2.fromOffset(offset, 0)
 				row.label.Size = UDim2.new(line.value and 0.66 or 1, -offset - (line.value and 4 or 12), 1, 0)
 				row.label.Text = line.label
@@ -5116,14 +5152,15 @@ do
 					ClipsDescendants = true,
 					Theme = { BackgroundColor3 = "Panel" },
 				}, statCard),
-				9
+				10
 			)
+			X.stroke(frame, "Outline", 0.58)
 			return {
 				frame = frame,
 				icon = optionalIcon(frame, 10, 7, 12),
 				value = text(frame, {
 					Weight = Enum.FontWeight.Bold,
-					TextSize = 15,
+					TextSize = 18,
 					Position = UDim2.fromOffset(10, 20),
 					Size = UDim2.new(1, -20, 0, 20),
 				}),
@@ -5143,23 +5180,23 @@ do
 		local function createTrend(slot)
 			return {
 				rate = dimmed(slot.frame, {
-					Position = UDim2.fromOffset(10, 57),
-					Size = UDim2.new(1, -20, 0, 14),
-					TextSize = 11,
+					Position = UDim2.fromOffset(10, 42),
+					Size = UDim2.new(0.55, -10, 0, 14),
+					TextSize = 10,
 				}),
 				graph = X.round(
 					X.make("Frame", {
 						Name = "TrendGraph",
 						ClipsDescendants = true,
-						Position = UDim2.fromOffset(10, 76),
-						Size = UDim2.new(1, -20, 0, 24),
+						Position = UDim2.fromOffset(10, 62),
+						Size = UDim2.new(1, -20, 0, 20),
 						Theme = { BackgroundColor3 = "Element" },
 					}, slot.frame),
 					4
 				),
 				note = dimmed(slot.frame, {
 					TextSize = 10,
-					Position = UDim2.fromOffset(10, 102),
+					Position = UDim2.fromOffset(10, 86),
 					Size = UDim2.new(1, -20, 0, 14),
 				}),
 				marks = {},
@@ -5221,7 +5258,7 @@ do
 					local slot = tiles[at] or createStat()
 					tiles[at] = slot
 					slot.frame.Visible = true
-					local height = stat.track and 120 or (stat.delta and stat.delta ~= 0 and 62 or 48)
+					local height = stat.track and 105 or (stat.delta and stat.delta ~= 0 and 62 or 48)
 					rowHeight = math.max(rowHeight, height)
 					slot.frame.Size = UDim2.new(0.5, -4, 0, height)
 					slot.frame.Position = UDim2.new(column * 0.5, column * 4, 0, y)
@@ -5237,6 +5274,7 @@ do
 					slot.value.Text = reading
 					slot.delta.Visible = stat.track or (stat.delta ~= nil and stat.delta ~= 0)
 					slot.delta.Text = stat.track and ("Δ " .. D.signed(stat.delta)) or D.signed(stat.delta)
+					slot.delta.Size = UDim2.new(stat.track and 0.45 or 1, stat.track and -10 or -20, 0, 14)
 					local colour = stat.delta and stat.delta < 0 and "Risky" or "Accent"
 					if slot.deltaColor ~= colour then
 						slot.deltaColor = colour
@@ -5246,6 +5284,8 @@ do
 						slot.trend = createTrend(slot)
 					end
 					if slot.trend then
+						slot.trend.rate.Position = UDim2.new(0.45, 0, 0, 42)
+						slot.trend.rate.TextXAlignment = Enum.TextXAlignment.Right
 						slot.trend.rate.Visible = stat.track
 						slot.trend.graph.Visible = stat.track
 						slot.trend.note.Visible = stat.track
@@ -5263,7 +5303,7 @@ do
 		end
 
 		-- ---- target preview: a script-free copy of the model ----
-		local shown, copy, retryAt, orbit, shownLive = nil, nil, 0, nil, nil
+		local shown, copy, retryAt, shownLive = nil, nil, 0, nil
 		local poseParts, poseBones, poseOrigin = {}, {}, nil
 		local poseRoot, previewScope, rigDirty
 		local function clearPreview()
@@ -5274,7 +5314,7 @@ do
 			if copy then
 				copy:Destroy()
 			end
-			shown, copy, orbit, shownLive = nil, nil, nil, nil
+			shown, copy, shownLive = nil, nil, nil
 			table.clear(poseParts)
 			table.clear(poseBones)
 			poseOrigin = nil
@@ -5420,8 +5460,8 @@ do
 			end
 			local span = math.max(size.X, size.Y, size.Z, 1)
 			local direction = live and Vector3.new(0.3, 0.2, -1) or Vector3.new(0.55, 0.65, -1)
-			orbit = { centre = centre, offset = direction.Unit * span * (live and 1.6 or 1.9) }
-			camera.CFrame = CFrame.lookAt(centre + orbit.offset, centre)
+			local offset = direction.Unit * span * (live and 1.6 or 1.9)
+			camera.CFrame = CFrame.lookAt(centre + offset, centre)
 			result.Parent = world
 			return result
 		end
@@ -5480,7 +5520,7 @@ do
 		local function fit(delta)
 			local screen = window:Viewport()
 			local compact = compactLayout(screen)
-			local content = layout.AbsoluteContentSize.Y + 10
+			local content = layout.AbsoluteContentSize.Y + 18
 			body.CanvasSize = UDim2.fromOffset(0, content)
 			local cap = math.max(52, screen.Y - 80)
 			local boardY = compact and math.max(8, window.islandReserve or 0) or 60
@@ -5707,11 +5747,11 @@ do
 			end
 			if not running then
 				self.snapshot = nil
-			end
-			if not running then
 				if sourceRead then
 					table.clear(tracks)
 				end
+			end
+			if not running and not (info and info.idle) then
 				clearPreview()
 				if showing then
 					mode.Text = "Dashboard"
@@ -5751,7 +5791,7 @@ do
 					end
 				end
 			end
-			self.snapshot = info
+			self.snapshot = running and info or nil
 			local target, health = info.target, info.health
 			local ratio = target and D.ratio(target.health, target.maxHealth)
 			if not showing or self.collapsed then
@@ -5768,31 +5808,46 @@ do
 			end
 			mode.Text = info.mode or "Dashboard"
 			status.Text = info.status
-			stateBadge.Text = "LIVE"
-			X.bind(stateBadge, "TextColor3", "Accent")
-			X.tween(dot, 0.2, { BackgroundTransparency = X.instant and 0 or 0.3 + 0.3 * math.sin(now * 4) })
+			stateBadge.Text = running and "LIVE" or "IDLE"
+			X.bind(stateBadge, "TextColor3", running and "Accent" or "DimText")
+			local pulse = X.instant and 0 or 0.3 + 0.3 * math.sin(now * 4)
+			X.tween(dot, 0.2, { BackgroundTransparency = running and pulse or 0.6 })
 			if self.collapsed then
 				return
 			end
 			targetCard.Visible = target ~= nil
 			if target then
 				targetTitle.Text = target.title
-				placeholder.Text = target.placeholder
 				if preferences.hidden["preview:main"] or self.saver then
 					clearPreview()
 				else
 					mirror(target.model, target.live, now)
 				end
-				targetName.Text = target.label or (info.genericPreview and "" or "Searching…")
+				local hasModel = copy ~= nil
+				local viewHeight = hasModel and 130 or 28
+				local nameY = 37 + viewHeight
+				local hasName = target.label ~= nil
+				local hasDetails = hasName or ratio ~= nil
+				view.Size = UDim2.new(1, -20, 0, viewHeight)
+				viewport.Visible = hasModel
+				emptyIcon.Visible = not hasModel
+				placeholder.Text = self.saver and target.model and "Preview off (Performance saver)"
+					or target.placeholder
+				targetName.Text = target.label or ""
+				targetName.Position = UDim2.fromOffset(12, nameY)
+				targetName.Visible = hasName
 				targetName.Size = UDim2.new(1, ratio and -70 or -24, 0, 18)
+				targetPercent.Position = UDim2.fromOffset(12, nameY)
 				targetPercent.Text = ratio and ("%d%%"):format(math.round(ratio * 100)) or ""
+				targetTrack.Position = UDim2.fromOffset(12, nameY + 25)
 				targetTrack.Visible = ratio ~= nil
 				targetHealth.Visible = ratio ~= nil
+				targetHealth.Position = UDim2.fromOffset(12, nameY + 35)
 				targetHealth.Text = ratio and (D.amount(target.health) .. " / " .. D.amount(target.maxHealth))
 					or ""
-				targetCard.Size =
-					UDim2.new(1, -18, 0, ratio and 224 or (targetName.Text == "" and 170 or 194))
+				targetCard.Size = UDim2.new(1, -18, 0, nameY + (ratio and 57 or (hasDetails and 27 or 1)))
 				targetBar(ratio)
+				distance.Visible = hasModel
 				distance.Text = target.distance and (D.amount(target.distance) .. " studs") or ""
 			else
 				clearPreview()
@@ -5922,7 +5977,7 @@ do
 					or 0
 			end
 			-- the preview camera holds still; only the target's own animation moves
-			if orbit and holder.Visible and not self.collapsed and not X.instant then
+			if copy and holder.Visible and not self.collapsed and not X.instant then
 				updatePose()
 			end
 			if now < dirtyAt then
@@ -6438,6 +6493,7 @@ do
 					themes = self.themes,
 					seenVersion = self.seenVersion,
 					dashboardLayout = window.dashboard:GetLayout(),
+					taskPriority = window.GetTaskPriority and window:GetTaskPriority(),
 				})
 			)
 		end
@@ -6489,6 +6545,10 @@ do
 				return
 			end
 			window.dashboard:SetLayout(document.dashboardLayout, true)
+			if window.RestoreTaskPriority then
+				local legacy = type(document.prefs) == "table" and document.prefs.ExorionTaskPriority
+				window:RestoreTaskPriority(document.taskPriority or legacy)
+			end
 			if type(document.themes) == "table" then
 				self.themes = document.themes
 				if self.onThemes then
@@ -6740,6 +6800,137 @@ do
 		})
 		dashboard.onCatalogChanged = sync
 		sync()
+	end
+end
+-- ==== 69_task_priority.luau ====
+do
+	function X.priorityEditor(window, section, spec)
+		local defaults, tasks = {}, {}
+		for _, entry in ipairs(spec.Tasks) do
+			local id = entry.Id
+			if type(id) == "string" and id ~= "" and not tasks[id] then
+				tasks[id] = entry
+				table.insert(defaults, id)
+			end
+		end
+		local order, enabled = table.clone(defaults), {}
+		local picked = section:AddDropdown("ExorionTaskPriority", {
+			Title = "Select an enabled task",
+			Values = {},
+			Save = false,
+			Shortcut = false,
+			Display = function(id)
+				return tasks[id].Label or id
+			end,
+		})
+		local summary, lastText
+		local function refresh()
+			local nextEnabled, lines = {}, {}
+			for _, id in ipairs(order) do
+				local entry = tasks[id]
+				local ok, active = true, true
+				if entry.Enabled then
+					ok, active = pcall(entry.Enabled)
+				end
+				if ok and active == true then
+					table.insert(nextEnabled, id)
+					table.insert(lines, #nextEnabled .. ". " .. (entry.Label or id))
+				end
+			end
+			local changed = #enabled ~= #nextEnabled
+			if not changed then
+				for index, id in ipairs(nextEnabled) do
+					if enabled[index] ~= id then
+						changed = true
+						break
+					end
+				end
+			end
+			enabled = nextEnabled
+			if changed then
+				picked:SetValues(enabled)
+				if not picked.Value and enabled[1] then
+					picked:SetValue(enabled[1], true)
+				end
+			end
+			local text = #lines > 0 and table.concat(lines, "\n")
+				or "Turn on a supported task to rank it here."
+			if text ~= lastText then
+				lastText = text
+				summary:SetValue(text)
+			end
+		end
+		local function apply(save)
+			refresh()
+			X.call("task priority", spec.OnChanged, table.clone(order))
+			if save then
+				window.configs.dirty()
+			end
+		end
+		local function move(by)
+			local id = picked.Value
+			refresh()
+			local index = id and table.find(enabled, id)
+			local other = index and enabled[index + by]
+			if other then
+				local a, b = table.find(order, id), table.find(order, other)
+				order[a], order[b] = order[b], order[a]
+				apply(true)
+			end
+		end
+		section:AddButtonPair({
+			Title = "Move up",
+			Callback = function()
+				move(-1)
+			end,
+		}, {
+			Title = "Move down",
+			Callback = function()
+				move(1)
+			end,
+		})
+		section:AddButton({
+			Title = "Reset order",
+			Callback = function()
+				order = table.clone(defaults)
+				apply(true)
+			end,
+		})
+		summary = section:AddParagraph({ Title = "Task order", Content = "" })
+		function window:GetTaskPriority()
+			return table.clone(order)
+		end
+		function window:RestoreTaskPriority(saved)
+			local clean, seen = {}, {}
+			-- 2.5.4 saved only the task to do first.
+			if type(saved) == "string" then
+				saved = { saved }
+			end
+			for index = 1, type(saved) == "table" and #defaults or 0 do
+				local id = saved[index]
+				if type(id) == "string" and tasks[id] and not seen[id] then
+					table.insert(clean, id)
+					seen[id] = true
+				end
+			end
+			for _, id in ipairs(defaults) do
+				if not seen[id] then
+					table.insert(clean, id)
+				end
+			end
+			order = clean
+			apply(false)
+		end
+		window.RefreshTaskPriority = refresh
+		apply(false)
+		local nextRefresh = 0
+		window.scope:Connect(X.RunService.Heartbeat, function()
+			local now = os.clock()
+			if window.visible and window.selected == section.tab and now >= nextRefresh then
+				nextRefresh = now + 0.4
+				refresh()
+			end
+		end)
 	end
 end
 -- ==== 70_settings.luau ====
@@ -7126,6 +7317,14 @@ do
 		button(menu, "Unload", function()
 			library:Destroy()
 		end, true)
+
+		-- Priority only changes the order; the host decides what's ready to run.
+		local priority = options.TaskPriority
+		if priority and type(priority.Tasks) == "table" and #priority.Tasks > 0 then
+			local section = tab:AddSection({ Title = "Priority", Icon = "layers", Column = 1 })
+			window.PrioritySection = section
+			X.priorityEditor(window, section, priority)
+		end
 
 		-- ============ Dashboard ============
 		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
@@ -9732,11 +9931,11 @@ end
 -- Every panel gets the same Settings tab and dashboard. Optional host hooks for a
 -- panel that already has its own state (see v2\README.md):
 --   Actions, ConfigIgnore, ReadOnly, OnPauseAll, OnUnload, OnConfigApply,
---   Dashboard, HostSavesSettings, InitialPreferences, LegacyConfigs, SkipAutoload,
+--   Dashboard, TaskPriority, HostSavesSettings, InitialPreferences, LegacyConfigs, SkipAutoload,
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.5.3"
+	Exorion.Version = "2.5.5"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

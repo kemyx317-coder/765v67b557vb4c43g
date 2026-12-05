@@ -45,6 +45,7 @@ files["Old/startup.json"] = encode({ Config = "mine", Start = true, LoadLast = t
 
 local actions, applying, paused, unloads = { Run = true }, {}, 0, 0
 local seen = {}
+local gatherEnabled = true
 local function open()
 	local library = build()
 	local window = library:CreateWindow({
@@ -54,6 +55,16 @@ local function open()
 		Storage = storage,
 		Actions = actions,
 		HostSavesSettings = true,
+		TaskPriority = {
+			Tasks = {
+				{ Id = "craft", Label = "Craft tools" },
+				{ Id = "gather", Label = "Gather wood", Enabled = function() return gatherEnabled end },
+				{ Id = "deliver", Label = "Deliver tools" },
+			},
+			OnChanged = function(order)
+				seen.order = order
+			end,
+		},
 		InitialPreferences = { ThemeColor = "Ocean" },
 		LegacyConfigs = { Folder = "Old/configs", Hub = "OldHub", Startup = "Old/startup.json" },
 		OnConfigApply = function(value)
@@ -96,7 +107,32 @@ end
 
 local library, window = open()
 local options = library.Options
-assert(window.SettingsTab and #window.SettingsTab.sections == 5, "full Settings tab missing")
+local function priorityButton(win, title)
+	for _, object in ipairs(win.PrioritySection.Root:GetDescendants()) do
+		if object.Name == title and object._class == "TextButton" then
+			object.Activated:Fire()
+			return
+		end
+	end
+	error("Missing priority button: " .. title)
+end
+assert(window.SettingsTab and #window.SettingsTab.sections == 6, "full Settings tab missing")
+assert(table.concat(seen.order, ",") == "craft,gather,deliver", "default priority was not sent to host")
+local taskPicker = options.ExorionTaskPriority
+taskPicker:SetValue("gather")
+priorityButton(window, "Move up")
+assert(table.concat(seen.order, ",") == "gather,craft,deliver", "move up failed")
+priorityButton(window, "Move down")
+assert(table.concat(seen.order, ",") == "craft,gather,deliver", "move down failed")
+gatherEnabled = false
+window.RefreshTaskPriority()
+assert(table.concat(taskPicker.Values, ",") == "craft,deliver", "disabled task remained selectable")
+taskPicker:SetValue("deliver")
+priorityButton(window, "Move up")
+assert(table.concat(seen.order, ",") == "deliver,gather,craft", "moving enabled tasks disturbed disabled rank")
+gatherEnabled = true
+window.RefreshTaskPriority()
+assert(table.concat(taskPicker.Values, ",") == "deliver,gather,craft", "enabled task lost its saved rank")
 local copy = "OtherPanel/universe-1/configs/mine.json"
 assert(files[copy], "earlier config was not imported")
 assert(files["Old/configs/mine.json"] == original, "earlier config was modified")
@@ -224,6 +260,7 @@ options.ExorionThemePreview:SetValue("Paper")
 window.configs.flush()
 local saved = HttpService:JSONDecode(files["OtherPanel/universe-1/library.json"])
 assert(saved.prefs.ThemeColor == "Blue" and saved.prefs.Amount == nil, "host values were saved as preferences")
+assert(table.concat(saved.taskPriority, ",") == "deliver,gather,craft", "priority was not saved")
 assert(saved.prefs.ExorionThemePreview == nil, "temporary theme control was saved")
 assert(saved.dashboardLayout.order[1] == "list:inventory" and saved.dashboardLayout.hidden[1] == "stats:main", "dashboard preferences were not saved")
 library:Destroy()
@@ -241,6 +278,11 @@ updatedWindow:SetVisible(true)
 assert(not updatedWindow.modal and not updatedWindow.ShowWhatsNew, "release notes are still exposed")
 assert(not files[copy], "a deleted config was imported again")
 assert(again.Options.ThemeColor.Value == "Blue", "saved theme lost to the first-run preference")
+assert(table.concat(seen.order, ",") == "deliver,gather,craft", "priority was not restored")
+priorityButton(updatedWindow, "Reset order")
+assert(table.concat(seen.order, ",") == "craft,gather,deliver", "reset did not restore the default order")
+updatedWindow:RestoreTaskPriority("gather")
+assert(table.concat(seen.order, ",") == "gather,craft,deliver", "2.5.4 first choice did not migrate")
 local restored = updatedWindow.dashboard:GetLayout()
 assert(restored.size.width == 399 and restored.size.height == 201, "dashboard size lost on reopen")
 assert(restored.order[2] == "stats:main" and restored.hidden[1] == "stats:main" and restored.hud and #restored.hud == 0, "dashboard preferences lost on reopen")

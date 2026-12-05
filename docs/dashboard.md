@@ -51,3 +51,7 @@ Limits per snapshot: 6 lists of 6 lines, 4 material cards of 6 bars, 8 progress 
 ## What users can do
 
 Drag it, resize it from the bottom-right dots, fold it, reorder or hide cards and pick the Island stats in **Settings → Dashboard**.
+
+## Readings between runs
+
+Send `idle = true` instead of `running = true` to keep showing current readings under an **IDLE** badge. Trends are not recorded, and the island treats the panel as not running.

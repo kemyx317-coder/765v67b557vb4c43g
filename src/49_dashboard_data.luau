@@ -187,7 +187,9 @@ do
 		if not object(raw) then
 			return nil
 		end
-		if read(raw, "running") ~= true then
+		-- A host can send `idle = true` to keep showing current readings between runs.
+		local running = read(raw, "running") == true
+		if not running and read(raw, "idle") ~= true then
 			return { running = false }
 		end
 
@@ -230,6 +232,7 @@ do
 		local stats = indexed(read(raw, "stats"), D.limits.stats, stat)
 		local byId, hud, selected = {}, {}, {}
 		for _, entry in ipairs(stats) do
+			entry.track = entry.track and running -- no trends outside a run
 			if entry.id and not byId[entry.id] then
 				byId[entry.id] = entry
 			else
@@ -245,7 +248,8 @@ do
 			end
 		end
 		return {
-			running = true,
+			running = running,
+			idle = not running,
 			mode = D.text(read(raw, "mode")),
 			status = D.text(read(raw, "status"), ""),
 			elapsed = D.number(read(raw, "elapsed")),

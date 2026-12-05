@@ -492,6 +492,7 @@ do
 					themes = self.themes,
 					seenVersion = self.seenVersion,
 					dashboardLayout = window.dashboard:GetLayout(),
+					taskPriority = window.GetTaskPriority and window:GetTaskPriority(),
 				})
 			)
 		end
@@ -543,6 +544,10 @@ do
 				return
 			end
 			window.dashboard:SetLayout(document.dashboardLayout, true)
+			if window.RestoreTaskPriority then
+				local legacy = type(document.prefs) == "table" and document.prefs.ExorionTaskPriority
+				window:RestoreTaskPriority(document.taskPriority or legacy)
+			end
 			if type(document.themes) == "table" then
 				self.themes = document.themes
 				if self.onThemes then
