@@ -431,6 +431,8 @@ do
 		end
 	end
 
+	X.TEXT_SCALE = 1.12
+
 	-- ---- instances ----
 	local DEFAULTS = {
 		Frame = { BorderSizePixel = 0 },
@@ -471,6 +473,8 @@ do
 			end
 		end
 		if TEXTUAL[class] then
+			-- every text size in the library is a design size; this makes them all a little bigger
+			object.TextSize = math.floor(object.TextSize * X.TEXT_SCALE + 0.5)
 			watch(object)
 			texts[object] = weight
 			object.FontFace = Font.new(X.fontFamily, weight)

@@ -436,6 +436,8 @@ do
 		end
 	end
 
+	X.TEXT_SCALE = 1.12
+
 	-- ---- instances ----
 	local DEFAULTS = {
 		Frame = { BorderSizePixel = 0 },
@@ -476,6 +478,8 @@ do
 			end
 		end
 		if TEXTUAL[class] then
+			-- every text size in the library is a design size; this makes them all a little bigger
+			object.TextSize = math.floor(object.TextSize * X.TEXT_SCALE + 0.5)
 			watch(object)
 			texts[object] = weight
 			object.FontFace = Font.new(X.fontFamily, weight)
@@ -9929,7 +9933,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.5.6"
+	Exorion.Version = "2.5.7"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
