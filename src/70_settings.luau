@@ -382,6 +382,14 @@ do
 			library:Destroy()
 		end, true)
 
+		-- Priority only changes the order; the host decides what's ready to run.
+		local priority = options.TaskPriority
+		if priority and type(priority.Tasks) == "table" and #priority.Tasks > 0 then
+			local section = tab:AddSection({ Title = "Priority", Icon = "layers", Column = 1 })
+			window.PrioritySection = section
+			X.priorityEditor(window, section, priority)
+		end
+
 		-- ============ Dashboard ============
 		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
 		window.DashboardSection = board

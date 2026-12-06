@@ -31,7 +31,7 @@ Create a window, add tabs, fill them with sections and elements, then call `Star
 | | |
 |---|---|
 | **Exorion Island** | A pill at the top that shows what is running and opens into controls: stop, resume, rejoin, server hop, stop timer. |
-| **Live dashboard** | Resizable cards for targets, progress, stats with graphs, materials and lists. Users reorder and hide them. |
+| **Live dashboard** | Resizable cards for targets, progress, stats with gains and hourly rates, materials and lists. Users reorder and hide them. |
 | **Saves itself** | Named configs, autoload, autosave, share codes and remembered interface choices. |
 | **Themed at runtime** | Built-in presets, try before applying, custom themes. |
 | **Session and webhook** | A recap of the session, and optional Discord messages the user configures. |

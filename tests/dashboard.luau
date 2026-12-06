@@ -82,6 +82,7 @@ assert(#materials == 2 and label(materials[1], "25 / 100") and label(materials[2
 assert(label(board, "Health") and #find(board, "HealthCard", true) == 1, "flat player health")
 assert(label(board, "Next level") and label(board, "80%"), "regular progress")
 assert(label(board, "Scene") and label(board, "Upper island") and label(board, "No model"), "generic preview")
+assert(find(board, "PreviewStage", true)[1].Size.Y.Offset == 28, "empty preview was not compact")
 assert(dashboard.snapshot.segments.current == 2, "island feed lost the stage")
 assert(dashboard.snapshot.hud[1].label == "Sixth" and dashboard.snapshot.hud[2].label == "Coins", "stat order")
 assert(dashboard.snapshot.hud[3].label == "Rank" and not dashboard.snapshot.hud[5], "explicit stat selection")
@@ -101,15 +102,18 @@ local function drag(x, y)
 	X.Input.InputEnded:Fire(pointer)
 end
 drag(125, 85)
-assert(board.Size.X.Offset == originalWidth + 125 and board.Size.Y.Offset == originalHeight + 85, "drag did not adjust both axes")
+assert(board.Size.X.Offset == originalWidth + 125 and board.Size.Y.Offset == originalHeight, "board grew past its cards")
 assert(board.Position == at and dashboard:GetLayout().size.width == originalWidth + 125, "drag moved dashboard or did not record size")
+drag(0, -40)
+local shorter = board.Size.Y.Offset
+assert(shorter < originalHeight, "drag did not shorten the board")
 tick(0)
-assert(board.Size.X.Offset == originalWidth + 125 and board.Size.Y.Offset == originalHeight + 85, "live data overrode custom size")
+assert(board.Size.X.Offset == originalWidth + 125 and board.Size.Y.Offset == shorter, "live data overrode custom size")
 local fold = find(board, "Collapse", true)[1]
 fold.Activated:Fire()
 assert(board.Size.Y.Offset == 52 and not grip.Visible, "resize grip still active when collapsed")
 fold.Activated:Fire()
-assert(board.Size.Y.Offset == originalHeight + 85 and grip.Visible, "expanding lost custom size")
+assert(board.Size.Y.Offset == shorter and grip.Visible, "expanding lost custom size")
 drag(9000, 9000)
 assert(board.Position.X.Offset + board.Size.X.Offset <= screen.X and board.Position.Y.Offset + board.Size.Y.Offset <= screen.Y, "resize extended offscreen")
 dashboard:ResetSize()
@@ -151,16 +155,17 @@ assert(lists[1].Visible and dashboard.snapshot.hud[1].label == "Sixth" and layou
 published.stats[2].value = 110
 published.stats[2].icon = nil
 tick(2)
-assert(label(board, "Δ +10") and not label(board, "+18,000 /h"), "delta updates before the first full sample interval")
+assert(label(board, "+10") and not label(board, "+18K/h"), "delta updates before the first full sample interval")
 assert(#find(stats[2], "Icon", true) == 0, "removed icon did not clear pooled slots")
-assert(#find(board, "Sample", true) == 1, "graph oversampled")
+assert(#find(board, "TrendGraph") == 0 and #find(board, "Sample") == 0, "bar graphs are still drawn")
 published.stats[2].value = 90
 tick(5)
-local marks = find(board, "Sample", true)
-assert(label(board, "Δ -10") and label(board, "-7,200 /h"), "signed average per hour")
-assert(#marks == 2 and marks[1].Position.X.Scale < marks[2].Position.X.Scale, "timestamps control x position")
-assert(marks[1].Size.Y.Offset > marks[2].Size.Y.Offset, "graph follows value")
-assert(published.stats[2].delta == nil and published.stats[2].samples == nil, "host snapshot mutated")
+assert(label(board, "-10") and label(board, "-7,200/h"), "signed average per hour")
+assert(D.short(5617609.74) == "5.6M" and D.short(46397.2) == "46.4K" and D.short(999999) == "1M", "large numbers were not rounded")
+assert(D.short(1071.7) == "1,072" and D.short(0.25) == "0.3", "small numbers were not rounded")
+assert(find(board, "DashboardHeader", true)[1].BackgroundTransparency == 1, "header covers the rounded corners")
+assert(stats[2].Size.Y.Offset == 62, "tracked tile did not stay compact")
+assert(published.stats[2].delta == nil and published.stats[2].rate == nil, "host snapshot mutated")
 
 dashboard:SetEnabled(false)
 dashboard:SetFeed(false)
@@ -170,13 +175,7 @@ task.wait(0.3)
 assert(not board.Visible and not dashboard.feed, "visibility toggles")
 dashboard:SetEnabled(true)
 tick(12)
-assert(#find(board, "Sample", true) == 3 and label(board, "Δ +2"), "track while hidden")
-tick(200)
-assert(#find(board, "Sample", true) == 1, "old samples were not evicted or gap was backfilled")
-for index = 1, 60 do
-	tick(200 + index * 5)
-end
-assert(#find(board, "Sample", true) == D.maxSamples, "sample window is not bounded")
+assert(label(board, "+2"), "track while hidden")
 
 -- A small fake model exercises cloning, stripping and lifecycle without Roblox.
 local model = Instance.new("BasePart")
@@ -197,6 +196,18 @@ published.preview.model = model
 tick(510)
 assert(replica and replica.Parent and replica.Anchored and not model.Archivable, "generic preview clone")
 assert(#replica:GetChildren() == 0 and not label(board, "No model"), "preview sanitation/placeholder")
+assert(find(board, "PreviewStage", true)[1].Size.Y.Offset == 130, "rendered preview did not expand")
+local camera = find(board, "Camera")[1]
+local fixed = camera.CFrame
+testClock = 512
+X.RunService.Heartbeat:Fire(0.1)
+assert(camera.CFrame == fixed, "preview camera moved between frames")
+dashboard.saver = true
+tick(513)
+assert(replica.Parent == nil and label(board, "Preview off (Performance saver)"), "saver did not hide the preview")
+assert(find(board, "PreviewStage", true)[1].Size.Y.Offset == 28, "saver placeholder was not compact")
+dashboard.saver = false
+tick(514)
 published.preview = nil
 published.targetName, published.targetHealth, published.targetMaxHealth = "Flat target", 40, 100
 tick(515)
@@ -226,9 +237,14 @@ dashboard:SetFeed(true)
 tick(531)
 assert(board.Visible and not dashboard.snapshot and dashboard.State == "waiting", "idle board or stale feed")
 assert(label(board, "Waiting for a session") and not label(board, "Bad number"), "idle state shows stale readings")
+dashboard:Set({ idle = true, mode = "Resting", status = "Nothing running", stats = { { id = "gold", label = "Gold", value = 42, track = true } } })
+tick(532)
+assert(board.Visible and label(board, "Gold") and label(board, "Resting") and label(board, "IDLE"), "idle readings were not shown")
+assert(dashboard.State == "waiting" and not dashboard.snapshot and not label(board, "LIVE"), "idle readings looked live")
+assert(not label(board, "No change") and not label(board, "Waiting for a session"), "idle readings were tracked")
 dashboard:Set({ running = true, stats = { { id = "coins", value = 110, track = true } } })
 tick(535)
-assert(label(board, "Δ 0") and not label(board, "-7,200 /h"), "new run inherited tracking history")
+assert(label(board, "No change") and not label(board, "-7,200/h"), "new run inherited tracking history")
 assert(dashboard.State == "live" and not label(board, "Waiting for a session"), "live data did not clear idle state")
 screen = Vector2.new(375, 700)
 tick(536)

@@ -380,10 +380,52 @@ do
 		Ubuntu = "rbxasset://fonts/families/Ubuntu.json",
 		Mono = "rbxasset://fonts/families/RobotoMono.json",
 	}
-	X.FONT_NAMES = { "Roboto", "Gotham", "Builder Sans", "Source Sans", "Ubuntu", "Mono" }
+	X.FONT_NAMES = { "Roboto", "Gotham", "Builder Sans", "Source Sans", "Ubuntu", "Mono", "Game" }
 	X.fontFamily = X.FONTS.Roboto
+
+	-- The family most of the game's own on-screen text uses, or nil if it can't be read.
+	function X.gameFont()
+		local player = game:GetService("Players").LocalPlayer
+		local gui = player and player:FindFirstChildOfClass("PlayerGui")
+		if not gui then
+			return nil
+		end
+		local counts, best, bestCount = {}, nil, 0
+		for _, object in ipairs(gui:GetDescendants()) do
+			if object:IsA("TextLabel") or object:IsA("TextButton") then
+				local ok, family = pcall(function()
+					return object.FontFace.Family
+				end)
+				if
+					ok
+					and family ~= ""
+					and family ~= X.FONTS.Mono
+					and not family:find("LegacyArial", 1, true)
+				then
+					-- text you can see counts three times as much as hidden templates
+					local weight = (object.Visible and object.AbsoluteSize.X > 0) and 3 or 1
+					counts[family] = (counts[family] or 0) + weight
+					if counts[family] > bestCount then
+						best, bestCount = family, counts[family]
+					end
+				end
+			end
+		end
+		return best
+	end
+
+	-- name: one of X.FONT_NAMES, "Game" for the game's own font, or a font family path
 	function X.setFont(name)
-		X.fontFamily = X.FONTS[name] or X.FONTS.Roboto
+		local family = X.FONTS[name]
+		if name == "Game" then
+			family = X.gameFont()
+		elseif not family and type(name) == "string" and name:find("^rbxasset") then
+			family = name
+		end
+		if family and not pcall(Font.new, family) then
+			family = nil
+		end
+		X.fontFamily = family or X.FONTS.Roboto
 		for object, weight in pairs(texts) do
 			object.FontFace = Font.new(X.fontFamily, weight)
 		end

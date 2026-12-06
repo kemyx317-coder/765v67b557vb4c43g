@@ -1,11 +1,9 @@
--- Data normalization and sampling for the dashboard. Never mutate host snapshots.
+-- Data normalization and run tracking for the dashboard. Never mutate host snapshots.
 do
 	local D = {
 		limits = { lists = 6, lines = 6, materials = 4, materialBars = 6, progress = 8, stats = 12, hud = 4 },
-		sampleInterval = 5,
-		trendSeconds = 120,
+		rateAfter = 5,
 	}
-	D.maxSamples = D.trendSeconds // D.sampleInterval + 1
 	X.dashboardData = D
 
 	function D.number(value)
@@ -60,6 +58,30 @@ do
 
 	function D.signed(value)
 		return D.number(value) and ((value > 0 and "+" or "") .. D.amount(value)) or "—"
+	end
+
+	-- Rounded for reading at a glance: 5,617,609.74 becomes 5.6M.
+	function D.short(value)
+		if not X.finite(value) then
+			return "—"
+		end
+		local size = math.abs(value)
+		if size >= 1e15 then
+			return D.amount(value)
+		end
+		for _, unit in ipairs({ { 1e12, 1e12, "T" }, { 1e9, 1e9, "B" }, { 1e6, 1e6, "M" }, { 1e4, 1e3, "K" } }) do
+			if size >= unit[1] * 0.99995 then
+				return (("%.1f"):format(value / unit[2]):gsub("%.0$", "")) .. unit[3]
+			end
+		end
+		if size < 10 and value % 1 ~= 0 then
+			return D.amount(math.round(value * 10) / 10)
+		end
+		return D.amount(math.round(value))
+	end
+
+	function D.change(value)
+		return D.number(value) and ((value > 0 and "+" or "") .. D.short(value)) or "—"
 	end
 
 	function D.ratio(value, maximum)
@@ -187,7 +209,9 @@ do
 		if not object(raw) then
 			return nil
 		end
-		if read(raw, "running") ~= true then
+		-- A host can send `idle = true` to keep showing current readings between runs.
+		local running = read(raw, "running") == true
+		if not running and read(raw, "idle") ~= true then
 			return { running = false }
 		end
 
@@ -230,6 +254,7 @@ do
 		local stats = indexed(read(raw, "stats"), D.limits.stats, stat)
 		local byId, hud, selected = {}, {}, {}
 		for _, entry in ipairs(stats) do
+			entry.track = entry.track and running -- no trends outside a run
 			if entry.id and not byId[entry.id] then
 				byId[entry.id] = entry
 			else
@@ -245,7 +270,8 @@ do
 			end
 		end
 		return {
-			running = true,
+			running = running,
+			idle = not running,
 			mode = D.text(read(raw, "mode")),
 			status = D.text(read(raw, "status"), ""),
 			elapsed = D.number(read(raw, "elapsed")),
@@ -262,7 +288,7 @@ do
 	end
 
 	-- A series belongs to a stable id for one continuous run. The clock comes from
-	-- the renderer, not snapshot elapsed, and samples are never backfilled on gaps.
+	-- the renderer, not snapshot elapsed.
 	function D.track(tracks, stats, now)
 		local active = {}
 		for _, entry in ipairs(stats) do
@@ -272,29 +298,17 @@ do
 				entry.delta = nil
 				if value ~= nil then
 					if not series then
-						series = { base = value, since = now, samples = {} }
+						series = { base = value, since = now }
 						tracks[id] = series
-					end
-					local samples = series.samples
-					local latest = samples[#samples]
-					if not latest or now - latest.time >= D.sampleInterval then
-						table.insert(samples, { value = value, time = now })
 					end
 					local delta = D.number(value - series.base)
 					local elapsed = now - series.since
 					entry.delta = delta
-					entry.rate = delta and elapsed >= D.sampleInterval and D.number(delta / elapsed * 3600)
-						or nil
+					-- an hourly rate from the first few seconds would be a wild guess
+					entry.rate = delta and elapsed >= D.rateAfter and D.number(delta / elapsed * 3600) or nil
 				end
 				if series then
 					active[id] = true
-					local samples = series.samples
-					while
-						#samples > D.maxSamples or (#samples > 0 and now - samples[1].time > D.trendSeconds)
-					do
-						table.remove(samples, 1)
-					end
-					entry.samples = samples
 				end
 			end
 		end

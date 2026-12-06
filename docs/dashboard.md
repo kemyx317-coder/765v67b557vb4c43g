@@ -44,10 +44,14 @@ You can also pass `Dashboard = function() ... end` to `CreateWindow`.
 | `stats` | `{ { id, label, icon, value, delta, track } }` |
 | `hudStats` | up to four stat ids shown in the Island |
 
-`track = true` on a numeric stat with a stable `id` adds its change, hourly rate and trend graph. Give cards a stable `id` so a user's layout survives renamed titles.
+`track = true` on a numeric stat with a stable `id` adds its change and hourly rate. Give cards a stable `id` so a user's layout survives renamed titles.
 
 Limits per snapshot: 6 lists of 6 lines, 4 material cards of 6 bars, 8 progress rows, 12 stats.
 
 ## What users can do
 
 Drag it, resize it from the bottom-right dots, fold it, reorder or hide cards and pick the Island stats in **Settings → Dashboard**.
+
+## Readings between runs
+
+Send `idle = true` instead of `running = true` to keep showing current readings under an **IDLE** badge. Gains are not counted, and the island treats the panel as not running.
