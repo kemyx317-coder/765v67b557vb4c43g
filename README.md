@@ -50,6 +50,7 @@ Create a window, add tabs, fill them with sections and elements, then call `Star
 9. [Session recap and webhook](docs/session-and-webhook.md)
 10. [Hooks for panels with their own state](docs/hooks.md)
 11. [Library reference](docs/reference.md)
+12. [Rayfield-style API](docs/rayfield.md): `CreateWindow({ Name })`, `CreateTab`, `CreateToggle` and the rest, so a Rayfield script runs on Exorion
 
 A full script with every element: [`examples/quickstart.luau`](examples/quickstart.luau).
 
