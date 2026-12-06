@@ -23,6 +23,112 @@ do
 				library:PauseAll()
 			end,
 		})
+		-- ---- server: see it, copy it, join another by Job ID ----
+		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 1 })
+		local serverNote = server:AddParagraph({ Title = "This server", Content = "" })
+		local function say(message)
+			window:Notify({ Title = window.title, Content = message })
+		end
+		local function copyOut(text, done)
+			if library.Streamer then
+				say("Hidden in streamer mode.")
+			else
+				say(X.copy(text) and done or "Clipboard unavailable.")
+			end
+		end
+		server:AddButtonPair({
+			Title = "Copy Job ID",
+			Callback = function()
+				copyOut(game.JobId, "Job ID copied.")
+			end,
+		}, {
+			Title = "Copy join script",
+			Callback = function()
+				copyOut(
+					('game:GetService("TeleportService"):TeleportToPlaceInstance(%d, %q, game.Players.LocalPlayer)'):format(
+						game.PlaceId,
+						game.JobId
+					),
+					"Join script copied. Run it in another account to join this server."
+				)
+			end,
+		})
+		local jobInput = server:AddInput("ExorionJoinJobId", {
+			Title = "Join by Job ID",
+			Placeholder = "paste a Job ID or a join script",
+			MaxLength = 400,
+			Save = false,
+			Shortcut = false,
+		})
+		-- a bare id, a join script or a roblox:// link all work: take the first UUID in the text
+		local function readJobId(text)
+			return tostring(text or ""):match(
+				"%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x"
+			)
+		end
+		local function joinServer(job)
+			if library.ReadOnly then
+				say("Audit mode: teleports are switched off.")
+				return
+			end
+			if job == game.JobId then
+				say("You are already in that server.")
+				return
+			end
+			window:Dialog({
+				Title = "Join server",
+				Content = "Leave this server and join " .. job:sub(1, 8) .. "…?",
+				Buttons = {
+					{ Title = "Cancel" },
+					{
+						Title = "Join",
+						Callback = function()
+							local ok, problem = pcall(function()
+								game:GetService("TeleportService")
+									:TeleportToPlaceInstance(game.PlaceId, job, X.player)
+							end)
+							if not ok then
+								say("Teleport failed: " .. tostring(problem))
+							end
+						end,
+					},
+				},
+			})
+		end
+		server:AddButtonPair({
+			Title = "Join server",
+			Callback = function()
+				local job = readJobId(jobInput.Value)
+				if job then
+					joinServer(job)
+				else
+					say("Paste a Job ID first.")
+				end
+			end,
+		}, {
+			Title = "Clear",
+			Callback = function()
+				jobInput:SetValue("")
+			end,
+		})
+		pcall(function()
+			local service = game:GetService("TeleportService")
+			window.scope:Connect(service.TeleportInitFailed, function(_, result, message)
+				say("Teleport failed: " .. tostring(message ~= "" and message or result))
+			end)
+		end)
+
+		local community = tab:AddSection({ Title = "Community", Icon = "users", Column = 2 })
+		community:AddParagraph({
+			Content = "Updates, support and new panels are announced on Discord.",
+		})
+		community:AddButton({
+			Title = "Copy Discord invite",
+			Callback = function()
+				say(X.copy(library:GetDiscordLink()) and "Discord invite copied." or "Clipboard unavailable.")
+			end,
+		})
+
 		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 2 })
 		tip:AddParagraph({
 			Content = "Search finds controls across every tab. Your pinned and favorite controls are in Settings → Quick access.",
@@ -47,6 +153,9 @@ do
 			tiles:Set("fps", effects.fps)
 			tiles:Set("ping", effects.ping and (effects.ping .. " ms") or "--")
 			tiles:Set("players", ("%d / %d"):format(#X.Players:GetPlayers(), X.Players.MaxPlayers))
+			local job = library.Streamer and "hidden in streamer mode"
+				or (game.JobId ~= "" and game.JobId or "Studio")
+			serverNote:SetValue(("Place %d\nJob ID %s"):format(game.PlaceId, job))
 		end)
 		return tab
 	end

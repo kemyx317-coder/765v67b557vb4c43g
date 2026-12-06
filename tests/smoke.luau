@@ -407,7 +407,7 @@ set("ExorionHideOverlays", false)
 
 -- controls
 local settingsTab = window.tabs[4]
-check(window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 5, "shared Home or Favorites missing")
+check(window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 7, "shared Home or Favorites missing")
 do
 	local function named(name)
 		return window.gui:FindFirstChild(name)

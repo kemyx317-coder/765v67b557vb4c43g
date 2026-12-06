@@ -35,6 +35,7 @@ Create a window, add tabs, fill them with sections and elements, then call `Star
 | **Saves itself** | Named configs, autoload, autosave, share codes and remembered interface choices. |
 | **Themed at runtime** | Built-in presets, try before applying, custom themes. |
 | **Session and webhook** | A recap of the session, and optional Discord messages the user configures. |
+| **Server tools** | The Home tab shows the place and Job ID, copies the Job ID or a join script, joins another server by pasted Job ID (a bare id, a join script or a link all work) and copies the Discord invite. |
 | **Comfort** | Search, pins, favorites, streamer mode, performance saver, reduced motion, phone-sized controls. |
 
 ## Start here
