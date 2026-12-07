@@ -27,3 +27,7 @@ Exorion:CreateWindow({
 ```
 
 Without these, rejoin uses `TeleportService` and server hop picks another public server with room.
+
+## Choosing the boxes
+
+Settings -> Dashboard -> **Island shows** picks the boxes of live numbers in the open island: FPS, Ping, Players, Server age, Features on, Memory and Session time (three to a row; none hides them). The default is FPS, Ping and Players. `window.island:SetTiles({ "FPS", "Memory" })` does the same from a script.

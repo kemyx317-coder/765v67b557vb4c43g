@@ -7359,6 +7359,16 @@ do
 				window.island:SetEnabled(value)
 			end,
 		})
+		board:AddDropdown("ExorionIslandShows", {
+			Title = "Island shows",
+			Description = "The boxes of live numbers in the open island",
+			Values = X.islandTileNames,
+			Multi = true,
+			Default = X.islandTileDefault,
+			Callback = function(value)
+				window.island:SetTiles(value)
+			end,
+		})
 		button(board, "Reset positions", function()
 			dashboard:ResetPosition()
 		end)
@@ -8356,6 +8366,21 @@ do
 	local WARN = Color3.fromRGB(235, 148, 28)
 	local MINUTES = { 0, 15, 30, 60, 120 }
 
+	-- the boxes the open island can show; Settings picks which (graph = draws recent history)
+	local TILES = {
+		{ key = "fps", name = "FPS", icon = "gauge", caption = "FPS", graph = true },
+		{ key = "ping", name = "Ping", icon = "activity", caption = "PING ms", graph = true },
+		{ key = "players", name = "Players", icon = "users", caption = "PLAYERS", graph = true },
+		{ key = "age", name = "Server age", icon = "server", caption = "SERVER AGE" },
+		{ key = "features", name = "Features on", icon = "power", caption = "FEATURES ON", graph = true },
+		{ key = "memory", name = "Memory", icon = "layers", caption = "MEMORY MB", graph = true },
+		{ key = "session", name = "Session time", icon = "play", caption = "SESSION" },
+	}
+	X.islandTileNames = {}
+	for index, spec in ipairs(TILES) do
+		X.islandTileNames[index] = spec.name
+	end
+	X.islandTileDefault = { "FPS", "Ping", "Players" }
 	local function say(window, message)
 		window:Notify({ Title = window.title, Content = message })
 	end
@@ -8780,19 +8805,18 @@ do
 			Theme = { TextColor3 = "DimText" },
 		})
 
-		-- frame rate, ping and players, each with its recent history
+		-- small boxes of live numbers, three to a row
 		local vitals = block("IslandServer", 25, 50)
 		local meters = {}
-		for index, spec in ipairs({ { "gauge", "FPS" }, { "activity", "PING ms" }, { "users", "PLAYERS" } }) do
+		for index, spec in ipairs(TILES) do
 			local tile = X.make("Frame", {
 				Name = "IslandVital" .. index,
-				Position = UDim2.new((index - 1) / 3, (index - 1) * 2, 0, 0),
-				Size = UDim2.new(1 / 3, -4, 1, 0),
+				Visible = false,
 			}, vitals)
 			card(tile)
-			X.icon(tile, spec[1], 10, "DimText", { Position = UDim2.fromOffset(8, 8) })
+			X.icon(tile, spec.icon, 10, "DimText", { Position = UDim2.fromOffset(8, 8) })
 			text(tile, {
-				Text = spec[2],
+				Text = spec.caption,
 				TextSize = 9,
 				Weight = Enum.FontWeight.Bold,
 				Position = UDim2.fromOffset(22, 6),
@@ -8803,10 +8827,10 @@ do
 				Weight = Enum.FontWeight.Bold,
 				TextSize = 15,
 				Position = UDim2.fromOffset(8, 24),
-				Size = UDim2.new(1, -44, 0, 19),
+				Size = UDim2.new(1, spec.graph and -44 or -12, 0, 19),
 			})
 			local graph = {}
-			for column = 1, SAMPLES do
+			for column = 1, spec.graph and SAMPLES or 0 do
 				graph[column] = X.make("Frame", {
 					AnchorPoint = Vector2.new(0, 1),
 					Position = UDim2.new(1, -37 + (column - 1) * 3, 1, -8),
@@ -8815,9 +8839,36 @@ do
 					Theme = { BackgroundColor3 = "Accent" },
 				}, tile)
 			end
-			meters[index] = { value = value, graph = graph, history = {}, heights = {} }
+			meters[index] =
+				{ spec = spec, tile = tile, value = value, graph = graph, history = {}, heights = {} }
 		end
-
+		local chosen = {}
+		local function layoutTiles()
+			local count = 0
+			for _, meter in ipairs(meters) do
+				local on = chosen[meter.spec.name] == true
+				meter.tile.Visible = on
+				if on then
+					meter.tile.Position = UDim2.new((count % 3) / 3, (count % 3) * 2, 0, (count // 3) * 54)
+					meter.tile.Size = UDim2.new(1 / 3, -4, 0, 50)
+					count += 1
+				end
+			end
+			vitals.Visible = count > 0
+			vitals.Size = UDim2.new(1, -20, 0, math.max(0, math.ceil(count / 3) * 54 - 4))
+		end
+		-- accepts a list of names or the { name = true } map a multi dropdown gives
+		function self:SetTiles(selection)
+			chosen = {}
+			for key, value in pairs(selection or {}) do
+				local name = type(key) == "number" and value or (value and key)
+				if type(name) == "string" then
+					chosen[name] = true
+				end
+			end
+			layoutTiles()
+		end
+		self:SetTiles(X.islandTileDefault)
 		-- ---- actions ----
 		local footer = block("IslandFooter", 30, 118)
 		local pause, pauseEdge = tinted(footer, "IslandPause", "Stop all", "Risky")
@@ -9019,6 +9070,41 @@ do
 			known = current
 		end
 
+		local opened = os.clock()
+		local function reading(key)
+			local effects = window.effects
+			if key == "fps" then
+				return effects and effects.fps
+			elseif key == "ping" then
+				return effects and effects.ping
+			elseif key == "players" then
+				return #X.Players:GetPlayers()
+			elseif key == "session" then
+				return os.clock() - opened
+			elseif key == "features" then
+				local on = 0
+				for _, option in pairs(library.Options) do
+					local section = option.Section
+					if
+						option.Type == "Toggle"
+						and option.Value == true
+						and not (section and section.tab == window.SettingsTab)
+					then
+						on += 1
+					end
+				end
+				return on
+			end
+			-- not every executor or game allows these two
+			local ok, found = pcall(function()
+				if key == "age" then
+					return game:GetService("Workspace").DistributedGameTime
+				end
+				return game:GetService("Stats"):GetTotalMemoryUsageMb()
+			end)
+			return ok and tonumber(found) or nil
+		end
+
 		-- keeps the last few readings so each tile can draw them
 		local nextSample = 0
 		local function sample(now)
@@ -9026,43 +9112,51 @@ do
 				return
 			end
 			nextSample = now + 1
-			local effects = window.effects
-			local readings =
-				{ effects and effects.fps or 0, effects and effects.ping or 0, #X.Players:GetPlayers() }
-			for index, meter in ipairs(meters) do
-				table.insert(meter.history, readings[index])
-				if #meter.history > SAMPLES then
-					table.remove(meter.history, 1)
+			for _, meter in ipairs(meters) do
+				if meter.spec.graph and meter.tile.Visible then
+					table.insert(meter.history, reading(meter.spec.key) or 0)
+					if #meter.history > SAMPLES then
+						table.remove(meter.history, 1)
+					end
 				end
 			end
 		end
 		local function drawVitals()
-			local effects = window.effects
-			local fps, ping = effects and effects.fps, effects and effects.ping
-			local players, room = #X.Players:GetPlayers(), X.Players.MaxPlayers
-			meters[1].value.Text = tostring(fps or "--")
-			meters[2].value.Text = tostring(ping or "--")
-			meters[3].value.Text = ("%d/%d"):format(players, room)
-			local colours = { frameSlot(fps), pingSlot(ping), "Accent" }
-			for index, meter in ipairs(meters) do
-				local top = index == 3 and math.max(1, room) or 1
-				for _, reading in ipairs(meter.history) do
-					top = math.max(top, reading)
+			for _, meter in ipairs(meters) do
+				if not meter.tile.Visible then
+					continue
+				end
+				local key = meter.spec.key
+				local current = reading(key)
+				local room = X.Players.MaxPlayers
+				if current == nil then
+					meter.value.Text = "--"
+				elseif key == "players" then
+					meter.value.Text = ("%d/%d"):format(current, room)
+				elseif key == "age" or key == "session" then
+					meter.value.Text = X.duration(current)
+				else
+					meter.value.Text = tostring(math.floor(current + 0.5))
+				end
+				local colour = key == "fps" and frameSlot(current)
+					or key == "ping" and pingSlot(current)
+					or "Accent"
+				local top = key == "players" and math.max(1, room) or 1
+				for _, past in ipairs(meter.history) do
+					top = math.max(top, past)
 				end
 				for column, bar in ipairs(meter.graph) do
-					local reading = meter.history[#meter.history - SAMPLES + column]
-					local tall = reading
-							and math.max(2, math.floor(18 * math.clamp(reading / top, 0, 1) + 0.5))
+					local past = meter.history[#meter.history - SAMPLES + column]
+					local tall = past and math.max(2, math.floor(18 * math.clamp(past / top, 0, 1) + 0.5))
 						or 2
 					if meter.heights[column] ~= tall then
 						meter.heights[column] = tall
 						X.tween(bar, 0.24, { Size = UDim2.fromOffset(2, tall) })
 					end
-					tone(bar, "BackgroundColor3", colours[index])
+					tone(bar, "BackgroundColor3", colour)
 				end
 			end
 		end
-
 		local lastWidth, lastHeight, lastX, lastY = 0, 0, nil, nil
 		local lastLive, lastHeading
 
@@ -10042,7 +10136,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.7.0"
+	Exorion.Version = "2.8.0"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

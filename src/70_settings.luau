@@ -425,6 +425,16 @@ do
 				window.island:SetEnabled(value)
 			end,
 		})
+		board:AddDropdown("ExorionIslandShows", {
+			Title = "Island shows",
+			Description = "The boxes of live numbers in the open island",
+			Values = X.islandTileNames,
+			Multi = true,
+			Default = X.islandTileDefault,
+			Callback = function(value)
+				window.island:SetTiles(value)
+			end,
+		})
 		button(board, "Reset positions", function()
 			dashboard:ResetPosition()
 		end)
