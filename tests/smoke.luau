@@ -122,6 +122,11 @@ local function new(className, name, props)
 				reparent(self, value)
 			else
 				self._props[key] = value
+				-- like the engine: tell listeners the text size changed
+				local changes = key == "TextSize" and self._props._changes
+				if changes and changes.TextSize then
+					changes.TextSize:Fire()
+				end
 			end
 		end,
 	})
@@ -996,6 +1001,21 @@ for _, object in ipairs(window.gui:GetDescendants()) do
 	end
 end
 check(dashboard and dashboard.Visible, "dashboard did not appear while running")
+-- Roblox's Text Size setting enlarges any text that has no maximum
+local texts, uncapped = 0, 0
+for _, object in ipairs(window.gui:GetDescendants()) do
+	if object._class == "TextLabel" or object._class == "TextButton" or object._class == "TextBox" then
+		texts += 1
+		local cap = object:FindFirstChildOfClass("UITextSizeConstraint")
+		if not cap or cap.MaxTextSize ~= object.TextSize then
+			uncapped += 1
+		end
+	end
+end
+check(
+	texts > 20 and uncapped == 0,
+	"text can be enlarged by the Roblox setting: " .. uncapped .. " of " .. texts
+)
 set("ExorionIsland", true)
 window.dashboard:Set({
 	running = true,

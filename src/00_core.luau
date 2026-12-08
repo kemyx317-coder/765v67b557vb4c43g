@@ -478,6 +478,15 @@ do
 			watch(object)
 			texts[object] = weight
 			object.FontFace = Font.new(X.fontFamily, weight)
+			-- Roblox's Text Size setting would push text out of its card: cap it at the
+			-- design size. The window's UI scale can enlarge it where the screen has room;
+			-- narrow screens, the dashboard and notifications stay at the design size.
+			local cap = Instance.new("UITextSizeConstraint")
+			cap.MaxTextSize = object.TextSize
+			cap.Parent = object
+			object:GetPropertyChangedSignal("TextSize"):Connect(function()
+				cap.MaxTextSize = object.TextSize
+			end)
 		end
 		if slots then
 			for property, slot in pairs(slots) do
