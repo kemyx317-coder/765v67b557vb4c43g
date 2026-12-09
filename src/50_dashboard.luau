@@ -139,15 +139,15 @@ do
 			}, header),
 			9
 		)
-		if window.logo then
-			X.make(
-				"ImageLabel",
-				{ Image = window.logo, Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3) },
-				tile
-			)
-		else
-			X.icon(tile, "gauge", 18, "Accent", { Position = UDim2.fromOffset(7, 7) })
-		end
+		local logo = X.make("ImageLabel", {
+			Name = "DashboardLogo",
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.new(1, -6, 1, -6),
+			Position = UDim2.fromOffset(3, 3),
+		}, tile)
+		local fallback = X.icon(tile, "gauge", 18, "Accent", { Position = UDim2.fromOffset(7, 7) })
+		window:BindLogo(logo, fallback)
 		local mode = text(header, {
 			TextSize = 14,
 			Weight = Enum.FontWeight.Bold,

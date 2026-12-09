@@ -13,6 +13,9 @@ local window = {
 	backLayer = Instance.new("Frame"),
 	title = "Dashboard test",
 	Viewport = function() return screen end,
+	BindLogo = function(_, image)
+		image.Visible = false
+	end,
 }
 window.backLayer.Parent = Instance.new("ScreenGui")
 local dashboard = X.dashboard(window)

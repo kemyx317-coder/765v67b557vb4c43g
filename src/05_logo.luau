@@ -145,7 +145,7 @@ do
 		"bpZngU8eNKxflytvcoLHB/8HWK7loA/jceyG8GFQfCqorWsSM/h/vQfE70xnmP/aQLiud7Pg2B9ABr3ZG/mvCpTcGrBVA0j0jzhPFAJFewJ3dL1T8cFAd+w6",
 		"Qn/7G3lVgbLZDfxAU78iwG/YvFlxK7EIFF4DuK4rn7Icu3zA0xtJDEJlQ+ldAXYHT8HrRP1kizfyRv7jkiTJ/wDBC8C2UCibxAAAAABJRU5ErkJggg==",
 	}
-	local Logo = { path = "ExorionPanel/logo.png" }
+	local Logo = { cached = {} }
 	X.logo = Logo
 
 	function Logo.decode(text)
@@ -172,9 +172,11 @@ do
 	end
 
 	-- nil when the executor cannot load local files; callers keep the letter.
-	function Logo.asset()
-		if Logo.cached ~= nil then
-			return Logo.cached or nil
+	function Logo.asset(theme)
+		local assets = X.apertureAssets
+		local name = assets and assets[theme] and theme or "Ocean"
+		if Logo.cached[name] ~= nil then
+			return Logo.cached[name] or nil
 		end
 		local ok, result = pcall(function()
 			local register = getcustomasset or getsynasset
@@ -182,13 +184,14 @@ do
 			if makefolder and not (isfolder and isfolder("ExorionPanel")) then
 				makefolder("ExorionPanel")
 			end
-			writefile(Logo.path, Logo.decode(table.concat(parts)))
-			return register(Logo.path)
+			local path = "ExorionPanel/aperture-" .. name .. ".png"
+			writefile(path, Logo.decode(assets and assets[name] or table.concat(parts)))
+			return register(path)
 		end)
-		Logo.cached = ok and type(result) == "string" and result or false
+		Logo.cached[name] = ok and type(result) == "string" and result or false
 		if not ok then
 			Logo.error = tostring(result)
 		end
-		return Logo.cached or nil
+		return Logo.cached[name] or nil
 	end
 end

@@ -322,6 +322,10 @@ local function load()
 		writefile = function(path, text)
 			files[path] = text
 		end,
+		getcustomasset = function(path)
+			assert(files[path]:sub(1, 8) == "\137PNG\r\n\26\n", "invalid embedded PNG")
+			return "rbxasset://" .. path
+		end,
 		delfile = function(path)
 			files[path] = nil
 		end,
@@ -574,16 +578,38 @@ do
 	end
 	local themed = new("TextLabel")
 	library:BindTheme(themed, "TextColor3", "Accent")
+	local function checkLogo(preset)
+		local expected = "rbxasset://ExorionPanel/aperture-" .. preset .. ".png"
+		check(window.brandImage.Image == expected, "sidebar logo did not follow " .. preset)
+		local descendants = window.gui:GetDescendants()
+		for _, name in ipairs({ "DashboardLogo", "IslandLogo", "RestoreLogo" }) do
+			local image
+			for _, object in ipairs(descendants) do
+				if object.Name == name then
+					image = object
+					break
+				end
+			end
+			check(
+				image and image.Image == expected and image.BackgroundTransparency == 1,
+				name .. " did not follow " .. preset
+			)
+		end
+	end
 	local hex = roblox.Color3.fromHex("F012AB")
+	checkLogo("Ocean")
 	window:SelectTab(settingsTab, true)
 	set("Color_Accent", hex)
 	set("ExorionThemePreview", "Aurora")
+	checkLogo("Aurora")
 	check(
 		themed.TextColor3 ~= hex and value("Color_Accent") == hex and value("ThemeColor") == "Ocean",
 		"theme preview mutated saved colors"
 	)
 	set("ExorionThemePreview", "Afterglow")
+	checkLogo("Afterglow")
 	press("Cancel preview")
+	checkLogo("Ocean")
 	check(themed.TextColor3 == hex, "cancel did not restore original custom colors")
 	set("ExorionThemePreview", "Aurora")
 	window:SelectTab(window.HomeTab, true)
@@ -592,10 +618,38 @@ do
 	set("ExorionThemePreview", "Paper")
 	local paper = themed.TextColor3
 	press("Apply preview")
+	checkLogo("Paper")
 	check(
 		value("ThemeColor") == "Paper" and value("Color_Accent") == paper and themed.TextColor3 == paper,
 		"apply did not commit preview"
 	)
+	set("ThemeColor", "Ocean")
+	window:SetIcon("rbxassetid://123")
+	set("ThemeColor", "Blue")
+	check(window.brandImage.Image == "rbxassetid://123", "theme switch overwrote the custom sidebar icon")
+	window:SetIcon(nil)
+	checkLogo("Blue")
+	for _, preset in ipairs({
+		"Aurora",
+		"Afterglow",
+		"Paper",
+		"Mint",
+		"Mono",
+		"Blue",
+		"Blush",
+		"Crimson",
+		"Ember",
+		"Forest",
+		"Lavender",
+		"Ocean",
+		"Amethyst",
+		"Emerald",
+		"Black",
+		"Light",
+	}) do
+		set("ThemeColor", preset)
+		checkLogo(preset)
+	end
 	set("ThemeColor", "Ocean")
 end
 for _, section in ipairs(window.sections) do

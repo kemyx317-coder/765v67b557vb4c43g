@@ -163,13 +163,29 @@ do
 			Size = UDim2.fromScale(1, 1),
 			Theme = { TextColor3 = "Accent" },
 		}, badge)
-		self.logo = options.Logo or (X.logo and X.logo.asset()) or nil
-		function self:SetIcon(source)
-			local image = source or self.logo
-			self.brandImage.Image = image or ""
-			letter.Visible = not image
+		local logoViews = {}
+		local function paintLogo(view)
+			local image = (view.image == self.brandImage and self.brandOverride) or self.logo
+			view.image.Image = image or ""
+			view.image.Visible = image ~= nil
+			view.fallback.Visible = not image
 		end
-		self:SetIcon(nil)
+		function self:BindLogo(image, fallback)
+			local view = { image = image, fallback = fallback }
+			table.insert(logoViews, view)
+			paintLogo(view)
+		end
+		function self:SetIcon(source)
+			self.brandOverride = source
+			paintLogo(logoViews[1])
+		end
+		self:BindLogo(self.brandImage, letter)
+		scope:Add(X.paint(function()
+			self.logo = options.Logo or (X.logo and X.logo.asset(X.logoTheme)) or nil
+			for _, view in ipairs(logoViews) do
+				paintLogo(view)
+			end
+		end))
 		self.brandText = X.make("Frame", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(56, 14),
@@ -631,17 +647,16 @@ do
 			23
 		)
 		X.stroke(button, "Accent", 0.35, 1.5)
-		if self.logo then
-			X.make("ImageLabel", {
-				Image = self.logo,
-				ScaleType = Enum.ScaleType.Fit,
-				Size = UDim2.fromScale(0.65, 0.65),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-			}, button)
-		else
-			X.icon(button, "menu", 20, "Accent", { Position = UDim2.fromOffset(13, 13) })
-		end
+		local logo = X.make("ImageLabel", {
+			Name = "RestoreLogo",
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromScale(0.65, 0.65),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+		}, button)
+		local fallback = X.icon(button, "menu", 20, "Accent", { Position = UDim2.fromOffset(13, 13) })
+		self:BindLogo(logo, fallback)
 		self.restore = button
 		self.restorePop = X.make("UIScale", {}, button)
 		self.mobileButton = false

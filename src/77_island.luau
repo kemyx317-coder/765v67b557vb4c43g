@@ -175,18 +175,21 @@ do
 			8
 		)
 		local ring = X.stroke(badge, "Accent", 0.75, 1.2)
-		if window.logo then
-			X.round(X.make("ImageLabel", { Image = window.logo, Size = UDim2.fromScale(1, 1) }, badge), 8)
-		else
-			text(badge, {
-				Text = window.title:sub(1, 1):upper(),
-				TextSize = 14,
-				Weight = Enum.FontWeight.Bold,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				Size = UDim2.fromScale(1, 1),
-				Theme = { TextColor3 = "Accent" },
-			})
-		end
+		local logo = X.make("ImageLabel", {
+			Name = "IslandLogo",
+			BackgroundTransparency = 1,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromScale(1, 1),
+		}, badge)
+		local fallback = text(badge, {
+			Text = window.title:sub(1, 1):upper(),
+			TextSize = 14,
+			Weight = Enum.FontWeight.Bold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Size = UDim2.fromScale(1, 1),
+			Theme = { TextColor3 = "Accent" },
+		})
+		window:BindLogo(logo, fallback)
 		local title = text(head, {
 			Name = "IslandTitle",
 			Weight = Enum.FontWeight.Bold,

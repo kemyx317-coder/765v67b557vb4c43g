@@ -316,6 +316,7 @@ do
 	}
 
 	X.colors = table.clone(X.PRESETS.Ocean)
+	X.logoTheme = "Ocean"
 	local bound = {} -- instance -> { property -> slot }
 	local texts = {} -- instance -> weight
 	local painters = {}

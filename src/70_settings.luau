@@ -447,12 +447,13 @@ do
 		local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
 		local preset
 		local pickers = {}
-		local committed, previewName
+		local committed, committedLogoTheme, previewName
 		local previewNote, previewChoice
 		local function discardPreview()
 			if committed then
 				X.colors = committed
-				committed, previewName = nil, nil
+				X.logoTheme = committedLogoTheme
+				committed, committedLogoTheme, previewName = nil, nil, nil
 				previewChoice:SetValue(nil, true)
 				X.repaint()
 				previewNote:SetValue("Preview canceled. Your saved theme is unchanged.")
@@ -483,11 +484,12 @@ do
 				return
 			end
 			if committed then
-				committed, previewName = nil, nil
+				committed, committedLogoTheme, previewName = nil, nil, nil
 				previewChoice:SetValue(nil, true)
 				previewNote:SetValue("Choose a theme to preview it without saving.")
 			end
 			X.colors = table.clone(colours)
+			X.logoTheme = name
 			for slot, picker in pairs(pickers) do
 				picker:SetValue(colours[slot], true)
 			end
@@ -521,9 +523,13 @@ do
 					discardPreview()
 					return
 				end
-				committed = committed or table.clone(X.colors)
+				if not committed then
+					committed = table.clone(X.colors)
+					committedLogoTheme = X.logoTheme
+				end
 				previewName = name
 				X.colors = table.clone(colours)
+				X.logoTheme = name
 				X.repaint()
 				previewNote:SetValue("Previewing " .. name .. " · Not saved")
 			end,
