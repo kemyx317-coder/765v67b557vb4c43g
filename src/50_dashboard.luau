@@ -75,6 +75,9 @@ do
 			12
 		)
 		local edge, sheen = X.overlayEdge(panel, scope)
+		if window.effects then
+			window.effects.addGlass(panel, 12)
+		end
 
 		local function text(parent, properties)
 			local base = {

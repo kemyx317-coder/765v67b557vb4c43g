@@ -119,14 +119,65 @@ do
 				layer.edge.Color = ColorSequence.new(accent:Lerp(white, 0.58), secondary)
 			end
 		end))
+		-- an opaque plate under the raised sidebar, so the tabs behind it never show through
+		local plate = X.round(
+			X.make("Frame", {
+				Name = "GlassPlate",
+				Visible = false,
+				Position = window.sidebar.Position,
+				Size = window.sidebar.Size,
+				ZIndex = 5,
+				BackgroundTransparency = 0.04,
+				Theme = { BackgroundColor3 = "Background" },
+			}, window.root),
+			16
+		)
+		-- the island and dashboard join in: a sheen over their fill, no extra rim
+		local extras = {}
+		state.glassOn = false
+		function state.addGlass(frame, radius)
+			local sheen = X.round(
+				X.make("Frame", {
+					Name = "GlassSheen",
+					Visible = state.glassOn,
+					BackgroundTransparency = 0.87,
+					BackgroundColor3 = white,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 0,
+				}, frame),
+				radius
+			)
+			local reflection = X.make("UIGradient", {
+				Rotation = 72,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0),
+					NumberSequenceKeypoint.new(0.42, 0.82),
+					NumberSequenceKeypoint.new(0.68, 1),
+					NumberSequenceKeypoint.new(1, 0.8),
+				}),
+			}, sheen)
+			table.insert(extras, { frame = frame, sheen = sheen, reflection = reflection })
+			frame.BackgroundTransparency = state.glassOn and 0.16 or 0
+		end
+		scope:Add(X.paint(function()
+			for _, item in ipairs(extras) do
+				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))
+			end
+		end))
 		function state.setGlass(enabled, transparency)
+			state.glassOn = enabled
 			window.surface.BackgroundTransparency = enabled and (0.18 + transparency * 0.4) or transparency
 			window.sidebar.BackgroundTransparency = enabled and 0.14 or 0
+			plate.Visible = enabled
 			window.surfaceEdge.Enabled = not enabled
 			window.sidebarEdge.Enabled = not enabled
 			for _, layer in ipairs(glass) do
 				layer.sheen.Visible = enabled
 				layer.rim.Enabled = enabled
+			end
+			for _, item in ipairs(extras) do
+				item.sheen.Visible = enabled
+				item.frame.BackgroundTransparency = enabled and 0.16 or 0
 			end
 		end
 

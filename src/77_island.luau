@@ -113,6 +113,7 @@ do
 		)
 		-- the border is a two-colour gradient that circles while something runs
 		local edge, sheen = X.overlayEdge(holder, scope)
+		window.effects.addGlass(holder, 19)
 		local scaler = X.make("UIScale", {}, holder)
 
 		local function text(parent, properties)
