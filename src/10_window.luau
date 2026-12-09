@@ -116,6 +116,7 @@ do
 		self.surface = surface
 		local surfaceEdge = X.stroke(surface, "Outline", 0.25)
 		surfaceEdge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+		self.surfaceEdge = surfaceEdge
 		self.decor = X.make("Frame", {
 			Name = "Decor",
 			BackgroundTransparency = 1,
@@ -136,7 +137,7 @@ do
 			}, root),
 			16
 		)
-		X.stroke(sidebar, "Outline", 0.2)
+		self.sidebarEdge = X.stroke(sidebar, "Outline", 0.2)
 		self.sidebar = sidebar
 		local brand = X.make("TextButton", {
 			Name = "Brand",

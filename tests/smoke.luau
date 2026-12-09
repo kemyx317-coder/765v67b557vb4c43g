@@ -957,6 +957,58 @@ do
 	set("WindowOpacity", before)
 end
 
+-- Glass is orthogonal to the palette and restores both opacity sliders on exit.
+do
+	local oldCard, oldWindow = value("CardOpacity"), value("WindowOpacity")
+	local sheen = window.decor:FindFirstChild("GlassSheen")
+	local sidebarSheen = window.sidebar:FindFirstChild("GlassSheen")
+	local rim = window.surface:FindFirstChild("GlassRim")
+	check(
+		not value("LiquidGlass") and not sheen.Visible and not rim.Enabled,
+		"glass should be off by default"
+	)
+	set("CardOpacity", 100)
+	set("WindowOpacity", 100)
+	set("LiquidGlass", true)
+	check(
+		sheen.Visible and sidebarSheen.Visible and rim.Enabled and not window.surfaceEdge.Enabled,
+		"glass reflections and rim did not toggle"
+	)
+	check(
+		window.surface.BackgroundTransparency == 0.18
+			and window.sidebar.BackgroundTransparency == 0.14
+			and window.sections[1].Root.BackgroundTransparency == 0.12,
+		"glass did not tint all three surfaces"
+	)
+	local gradient = rim:FindFirstChildOfClass("UIGradient")
+	local originalEdge = gradient.Color.Keypoints[1].Value
+	set("ThemeColor", "Light")
+	check(
+		gradient.Color.Keypoints[1].Value ~= originalEdge and value("LiquidGlass"),
+		"glass did not follow theme"
+	)
+	set("ThemeColor", "Ocean")
+	set("WindowOpacity", 70)
+	set("CardOpacity", 95)
+	check(window.sections[1].Root.BackgroundTransparency > 0.12, "card slider did not respond with glass on")
+	local wallpaper = window.decor:FindFirstChild("Wallpaper")
+	check(sheen.ZIndex > wallpaper.ZIndex and sidebarSheen.ZIndex == 0, "glass layering changed")
+	set("CardOpacity", 65)
+	set("LiquidGlass", false)
+	check(
+		not sheen.Visible
+			and not sidebarSheen.Visible
+			and not rim.Enabled
+			and window.surfaceEdge.Enabled
+			and math.abs(window.surface.BackgroundTransparency - 0.3) < 0.001
+			and window.sidebar.BackgroundTransparency == 0
+			and math.abs(window.sections[1].Root.BackgroundTransparency - 0.35) < 0.001,
+		"glass did not restore the normal surface settings"
+	)
+	set("CardOpacity", oldCard)
+	set("WindowOpacity", oldWindow)
+end
+
 -- streamer mode and performance saver
 do
 	local before = window.maskedName
@@ -1228,6 +1280,7 @@ check(
 
 -- unload saves preferences and releases everything
 set("Watermark", true)
+set("LiquidGlass", true)
 set("DemoRun", false)
 library:Destroy()
 task.wait(0.2)
@@ -1240,6 +1293,7 @@ check(
 	"preferences were not saved"
 )
 check(saved.prefs and saved.prefs.DemoRun == nil, "an action was saved as a preference")
+check(saved.prefs and saved.prefs.LiquidGlass == true, "Liquid Glass preference was not saved")
 
 game.PlaceId = 3 -- same universe, different place
 local again, second, secondWindow = pcall(load)
@@ -1253,6 +1307,10 @@ if again then
 		"restart did not restore preferences"
 	)
 	check(value("ThemeColor") == "Blue", "autoload config did not apply over preferences")
+	check(
+		value("LiquidGlass") and window.decor:FindFirstChild("GlassSheen").Visible,
+		"Liquid Glass appearance did not survive a restart"
+	)
 	check(value("DemoAmount") == 60 and value("DemoRun") == false, "autoload was not applied passively")
 	window:Destroy()
 	check(

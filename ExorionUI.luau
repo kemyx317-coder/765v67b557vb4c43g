@@ -1230,6 +1230,7 @@ do
 		self.surface = surface
 		local surfaceEdge = X.stroke(surface, "Outline", 0.25)
 		surfaceEdge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+		self.surfaceEdge = surfaceEdge
 		self.decor = X.make("Frame", {
 			Name = "Decor",
 			BackgroundTransparency = 1,
@@ -1250,7 +1251,7 @@ do
 			}, root),
 			16
 		)
-		X.stroke(sidebar, "Outline", 0.2)
+		self.sidebarEdge = X.stroke(sidebar, "Outline", 0.2)
 		self.sidebar = sidebar
 		local brand = X.make("TextButton", {
 			Name = "Brand",
@@ -4013,6 +4014,65 @@ do
 		}
 		window.effects = state
 
+		-- Glass is UI-only: a satin reflection over the fill and a brighter upper rim.
+		local function glassLayer(surface, parent, radius, depth)
+			local sheen = X.round(
+				X.make("Frame", {
+					Name = "GlassSheen",
+					Visible = false,
+					BackgroundTransparency = 0.87,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = depth,
+				}, parent),
+				radius
+			)
+			local reflection = X.make("UIGradient", {
+				Rotation = 72,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0),
+					NumberSequenceKeypoint.new(0.42, 0.82),
+					NumberSequenceKeypoint.new(0.68, 1),
+					NumberSequenceKeypoint.new(1, 0.8),
+				}),
+			}, sheen)
+			local rim = X.make("UIStroke", {
+				Name = "GlassRim",
+				Enabled = false,
+				Thickness = 1,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+			}, surface)
+			local edge = X.make("UIGradient", {
+				Rotation = 80,
+				Transparency = NumberSequence.new(0.25, 0.76),
+			}, rim)
+			return { sheen = sheen, reflection = reflection, rim = rim, edge = edge }
+		end
+		local glass = {
+			glassLayer(window.surface, window.decor, 12, 5),
+			glassLayer(window.sidebar, window.sidebar, 16, 0),
+		}
+		local white = Color3.new(1, 1, 1)
+		scope:Add(X.paint(function()
+			local accent, secondary = X.colors.Accent, X.colors.Accent2
+			for _, layer in ipairs(glass) do
+				layer.sheen.BackgroundColor3 = white
+				layer.reflection.Color = ColorSequence.new(white, secondary:Lerp(white, 0.55))
+				layer.rim.Color = white
+				layer.edge.Color = ColorSequence.new(accent:Lerp(white, 0.58), secondary)
+			end
+		end))
+		function state.setGlass(enabled, transparency)
+			window.surface.BackgroundTransparency = enabled and (0.18 + transparency * 0.4) or transparency
+			window.sidebar.BackgroundTransparency = enabled and 0.14 or 0
+			window.surfaceEdge.Enabled = not enabled
+			window.sidebarEdge.Enabled = not enabled
+			for _, layer in ipairs(glass) do
+				layer.sheen.Visible = enabled
+				layer.rim.Enabled = enabled
+			end
+		end
+
 		-- ---- wallpaper, window gradient and pattern ----
 		local decor = window.decor
 		local wallpaper = X.round(
@@ -4021,6 +4081,7 @@ do
 				Visible = false,
 				Size = UDim2.fromScale(1, 1),
 				ScaleType = Enum.ScaleType.Crop,
+				ZIndex = 1,
 			}, decor),
 			12
 		)
@@ -7541,14 +7602,28 @@ do
 			preset:SetValues(themeNames())
 			previewChoice:SetValues(themeNames())
 		end
-		local look = { glow = false, cards = false, card = 100, window = 100 }
+		local look = { glass = false, cards = false, card = 100, window = 100 }
 		local function cards()
-			X.setCardAppearance(window, (100 - look.card) / 100, look.cards)
+			local transparency = (100 - look.card) / 100
+			X.setCardAppearance(
+				window,
+				look.glass and (0.12 + transparency * 0.65) or transparency,
+				look.cards
+			)
 		end
 		local function surface()
-			-- only the window fades; the raised sidebar stays solid
-			window.surface.BackgroundTransparency = (100 - look.window) / 100
+			effects.setGlass(look.glass, (100 - look.window) / 100)
 		end
+		localOnly(theme:AddToggle("LiquidGlass", {
+			Title = "Liquid Glass",
+			Description = "Translucent panels with a soft reflection and a theme-colored rim.",
+			Default = false,
+			Callback = function(value)
+				look.glass = value
+				surface()
+				cards()
+			end,
+		}))
 		theme:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = true,
@@ -10191,7 +10266,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.8.1"
+	Exorion.Version = "2.9.0"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

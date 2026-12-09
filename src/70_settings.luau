@@ -561,14 +561,28 @@ do
 			preset:SetValues(themeNames())
 			previewChoice:SetValues(themeNames())
 		end
-		local look = { glow = false, cards = false, card = 100, window = 100 }
+		local look = { glass = false, cards = false, card = 100, window = 100 }
 		local function cards()
-			X.setCardAppearance(window, (100 - look.card) / 100, look.cards)
+			local transparency = (100 - look.card) / 100
+			X.setCardAppearance(
+				window,
+				look.glass and (0.12 + transparency * 0.65) or transparency,
+				look.cards
+			)
 		end
 		local function surface()
-			-- only the window fades; the raised sidebar stays solid
-			window.surface.BackgroundTransparency = (100 - look.window) / 100
+			effects.setGlass(look.glass, (100 - look.window) / 100)
 		end
+		localOnly(theme:AddToggle("LiquidGlass", {
+			Title = "Liquid Glass",
+			Description = "Translucent panels with a soft reflection and a theme-colored rim.",
+			Default = false,
+			Callback = function(value)
+				look.glass = value
+				surface()
+				cards()
+			end,
+		}))
 		theme:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = true,

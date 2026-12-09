@@ -71,6 +71,65 @@ do
 		}
 		window.effects = state
 
+		-- Glass is UI-only: a satin reflection over the fill and a brighter upper rim.
+		local function glassLayer(surface, parent, radius, depth)
+			local sheen = X.round(
+				X.make("Frame", {
+					Name = "GlassSheen",
+					Visible = false,
+					BackgroundTransparency = 0.87,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = depth,
+				}, parent),
+				radius
+			)
+			local reflection = X.make("UIGradient", {
+				Rotation = 72,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0),
+					NumberSequenceKeypoint.new(0.42, 0.82),
+					NumberSequenceKeypoint.new(0.68, 1),
+					NumberSequenceKeypoint.new(1, 0.8),
+				}),
+			}, sheen)
+			local rim = X.make("UIStroke", {
+				Name = "GlassRim",
+				Enabled = false,
+				Thickness = 1,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+			}, surface)
+			local edge = X.make("UIGradient", {
+				Rotation = 80,
+				Transparency = NumberSequence.new(0.25, 0.76),
+			}, rim)
+			return { sheen = sheen, reflection = reflection, rim = rim, edge = edge }
+		end
+		local glass = {
+			glassLayer(window.surface, window.decor, 12, 5),
+			glassLayer(window.sidebar, window.sidebar, 16, 0),
+		}
+		local white = Color3.new(1, 1, 1)
+		scope:Add(X.paint(function()
+			local accent, secondary = X.colors.Accent, X.colors.Accent2
+			for _, layer in ipairs(glass) do
+				layer.sheen.BackgroundColor3 = white
+				layer.reflection.Color = ColorSequence.new(white, secondary:Lerp(white, 0.55))
+				layer.rim.Color = white
+				layer.edge.Color = ColorSequence.new(accent:Lerp(white, 0.58), secondary)
+			end
+		end))
+		function state.setGlass(enabled, transparency)
+			window.surface.BackgroundTransparency = enabled and (0.18 + transparency * 0.4) or transparency
+			window.sidebar.BackgroundTransparency = enabled and 0.14 or 0
+			window.surfaceEdge.Enabled = not enabled
+			window.sidebarEdge.Enabled = not enabled
+			for _, layer in ipairs(glass) do
+				layer.sheen.Visible = enabled
+				layer.rim.Enabled = enabled
+			end
+		end
+
 		-- ---- wallpaper, window gradient and pattern ----
 		local decor = window.decor
 		local wallpaper = X.round(
@@ -79,6 +138,7 @@ do
 				Visible = false,
 				Size = UDim2.fromScale(1, 1),
 				ScaleType = Enum.ScaleType.Crop,
+				ZIndex = 1,
 			}, decor),
 			12
 		)
