@@ -4015,6 +4015,30 @@ do
 		window.effects = state
 
 		-- Glass is UI-only: a satin reflection over the fill and a brighter upper rim.
+		-- the bright curved highlight along the top, like light caught on a glass edge
+		local function specular(parent, radius, depth)
+			local band = X.round(
+				X.make("Frame", {
+					Name = "GlassSpecular",
+					Visible = false,
+					BackgroundColor3 = Color3.new(1, 1, 1),
+					BackgroundTransparency = 0.8,
+					Size = UDim2.new(1, -6, 0.42, 0),
+					Position = UDim2.fromOffset(3, 3),
+					ZIndex = depth,
+				}, parent),
+				radius
+			)
+			X.make("UIGradient", {
+				Rotation = 90,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.15),
+					NumberSequenceKeypoint.new(0.5, 0.75),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+			}, band)
+			return band
+		end
 		local function glassLayer(surface, parent, radius, depth)
 			local sheen = X.round(
 				X.make("Frame", {
@@ -4038,15 +4062,22 @@ do
 			local rim = X.make("UIStroke", {
 				Name = "GlassRim",
 				Enabled = false,
-				Thickness = 1,
+				Thickness = 1.5,
 				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 				BorderStrokePosition = Enum.BorderStrokePosition.Inner,
 			}, surface)
+			-- lit top-left, dark in the middle, a faint bounce light bottom-right
 			local edge = X.make("UIGradient", {
-				Rotation = 80,
-				Transparency = NumberSequence.new(0.25, 0.76),
+				Rotation = 45,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.02),
+					NumberSequenceKeypoint.new(0.3, 0.7),
+					NumberSequenceKeypoint.new(0.7, 0.88),
+					NumberSequenceKeypoint.new(1, 0.4),
+				}),
 			}, rim)
-			return { sheen = sheen, reflection = reflection, rim = rim, edge = edge }
+			local band = specular(parent, radius, depth)
+			return { sheen = sheen, reflection = reflection, rim = rim, edge = edge, band = band }
 		end
 		local glass = {
 			glassLayer(window.surface, window.decor, 12, 5),
@@ -4099,7 +4130,10 @@ do
 					NumberSequenceKeypoint.new(1, 0.8),
 				}),
 			}, sheen)
-			table.insert(extras, { frame = frame, sheen = sheen, reflection = reflection })
+			table.insert(
+				extras,
+				{ frame = frame, sheen = sheen, reflection = reflection, band = specular(frame, radius, 0) }
+			)
 			frame.BackgroundTransparency = state.glassOn and 0.16 or 0
 		end
 		scope:Add(X.paint(function()
@@ -4116,10 +4150,12 @@ do
 			window.sidebarEdge.Enabled = not enabled
 			for _, layer in ipairs(glass) do
 				layer.sheen.Visible = enabled
+				layer.band.Visible = enabled
 				layer.rim.Enabled = enabled
 			end
 			for _, item in ipairs(extras) do
 				item.sheen.Visible = enabled
+				item.band.Visible = enabled
 				item.frame.BackgroundTransparency = enabled and 0.16 or 0
 			end
 		end
@@ -10321,7 +10357,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.1"
+	Exorion.Version = "2.9.2"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
