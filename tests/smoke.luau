@@ -975,8 +975,8 @@ do
 		"glass reflections and rim did not toggle"
 	)
 	check(
-		window.surface.BackgroundTransparency == 0.18
-			and window.sidebar.BackgroundTransparency == 0.14
+		window.surface.BackgroundTransparency == 0.28
+			and window.sidebar.BackgroundTransparency == 0.2
 			and window.sections[1].Root.BackgroundTransparency == 0.12,
 		"glass did not tint all three surfaces"
 	)

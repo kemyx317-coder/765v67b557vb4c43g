@@ -1801,6 +1801,9 @@ do
 		local opening = visible == true and not self.visible
 		self.visible = visible == true
 		self.root.Visible = self.visible
+		if self.effects and self.effects.refreshBlur then
+			self.effects.refreshBlur()
+		end
 		if opening and self.ready and not X.instant then
 			self.uiScale.Scale = self.scale * 0.9
 			X.tween(self.uiScale, 0.34, { Scale = self.scale }, Enum.EasingStyle.Quint)
@@ -4022,9 +4025,9 @@ do
 					Name = "GlassSpecular",
 					Visible = false,
 					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 0.8,
-					Size = UDim2.new(1, -6, 0.42, 0),
-					Position = UDim2.fromOffset(3, 3),
+					BackgroundTransparency = 0.93,
+					Size = UDim2.new(1, -4, 0, 28),
+					Position = UDim2.fromOffset(2, 2),
 					ZIndex = depth,
 				}, parent),
 				radius
@@ -4141,10 +4144,34 @@ do
 				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))
 			end
 		end))
+		-- the frost: Roblox cannot blur behind one panel, so the 3D view is blurred while open
+		local blur
+		state.glassBlur = true
+		function state.refreshBlur()
+			local wanted = state.glassOn and state.glassBlur and window.visible ~= false
+			if wanted and not blur then
+				pcall(function()
+					blur = Instance.new("BlurEffect")
+					blur.Name = "ExorionGlassBlur"
+					blur.Size = 18
+					blur.Parent = game:GetService("Lighting")
+				end)
+			elseif not wanted and blur then
+				blur:Destroy()
+				blur = nil
+			end
+		end
+		scope:Add(function()
+			if blur then
+				blur:Destroy()
+				blur = nil
+			end
+		end)
 		function state.setGlass(enabled, transparency)
 			state.glassOn = enabled
-			window.surface.BackgroundTransparency = enabled and (0.18 + transparency * 0.4) or transparency
-			window.sidebar.BackgroundTransparency = enabled and 0.14 or 0
+			state.refreshBlur()
+			window.surface.BackgroundTransparency = enabled and (0.28 + transparency * 0.4) or transparency
+			window.sidebar.BackgroundTransparency = enabled and 0.2 or 0
 			plate.Visible = enabled
 			window.surfaceEdge.Enabled = not enabled
 			window.sidebarEdge.Enabled = not enabled
@@ -7714,6 +7741,15 @@ do
 				cards()
 			end,
 		}))
+		localOnly(theme:AddToggle("LiquidGlassBlur", {
+			Title = "Glass blur",
+			Description = "Blurs the game view while the window is open and Liquid Glass is on.",
+			Default = true,
+			Callback = function(value)
+				effects.glassBlur = value
+				effects.refreshBlur()
+			end,
+		}))
 		theme:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = true,
@@ -10357,7 +10393,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.2"
+	Exorion.Version = "2.9.3"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

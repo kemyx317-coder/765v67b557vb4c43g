@@ -687,6 +687,9 @@ do
 		local opening = visible == true and not self.visible
 		self.visible = visible == true
 		self.root.Visible = self.visible
+		if self.effects and self.effects.refreshBlur then
+			self.effects.refreshBlur()
+		end
 		if opening and self.ready and not X.instant then
 			self.uiScale.Scale = self.scale * 0.9
 			X.tween(self.uiScale, 0.34, { Scale = self.scale }, Enum.EasingStyle.Quint)

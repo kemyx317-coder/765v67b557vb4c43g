@@ -583,6 +583,15 @@ do
 				cards()
 			end,
 		}))
+		localOnly(theme:AddToggle("LiquidGlassBlur", {
+			Title = "Glass blur",
+			Description = "Blurs the game view while the window is open and Liquid Glass is on.",
+			Default = true,
+			Callback = function(value)
+				effects.glassBlur = value
+				effects.refreshBlur()
+			end,
+		}))
 		theme:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = true,
