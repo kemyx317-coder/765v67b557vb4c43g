@@ -4147,30 +4147,47 @@ do
 				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))
 			end
 		end))
-		-- cards sitting on a glass panel: see-through with a pale rim, as before when off.
-		-- No child frames here, so a card's own layout is never disturbed.
+		-- cards sitting on a glass panel: a faint frosted fill with light caught on the top
+		-- edge only (a full outline reads as a wireframe). "Text" is the colour that stands
+		-- out in every theme. No child frames, so a card's own layout is never disturbed.
 		local tiles = {}
 		local function paintTile(tile)
 			local on = state.glassOn
-			tile.frame.BackgroundTransparency = on and 0.5 or tile.solid
-			if not tile.rim then
-				return
+			if tile.slot then
+				X.bind(tile.frame, "BackgroundColor3", on and "Text" or tile.slot)
+				tile.frame.BackgroundTransparency = on and 0.94 or tile.solid
 			end
-			tile.rim.Transparency = on and 0.78 or tile.rimSolid
-			if on then
-				X.unbind(tile.rim, "Color")
-				tile.rim.Color = white
-			else
-				X.bind(tile.rim, "Color", "Outline")
+			if tile.rim then
+				if not tile.ownEdge then
+					X.bind(tile.rim, "Color", on and "Text" or "Outline")
+				end
+				tile.rim.Transparency = on and 0.65 or tile.rimSolid
+				tile.shine.Enabled = on
 			end
 		end
-		function state.addGlassTile(frame)
+		function state.edgeSlot()
+			return state.glassOn and "Text" or "Outline"
+		end
+		-- slot: the fill's usual colour, or false when the caller paints the fill itself.
+		-- ownEdge: the outline's colour carries state, so the caller colours it.
+		function state.addGlassTile(frame, slot, ownEdge)
 			local rim = frame:FindFirstChildOfClass("UIStroke")
 			local tile = {
 				frame = frame,
+				slot = if slot == nil then "Panel" else slot,
+				ownEdge = ownEdge,
 				solid = frame.BackgroundTransparency or 0,
 				rim = rim,
 				rimSolid = rim and rim.Transparency,
+				shine = rim and X.make("UIGradient", {
+					Enabled = false,
+					Rotation = 90,
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0),
+						NumberSequenceKeypoint.new(0.3, 0.85),
+						NumberSequenceKeypoint.new(1, 1),
+					}),
+				}, rim),
 			}
 			table.insert(tiles, tile)
 			paintTile(tile)
@@ -5029,7 +5046,7 @@ do
 		)
 		local edge, sheen = X.overlayEdge(panel, scope)
 		if window.effects then
-			window.effects.addGlass(panel, 12, 0.3)
+			window.effects.addGlass(panel, 12, 0.1)
 		end
 
 		local function text(parent, properties)
@@ -5159,9 +5176,9 @@ do
 		X.pad(body, 0, 8, 0, 0)
 		local grip = X.resizeGrip(panel, "DashboardResizeGrip")
 
-		local function glassTile(frame)
+		local function glassTile(frame, slot)
 			if window.effects then
-				window.effects.addGlassTile(frame)
+				window.effects.addGlassTile(frame, slot)
 			end
 		end
 
@@ -5239,7 +5256,7 @@ do
 			}, targetCard),
 			8
 		)
-		glassTile(view)
+		glassTile(view, "Element")
 		local viewport = X.make("ViewportFrame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
@@ -5478,7 +5495,8 @@ do
 				}, statCard),
 				10
 			)
-			X.stroke(frame, "Outline", 0.58)
+			-- inside the tile: the holder clips, which would cut an outer line off the top row
+			X.stroke(frame, "Outline", 0.58).BorderStrokePosition = Enum.BorderStrokePosition.Inner
 			glassTile(frame)
 			return {
 				frame = frame,
@@ -8769,7 +8787,7 @@ do
 		)
 		-- the border is a two-colour gradient that circles while something runs
 		local edge, sheen = X.overlayEdge(holder, scope)
-		window.effects.addGlass(holder, 19)
+		window.effects.addGlass(holder, 19, 0.1)
 		local scaler = X.make("UIScale", {}, holder)
 
 		local function text(parent, properties)
@@ -8928,9 +8946,16 @@ do
 		local heroEdge = X.stroke(hero, "Outline", 0.45)
 		local wash = X.make("UIGradient", { Rotation = 12 }, hero)
 		local function paintHero()
-			local base = X.colors.Panel
-			wash.Color = ColorSequence.new(base:Lerp(X.colors.Accent, live and 0.22 or 0.1), base)
+			if window.effects.glassOn then
+				wash.Color = ColorSequence.new(X.colors.Accent, X.colors.Text)
+				hero.BackgroundTransparency = live and 0.86 or 0.92
+			else
+				local base = X.colors.Panel
+				wash.Color = ColorSequence.new(base:Lerp(X.colors.Accent, live and 0.22 or 0.1), base)
+				hero.BackgroundTransparency = 0
+			end
 		end
+		window.effects.addGlassTile(hero, false, true)
 		scope:Add(X.paint(paintHero))
 		local halo = dotAt(hero, 36, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -8998,6 +9023,7 @@ do
 		for index = 1, D.limits.hud do
 			local tile = X.make("Frame", { Visible = false }, stats)
 			card(tile)
+			window.effects.addGlassTile(tile)
 			slots[index] = {
 				tile = tile,
 				value = text(tile, {
@@ -9064,6 +9090,7 @@ do
 			-- the list owns the row's place, so the card inside it is what slides
 			local face = X.make("Frame", { Name = "IslandCard", Size = UDim2.fromScale(1, 1) }, row)
 			local edging = card(face)
+			window.effects.addGlassTile(face)
 			local dot =
 				dotAt(face, 7, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0) })
 			local name = text(face, {
@@ -9116,6 +9143,7 @@ do
 				Visible = false,
 			}, vitals)
 			card(tile)
+			window.effects.addGlassTile(tile)
 			X.icon(tile, spec.icon, 10, "DimText", { Position = UDim2.fromOffset(8, 8) })
 			text(tile, {
 				Text = spec.caption,
@@ -9201,12 +9229,21 @@ do
 				Size = UDim2.new(1, -2, 0, 13),
 				Theme = { TextColor3 = "DimText" },
 			})
+			window.effects.addGlassTile(button, "Panel", true)
+			-- on glass a hover brightens the frost; solid, it changes colour
+			local function hover(over)
+				if window.effects.glassOn then
+					X.tween(button, 0.15, { BackgroundTransparency = over and 0.86 or 0.94 })
+				else
+					X.fade(button, "BackgroundColor3", over and "Hover" or "Panel", 0.2)
+				end
+			end
 			scope:Connect(button.MouseEnter, function()
-				X.fade(button, "BackgroundColor3", "Hover", 0.15)
+				hover(true)
 				X.tween(grow, 0.25, { Scale = 1.18 }, Enum.EasingStyle.Quint)
 			end)
 			scope:Connect(button.MouseLeave, function()
-				X.fade(button, "BackgroundColor3", "Panel", 0.2)
+				hover(false)
 				X.tween(grow, 0.2, { Scale = 1 })
 			end)
 			X.ripple(scope, button)
@@ -9221,7 +9258,7 @@ do
 		local copyTool = tool("IslandCopy", "copy", "Copy ID")
 		local function highlight(entry, on)
 			tone(entry.icon, "ImageColor3", on and "Accent" or "Text")
-			tone(entry.outline, "Color", on and "Accent" or "Outline")
+			tone(entry.outline, "Color", on and "Accent" or window.effects.edgeSlot())
 		end
 
 		local timer = X.round(
@@ -9234,6 +9271,7 @@ do
 			}, footer),
 			8
 		)
+		window.effects.addGlassTile(timer, "Element")
 		X.ripple(scope, timer)
 		local countdown = X.round(
 			X.make("Frame", {
@@ -9297,6 +9335,7 @@ do
 				8
 			)
 			local outline = X.stroke(chip, "Outline", 0.45)
+			window.effects.addGlassTile(chip, "Panel", true)
 			tone(chip, "TextColor3", "DimText")
 			X.ripple(scope, chip)
 			chips[index] = { button = chip, outline = outline }
@@ -9461,6 +9500,7 @@ do
 		end
 		local lastWidth, lastHeight, lastX, lastY = 0, 0, nil, nil
 		local lastLive, lastHeading
+		local lastGlass = false
 
 		local function settleBody()
 			-- Let the shell clip the content during collapse instead of cutting to a blank panel.
@@ -9575,8 +9615,9 @@ do
 			local eased = 1 - (1 - passed) ^ 3
 			entry.face.Visible = now >= entry.from or passed == 1
 			entry.face.Position = UDim2.fromOffset(math.floor(SLIDE * (1 - eased) + 0.5), 0)
-			entry.face.BackgroundTransparency = 1 - eased
-			entry.edging.Transparency = 1 - 0.55 * eased
+			local glass = window.effects.glassOn
+			entry.face.BackgroundTransparency = 1 - (glass and 0.06 or 1) * eased
+			entry.edging.Transparency = 1 - (glass and 0.35 or 0.55) * eased
 			if passed == 1 then
 				entry.from = nil
 			end
@@ -9623,8 +9664,10 @@ do
 					retint(entry.stop, entry.outline, earlier and "Accent" or "Risky")
 					tone(entry.dot, "BackgroundColor3", earlier and "Outline" or "Accent")
 					if arrived and not X.instant then
-						entry.face.BackgroundColor3 = X.colors.Panel:Lerp(X.colors.Accent, 0.35)
-						X.tween(entry.face, 0.7, { BackgroundColor3 = X.colors.Panel })
+						local rest = X.colors[window.effects.glassOn and "Text" or "Panel"]
+						entry.face.BackgroundColor3 =
+							rest:Lerp(X.colors.Accent, window.effects.glassOn and 1 or 0.35)
+						X.tween(entry.face, 0.7, { BackgroundColor3 = rest })
 					end
 				end
 			end
@@ -9659,7 +9702,7 @@ do
 			for index, chip in pairs(chips) do
 				local on = deadline ~= nil and choice == index
 				tone(chip.button, "TextColor3", on and "Accent" or "DimText")
-				tone(chip.outline, "Color", on and "Accent" or "Outline")
+				tone(chip.outline, "Color", on and "Accent" or window.effects.edgeSlot())
 			end
 		end
 
@@ -9703,10 +9746,15 @@ do
 			sample(now)
 			activeSince = live and (activeSince or now) or nil
 			local elapsed = live and math.clamp(info and info.elapsed or now - activeSince, 0, 1e10) or 0
+			if window.effects.glassOn ~= lastGlass then
+				lastGlass = window.effects.glassOn
+				paintHero()
+				tone(heroEdge, "Color", live and "Accent" or window.effects.edgeSlot())
+			end
 			if live ~= lastLive then
 				lastLive = live
 				paintHero()
-				tone(heroEdge, "Color", live and "Accent" or "Outline")
+				tone(heroEdge, "Color", live and "Accent" or window.effects.edgeSlot())
 				emblemIcon.Image = X.iconId(live and "activity" or "power")
 				X.spin(emblemIcon, -120)
 				if now >= flashUntil then
@@ -10438,7 +10486,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.4"
+	Exorion.Version = "2.9.5"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

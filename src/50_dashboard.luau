@@ -76,7 +76,7 @@ do
 		)
 		local edge, sheen = X.overlayEdge(panel, scope)
 		if window.effects then
-			window.effects.addGlass(panel, 12, 0.3)
+			window.effects.addGlass(panel, 12, 0.1)
 		end
 
 		local function text(parent, properties)
@@ -206,9 +206,9 @@ do
 		X.pad(body, 0, 8, 0, 0)
 		local grip = X.resizeGrip(panel, "DashboardResizeGrip")
 
-		local function glassTile(frame)
+		local function glassTile(frame, slot)
 			if window.effects then
-				window.effects.addGlassTile(frame)
+				window.effects.addGlassTile(frame, slot)
 			end
 		end
 
@@ -286,7 +286,7 @@ do
 			}, targetCard),
 			8
 		)
-		glassTile(view)
+		glassTile(view, "Element")
 		local viewport = X.make("ViewportFrame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
@@ -525,7 +525,8 @@ do
 				}, statCard),
 				10
 			)
-			X.stroke(frame, "Outline", 0.58)
+			-- inside the tile: the holder clips, which would cut an outer line off the top row
+			X.stroke(frame, "Outline", 0.58).BorderStrokePosition = Enum.BorderStrokePosition.Inner
 			glassTile(frame)
 			return {
 				frame = frame,

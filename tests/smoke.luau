@@ -982,12 +982,26 @@ do
 	set("WindowOpacity", 100)
 	set("LiquidGlass", true)
 	check(
-		plate.BackgroundTransparency == 0.3
-			and hudCard.BackgroundTransparency == 0.5
-			and hudStage.BackgroundTransparency == 0.5
+		plate.BackgroundTransparency == 0.1
+			and hudCard.BackgroundTransparency == 0.94
+			and hudStage.BackgroundTransparency == 0.94
 			and statHolder.BackgroundTransparency == 1,
 		"glass did not reach the dashboard cards"
 	)
+	local function isle(name)
+		for _, object in ipairs(window.noticeLayer:GetDescendants()) do
+			if object.Name == name then
+				return object
+			end
+		end
+		error("island part missing: " .. name)
+	end
+	local islandParts =
+		{ isle("IslandVital1"), isle("IslandDashboard"), isle("IslandTimer"), isle("IslandMinutes15") }
+	for _, part in ipairs(islandParts) do
+		check(part.BackgroundTransparency == 0.94, "glass did not reach the island's " .. part.Name)
+	end
+	check(isle("Island").BackgroundTransparency == 0.1, "island shell is not glass")
 	check(
 		sheen.Visible and sidebarSheen.Visible and rim.Enabled and not window.surfaceEdge.Enabled,
 		"glass reflections and rim did not toggle"
@@ -1029,6 +1043,9 @@ do
 			and statHolder.BackgroundTransparency == 1,
 		"dashboard cards stayed see-through with glass off"
 	)
+	for _, part in ipairs(islandParts) do
+		check(part.BackgroundTransparency ~= 0.94, "island stayed see-through: " .. part.Name)
+	end
 	set("CardOpacity", oldCard)
 	set("WindowOpacity", oldWindow)
 end

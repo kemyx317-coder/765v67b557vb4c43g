@@ -201,30 +201,47 @@ do
 				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))
 			end
 		end))
-		-- cards sitting on a glass panel: see-through with a pale rim, as before when off.
-		-- No child frames here, so a card's own layout is never disturbed.
+		-- cards sitting on a glass panel: a faint frosted fill with light caught on the top
+		-- edge only (a full outline reads as a wireframe). "Text" is the colour that stands
+		-- out in every theme. No child frames, so a card's own layout is never disturbed.
 		local tiles = {}
 		local function paintTile(tile)
 			local on = state.glassOn
-			tile.frame.BackgroundTransparency = on and 0.5 or tile.solid
-			if not tile.rim then
-				return
+			if tile.slot then
+				X.bind(tile.frame, "BackgroundColor3", on and "Text" or tile.slot)
+				tile.frame.BackgroundTransparency = on and 0.94 or tile.solid
 			end
-			tile.rim.Transparency = on and 0.78 or tile.rimSolid
-			if on then
-				X.unbind(tile.rim, "Color")
-				tile.rim.Color = white
-			else
-				X.bind(tile.rim, "Color", "Outline")
+			if tile.rim then
+				if not tile.ownEdge then
+					X.bind(tile.rim, "Color", on and "Text" or "Outline")
+				end
+				tile.rim.Transparency = on and 0.65 or tile.rimSolid
+				tile.shine.Enabled = on
 			end
 		end
-		function state.addGlassTile(frame)
+		function state.edgeSlot()
+			return state.glassOn and "Text" or "Outline"
+		end
+		-- slot: the fill's usual colour, or false when the caller paints the fill itself.
+		-- ownEdge: the outline's colour carries state, so the caller colours it.
+		function state.addGlassTile(frame, slot, ownEdge)
 			local rim = frame:FindFirstChildOfClass("UIStroke")
 			local tile = {
 				frame = frame,
+				slot = if slot == nil then "Panel" else slot,
+				ownEdge = ownEdge,
 				solid = frame.BackgroundTransparency or 0,
 				rim = rim,
 				rimSolid = rim and rim.Transparency,
+				shine = rim and X.make("UIGradient", {
+					Enabled = false,
+					Rotation = 90,
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0),
+						NumberSequenceKeypoint.new(0.3, 0.85),
+						NumberSequenceKeypoint.new(1, 1),
+					}),
+				}, rim),
 			}
 			table.insert(tiles, tile)
 			paintTile(tile)

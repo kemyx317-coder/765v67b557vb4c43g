@@ -90,6 +90,10 @@ assert(dashboard.snapshot.segments.current == 2, "island feed lost the stage")
 assert(dashboard.snapshot.hud[1].label == "Sixth" and dashboard.snapshot.hud[2].label == "Coins", "stat order")
 assert(dashboard.snapshot.hud[3].label == "Rank" and not dashboard.snapshot.hud[5], "explicit stat selection")
 local stats = find(board, "StatTile", true)
+assert(
+	stats[1]:FindFirstChildOfClass("UIStroke").BorderStrokePosition == Enum.BorderStrokePosition.Inner,
+	"stat tile outline would be clipped on the top row"
+)
 assert(find(stats[1], "Icon", true)[1].Image == "rbxassetid://123", "numeric stat icon")
 assert(find(stats[2], "Icon", true)[1].Image == X.iconId("coins"), "named stat icon")
 assert(not label(board, "Beli") and not label(board, "Raid island") and not label(board, "Fishing catch"), "host shortcuts leaked")
