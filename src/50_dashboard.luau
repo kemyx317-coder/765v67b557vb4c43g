@@ -76,7 +76,7 @@ do
 		)
 		local edge, sheen = X.overlayEdge(panel, scope)
 		if window.effects then
-			window.effects.addGlass(panel, 12)
+			window.effects.addGlass(panel, 12, 0.3)
 		end
 
 		local function text(parent, properties)
@@ -206,6 +206,12 @@ do
 		X.pad(body, 0, 8, 0, 0)
 		local grip = X.resizeGrip(panel, "DashboardResizeGrip")
 
+		local function glassTile(frame)
+			if window.effects then
+				window.effects.addGlassTile(frame)
+			end
+		end
+
 		local function card(order, height, title, name)
 			local frame = X.round(
 				X.make("Frame", {
@@ -221,6 +227,9 @@ do
 			X.make("UIScale", { Name = "CardPop" }, frame)
 			if title then
 				X.stroke(frame, "Outline", 0.58)
+			end
+			if name ~= "StatsCard" then -- only a holder for the stat tiles, never filled
+				glassTile(frame)
 			end
 			local heading
 			if title then
@@ -277,6 +286,7 @@ do
 			}, targetCard),
 			8
 		)
+		glassTile(view)
 		local viewport = X.make("ViewportFrame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
@@ -516,6 +526,7 @@ do
 				10
 			)
 			X.stroke(frame, "Outline", 0.58)
+			glassTile(frame)
 			return {
 				frame = frame,
 				icon = optionalIcon(frame, 10, 7, 12),

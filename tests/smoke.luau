@@ -967,9 +967,27 @@ do
 		not value("LiquidGlass") and not sheen.Visible and not rim.Enabled,
 		"glass should be off by default"
 	)
+	local function hud(name)
+		for _, object in ipairs(window.backLayer:GetDescendants()) do
+			if object.Name == name then
+				return object
+			end
+		end
+		error("dashboard part missing: " .. name)
+	end
+	local plate, hudCard, hudStage = hud("DashboardPanel"), hud("PreviewCard"), hud("PreviewStage")
+	local statHolder = hud("StatsCard")
+	local cardSolid = hudCard.BackgroundTransparency or 0
 	set("CardOpacity", 100)
 	set("WindowOpacity", 100)
 	set("LiquidGlass", true)
+	check(
+		plate.BackgroundTransparency == 0.3
+			and hudCard.BackgroundTransparency == 0.5
+			and hudStage.BackgroundTransparency == 0.5
+			and statHolder.BackgroundTransparency == 1,
+		"glass did not reach the dashboard cards"
+	)
 	check(
 		sheen.Visible and sidebarSheen.Visible and rim.Enabled and not window.surfaceEdge.Enabled,
 		"glass reflections and rim did not toggle"
@@ -1004,6 +1022,12 @@ do
 			and window.sidebar.BackgroundTransparency == 0
 			and math.abs(window.sections[1].Root.BackgroundTransparency - 0.35) < 0.001,
 		"glass did not restore the normal surface settings"
+	)
+	check(
+		plate.BackgroundTransparency == 0
+			and hudCard.BackgroundTransparency == cardSolid
+			and statHolder.BackgroundTransparency == 1,
+		"dashboard cards stayed see-through with glass off"
 	)
 	set("CardOpacity", oldCard)
 	set("WindowOpacity", oldWindow)

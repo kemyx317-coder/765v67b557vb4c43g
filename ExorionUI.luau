@@ -4112,7 +4112,7 @@ do
 		-- the island and dashboard join in: a sheen over their fill, no extra rim
 		local extras = {}
 		state.glassOn = false
-		function state.addGlass(frame, radius)
+		function state.addGlass(frame, radius, see)
 			local sheen = X.round(
 				X.make("Frame", {
 					Name = "GlassSheen",
@@ -4133,17 +4133,48 @@ do
 					NumberSequenceKeypoint.new(1, 0.8),
 				}),
 			}, sheen)
-			table.insert(
-				extras,
-				{ frame = frame, sheen = sheen, reflection = reflection, band = specular(frame, radius, 0) }
-			)
-			frame.BackgroundTransparency = state.glassOn and 0.16 or 0
+			table.insert(extras, {
+				frame = frame,
+				see = see or 0.16,
+				sheen = sheen,
+				reflection = reflection,
+				band = specular(frame, radius, 0),
+			})
+			frame.BackgroundTransparency = state.glassOn and (see or 0.16) or 0
 		end
 		scope:Add(X.paint(function()
 			for _, item in ipairs(extras) do
 				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))
 			end
 		end))
+		-- cards sitting on a glass panel: see-through with a pale rim, as before when off.
+		-- No child frames here, so a card's own layout is never disturbed.
+		local tiles = {}
+		local function paintTile(tile)
+			local on = state.glassOn
+			tile.frame.BackgroundTransparency = on and 0.5 or tile.solid
+			if not tile.rim then
+				return
+			end
+			tile.rim.Transparency = on and 0.78 or tile.rimSolid
+			if on then
+				X.unbind(tile.rim, "Color")
+				tile.rim.Color = white
+			else
+				X.bind(tile.rim, "Color", "Outline")
+			end
+		end
+		function state.addGlassTile(frame)
+			local rim = frame:FindFirstChildOfClass("UIStroke")
+			local tile = {
+				frame = frame,
+				solid = frame.BackgroundTransparency or 0,
+				rim = rim,
+				rimSolid = rim and rim.Transparency,
+			}
+			table.insert(tiles, tile)
+			paintTile(tile)
+		end
 		-- the frost: Roblox cannot blur behind one panel, so the 3D view is blurred while open
 		local blur
 		state.glassBlur = true
@@ -4180,10 +4211,13 @@ do
 				layer.band.Visible = enabled
 				layer.rim.Enabled = enabled
 			end
+			for _, tile in ipairs(tiles) do
+				paintTile(tile)
+			end
 			for _, item in ipairs(extras) do
 				item.sheen.Visible = enabled
 				item.band.Visible = enabled
-				item.frame.BackgroundTransparency = enabled and 0.16 or 0
+				item.frame.BackgroundTransparency = enabled and item.see or 0
 			end
 		end
 
@@ -4995,7 +5029,7 @@ do
 		)
 		local edge, sheen = X.overlayEdge(panel, scope)
 		if window.effects then
-			window.effects.addGlass(panel, 12)
+			window.effects.addGlass(panel, 12, 0.3)
 		end
 
 		local function text(parent, properties)
@@ -5125,6 +5159,12 @@ do
 		X.pad(body, 0, 8, 0, 0)
 		local grip = X.resizeGrip(panel, "DashboardResizeGrip")
 
+		local function glassTile(frame)
+			if window.effects then
+				window.effects.addGlassTile(frame)
+			end
+		end
+
 		local function card(order, height, title, name)
 			local frame = X.round(
 				X.make("Frame", {
@@ -5140,6 +5180,9 @@ do
 			X.make("UIScale", { Name = "CardPop" }, frame)
 			if title then
 				X.stroke(frame, "Outline", 0.58)
+			end
+			if name ~= "StatsCard" then -- only a holder for the stat tiles, never filled
+				glassTile(frame)
 			end
 			local heading
 			if title then
@@ -5196,6 +5239,7 @@ do
 			}, targetCard),
 			8
 		)
+		glassTile(view)
 		local viewport = X.make("ViewportFrame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
@@ -5435,6 +5479,7 @@ do
 				10
 			)
 			X.stroke(frame, "Outline", 0.58)
+			glassTile(frame)
 			return {
 				frame = frame,
 				icon = optionalIcon(frame, 10, 7, 12),
@@ -10393,7 +10438,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.3"
+	Exorion.Version = "2.9.4"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
