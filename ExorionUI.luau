@@ -10492,7 +10492,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.6"
+	Exorion.Version = "2.9.7"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
@@ -10526,6 +10526,8 @@ do
 		local window = X.createWindow(self, options)
 		self.Window = window
 		X.effects(window)
+		-- the floating mobile button joins the Liquid Glass look
+		window.effects.addGlass(window.restore, 23, 0.12)
 		X.dashboard(window)
 		X.island(self, window)
 		self.request = options.Request
