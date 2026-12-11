@@ -1668,6 +1668,9 @@ do
 		local side = icons and 60 or SIDEBAR
 		self.sidebarWidth = side
 		self.sidebar.Size = UDim2.new(0, side, 1, RAISE * 2)
+		if self.sidebarPlate then
+			self.sidebarPlate.Size = self.sidebar.Size
+		end
 		self.header.Position = UDim2.fromOffset(side, 0)
 		local touch = self:TouchTarget()
 		local headingHeight = math.max(HEADER, touch and touch + 8 or 0)
@@ -4109,6 +4112,9 @@ do
 			}, window.root),
 			16
 		)
+		-- Window:_layout resizes it with the sidebar, or it would stay full width after a
+		-- collapse and hide the left of the pages.
+		window.sidebarPlate = plate
 		-- the island and dashboard join in: a sheen over their fill, no extra rim
 		local extras = {}
 		state.glassOn = false
@@ -10486,7 +10492,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.5"
+	Exorion.Version = "2.9.6"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}

@@ -1025,6 +1025,16 @@ do
 	check(window.sections[1].Root.BackgroundTransparency > 0.12, "card slider did not respond with glass on")
 	local wallpaper = window.decor:FindFirstChild("Wallpaper")
 	check(sheen.ZIndex > wallpaper.ZIndex and sidebarSheen.ZIndex == 0, "glass layering changed")
+	-- the opaque plate under the raised sidebar must narrow and widen with it, or it hides the pages
+	local sidebarPlate = window.root:FindFirstChild("GlassPlate")
+	check(sidebarPlate ~= nil and sidebarPlate.Visible, "glass sidebar plate is missing")
+	window:SetSidebarCollapsed(true)
+	check(
+		window.sidebar.Size.X.Offset < 100 and sidebarPlate.Size == window.sidebar.Size,
+		"glass plate stayed wide when the sidebar collapsed"
+	)
+	window:SetSidebarCollapsed(false)
+	check(sidebarPlate.Size == window.sidebar.Size, "glass plate did not follow the sidebar back")
 	set("CardOpacity", 65)
 	set("LiquidGlass", false)
 	check(

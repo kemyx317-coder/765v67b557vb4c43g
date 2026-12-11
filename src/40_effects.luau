@@ -163,6 +163,9 @@ do
 			}, window.root),
 			16
 		)
+		-- Window:_layout resizes it with the sidebar, or it would stay full width after a
+		-- collapse and hide the left of the pages.
+		window.sidebarPlate = plate
 		-- the island and dashboard join in: a sheen over their fill, no extra rim
 		local extras = {}
 		state.glassOn = false

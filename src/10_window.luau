@@ -554,6 +554,9 @@ do
 		local side = icons and 60 or SIDEBAR
 		self.sidebarWidth = side
 		self.sidebar.Size = UDim2.new(0, side, 1, RAISE * 2)
+		if self.sidebarPlate then
+			self.sidebarPlate.Size = self.sidebar.Size
+		end
 		self.header.Position = UDim2.fromOffset(side, 0)
 		local touch = self:TouchTarget()
 		local headingHeight = math.max(HEADER, touch and touch + 8 or 0)
