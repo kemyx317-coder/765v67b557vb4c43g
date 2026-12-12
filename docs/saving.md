@@ -4,6 +4,27 @@ Saving is automatic; users manage it in **Settings → Configs**.
 
 ## Where files go
 
+With a **Hub** (recommended when you have several panels), everything sits in one folder named after your hub, one subfolder per game:
+
+```lua
+Exorion:CreateWindow({ Title = "My Panel", Hub = "MyHub", Folder = "BloxFruits" })
+```
+
+```
+<Hub>/
+    assets/               logos and downloaded images, shared by every panel
+    <Folder>/
+        configs/<name>.json   named configs (a .bak keeps the previous version)
+        startup.json          autoload choice
+        library.json          interface preferences, card and dashboard layout, custom themes
+```
+
+`Exorion.SupportsHub` is `true` in libraries that know about Hubs. A panel that must also run on an older cached copy should check it and fall back to its old `Folder` when it is not set.
+
+Moving an existing panel into a Hub? Add `MigrateFrom = "OldFolder"` and `ConfigId = "OldFolder"`: the configs, autoload choice and preferences are copied once from `<OldFolder>/universe-<GameId>/`, and the old files are left where they are.
+
+Without a `Hub` the layout is the older one:
+
 ```
 <Folder>/universe-<GameId>/
     configs/<name>.json   named configs (a .bak keeps the previous version)

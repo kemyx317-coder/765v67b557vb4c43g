@@ -67,7 +67,10 @@ do
 		local storage = options.Storage or fileStorage()
 		local base = options.Folder or "ExorionPanel"
 		local universeId = game.GameId
-		local root = base .. "/universe-" .. tostring(universeId)
+		-- With a Hub, every panel saves under one folder named after it: <Hub>/<Folder>/configs.
+		-- Without one, the folder is <Folder>/universe-<GameId>, as before.
+		local hub = type(options.Hub) == "string" and options.Hub:match("^[%w _%-]+$") and options.Hub or nil
+		local root = hub and (hub .. "/" .. base) or (base .. "/universe-" .. tostring(universeId))
 		local directory = root .. "/configs"
 		local startupFile, libraryFile = root .. "/startup.json", root .. "/library.json"
 		local identity = options.ConfigId or base
@@ -75,7 +78,7 @@ do
 			{ loaded = nil, persistent = storage.persistent, themes = {}, layout = {}, applying = false }
 
 		local function ensure()
-			storage.folder(base)
+			storage.folder(hub or base)
 			storage.folder(root)
 			storage.folder(directory)
 		end
@@ -397,6 +400,54 @@ do
 			end
 			self.load(name, passive)
 			return name
+		end
+
+		-- ---- a panel that moved into a Hub folder ----
+		-- options.MigrateFrom = the panel's old Folder. Its configs, autoload choice and interface
+		-- preferences are copied once from <old>/universe-<GameId>; the originals are never changed.
+		-- Pass ConfigId = the old Folder as well, or the copied configs are taken for another hub's.
+		function self.migrate()
+			local from = options.MigrateFrom
+			if
+				not hub
+				or type(from) ~= "string"
+				or from == ""
+				or library.ReadOnly
+				or not storage.persistent
+			then
+				return 0
+			end
+			local markFile = root .. "/migrated.json"
+			if storage.exists(markFile) then
+				return 0
+			end
+			local old = from .. "/universe-" .. tostring(universeId)
+			local count = 0
+			local function copy(source, target)
+				if storage.exists(source) and not storage.exists(target) then
+					local ok, problem = pcall(function()
+						ensure()
+						verified(target, storage.read(source))
+					end)
+					if ok then
+						count += 1
+					else
+						X.report("move " .. source, problem)
+					end
+				end
+			end
+			local listed, found = pcall(storage.list, old .. "/configs")
+			for _, file in ipairs(listed and found or {}) do
+				local name = file:match("([^/\\]+%.json)$")
+				if name then
+					copy(old .. "/configs/" .. name, directory .. "/" .. name)
+				end
+			end
+			copy(old .. "/startup.json", startupFile)
+			copy(old .. "/library.json", libraryFile)
+			ensure()
+			verified(markFile, encode({ From = from, Files = count }))
+			return count
 		end
 
 		-- ---- configs saved by a panel's earlier interface ----

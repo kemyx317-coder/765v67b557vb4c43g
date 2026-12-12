@@ -181,10 +181,17 @@ do
 		local ok, result = pcall(function()
 			local register = getcustomasset or getsynasset
 			assert(register and writefile, "no local asset support")
-			if makefolder and not (isfolder and isfolder("ExorionPanel")) then
-				makefolder("ExorionPanel")
+			local folder = X.assetFolder or "ExorionPanel"
+			if makefolder then
+				local built = ""
+				for part in folder:gmatch("[^/]+") do
+					built = built == "" and part or (built .. "/" .. part)
+					if not (isfolder and isfolder(built)) then
+						makefolder(built)
+					end
+				end
 			end
-			local path = "ExorionPanel/aperture-" .. name .. ".png"
+			local path = folder .. "/aperture-" .. name .. ".png"
 			writefile(path, Logo.decode(assets and assets[name] or table.concat(parts)))
 			return register(path)
 		end)

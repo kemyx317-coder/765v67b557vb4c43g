@@ -35,6 +35,18 @@ do
 		end
 		local saved, asset = pcall(function()
 			local file = ("exorion-image-%08x.%s"):format(hash, extension)
+			-- in the Hub's assets folder when the panel has one
+			local folder = X.assetFolder
+			if folder and makefolder then
+				local built = ""
+				for part in folder:gmatch("[^/]+") do
+					built = built == "" and part or (built .. "/" .. part)
+					if not (isfolder and isfolder(built)) then
+						makefolder(built)
+					end
+				end
+				file = folder .. "/" .. file
+			end
 			writefile(file, bytes)
 			return register(file)
 		end)

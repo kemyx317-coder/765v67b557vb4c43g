@@ -1097,10 +1097,17 @@ do
 		local ok, result = pcall(function()
 			local register = getcustomasset or getsynasset
 			assert(register and writefile, "no local asset support")
-			if makefolder and not (isfolder and isfolder("ExorionPanel")) then
-				makefolder("ExorionPanel")
+			local folder = X.assetFolder or "ExorionPanel"
+			if makefolder then
+				local built = ""
+				for part in folder:gmatch("[^/]+") do
+					built = built == "" and part or (built .. "/" .. part)
+					if not (isfolder and isfolder(built)) then
+						makefolder(built)
+					end
+				end
 			end
-			local path = "ExorionPanel/aperture-" .. name .. ".png"
+			local path = folder .. "/aperture-" .. name .. ".png"
 			writefile(path, Logo.decode(assets and assets[name] or table.concat(parts)))
 			return register(path)
 		end)
@@ -3994,6 +4001,18 @@ do
 		end
 		local saved, asset = pcall(function()
 			local file = ("exorion-image-%08x.%s"):format(hash, extension)
+			-- in the Hub's assets folder when the panel has one
+			local folder = X.assetFolder
+			if folder and makefolder then
+				local built = ""
+				for part in folder:gmatch("[^/]+") do
+					built = built == "" and part or (built .. "/" .. part)
+					if not (isfolder and isfolder(built)) then
+						makefolder(built)
+					end
+				end
+				file = folder .. "/" .. file
+			end
 			writefile(file, bytes)
 			return register(file)
 		end)
@@ -6369,7 +6388,10 @@ do
 		local storage = options.Storage or fileStorage()
 		local base = options.Folder or "ExorionPanel"
 		local universeId = game.GameId
-		local root = base .. "/universe-" .. tostring(universeId)
+		-- With a Hub, every panel saves under one folder named after it: <Hub>/<Folder>/configs.
+		-- Without one, the folder is <Folder>/universe-<GameId>, as before.
+		local hub = type(options.Hub) == "string" and options.Hub:match("^[%w _%-]+$") and options.Hub or nil
+		local root = hub and (hub .. "/" .. base) or (base .. "/universe-" .. tostring(universeId))
 		local directory = root .. "/configs"
 		local startupFile, libraryFile = root .. "/startup.json", root .. "/library.json"
 		local identity = options.ConfigId or base
@@ -6377,7 +6399,7 @@ do
 			{ loaded = nil, persistent = storage.persistent, themes = {}, layout = {}, applying = false }
 
 		local function ensure()
-			storage.folder(base)
+			storage.folder(hub or base)
 			storage.folder(root)
 			storage.folder(directory)
 		end
@@ -6699,6 +6721,54 @@ do
 			end
 			self.load(name, passive)
 			return name
+		end
+
+		-- ---- a panel that moved into a Hub folder ----
+		-- options.MigrateFrom = the panel's old Folder. Its configs, autoload choice and interface
+		-- preferences are copied once from <old>/universe-<GameId>; the originals are never changed.
+		-- Pass ConfigId = the old Folder as well, or the copied configs are taken for another hub's.
+		function self.migrate()
+			local from = options.MigrateFrom
+			if
+				not hub
+				or type(from) ~= "string"
+				or from == ""
+				or library.ReadOnly
+				or not storage.persistent
+			then
+				return 0
+			end
+			local markFile = root .. "/migrated.json"
+			if storage.exists(markFile) then
+				return 0
+			end
+			local old = from .. "/universe-" .. tostring(universeId)
+			local count = 0
+			local function copy(source, target)
+				if storage.exists(source) and not storage.exists(target) then
+					local ok, problem = pcall(function()
+						ensure()
+						verified(target, storage.read(source))
+					end)
+					if ok then
+						count += 1
+					else
+						X.report("move " .. source, problem)
+					end
+				end
+			end
+			local listed, found = pcall(storage.list, old .. "/configs")
+			for _, file in ipairs(listed and found or {}) do
+				local name = file:match("([^/\\]+%.json)$")
+				if name then
+					copy(old .. "/configs/" .. name, directory .. "/" .. name)
+				end
+			end
+			copy(old .. "/startup.json", startupFile)
+			copy(old .. "/library.json", libraryFile)
+			ensure()
+			verified(markFile, encode({ From = from, Files = count }))
+			return count
 		end
 
 		-- ---- configs saved by a panel's earlier interface ----
@@ -10502,8 +10572,10 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.8"
+	Exorion.Version = "2.9.9"
 	Exorion.IntegrationVersion = 1
+	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
+	Exorion.SupportsHub = true
 	Exorion.Options = {}
 	Exorion.order = {}
 	Exorion.Actions = {}
@@ -10533,6 +10605,11 @@ do
 			env[key] = self
 			self.envKey = key
 		end
+		-- logos and downloaded images go in <Hub>/assets when the panel names a Hub
+		X.assetFolder = type(options.Hub) == "string"
+				and options.Hub:match("^[%w _%-]+$")
+				and options.Hub .. "/assets"
+			or nil
 		local window = X.createWindow(self, options)
 		self.Window = window
 		X.effects(window)
@@ -10571,6 +10648,7 @@ do
 				end
 			end
 			-- first, so the Settings controls show the imported autoload choice
+			run("move saved configs", self.configs.migrate)
 			run("import saved configs", self.configs.importLegacy)
 			if options.Settings ~= false then
 				self.SettingsTab = X.settings(Exorion, self, options)
@@ -11080,6 +11158,10 @@ do
 			Parent = options.Parent,
 			Request = options.Request,
 			Home = options.Home,
+			-- one shared folder for every panel (see docs/saving.md)
+			Hub = options.Hub,
+			MigrateFrom = options.MigrateFrom,
+			ConfigId = options.ConfigId,
 		}
 	end
 

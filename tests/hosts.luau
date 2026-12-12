@@ -293,6 +293,41 @@ assert(again.Options.Amount.Value == 10, "a host value was restored from interfa
 assert(#again.Errors == 0, "errors: " .. tostring(again.Errors[1] and again.Errors[1].message))
 again:Destroy()
 
+-- a panel that moves into a Hub folder: configs are copied once and the old files are not touched
+local oldConfig = "OtherPanel/universe-1/configs/keep.json"
+files[oldConfig] = encode({ Hub = "OtherPanel", UniverseId = game.GameId, Version = 1, Settings = { Amount = 44 } })
+local kept = files[oldConfig]
+local function moved()
+	local hubbed = build()
+	local hubWindow = hubbed:CreateWindow({
+		Title = "Moved Panel",
+		Folder = "Moved",
+		Hub = "TestHub",
+		ConfigId = "OtherPanel",
+		MigrateFrom = "OtherPanel",
+		Home = false,
+		Storage = storage,
+	})
+	hubWindow:Start()
+	return hubbed, hubWindow
+end
+local hubbed = moved()
+assert(files["TestHub/Moved/configs/keep.json"] == kept, "config was not copied into the Hub folder")
+assert(files["TestHub/Moved/startup.json"] and files["TestHub/Moved/library.json"], "autoload choice or preferences were not copied")
+assert(files[oldConfig] == kept, "the old config was modified")
+assert(files["TestHub/Moved/migrated.json"], "the move was not recorded")
+assert(table.concat(hubbed.Configs.names(), ",") == "keep", "the copied config is not listed")
+hubbed.Configs.load("keep", true)
+assert(hubbed.Configs.loaded == "keep", "the copied config was refused (wrong ConfigId?)")
+hubbed.Configs.save("fresh")
+assert(files["TestHub/Moved/configs/fresh.json"] and not files["TestHub/Moved/universe-1/configs/fresh.json"], "new configs do not use the Hub folder")
+assert(#hubbed.Errors == 0, "errors: " .. tostring(hubbed.Errors[1] and hubbed.Errors[1].message))
+hubbed:Destroy()
+files["TestHub/Moved/configs/keep.json"] = nil
+local again2 = moved()
+assert(not files["TestHub/Moved/configs/keep.json"], "a deleted config was copied again")
+again2:Destroy()
+
 -- a start that fails must not leave anything on screen
 local holder = Instance.new("Folder")
 local broken = build()

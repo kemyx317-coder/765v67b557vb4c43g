@@ -9,7 +9,9 @@ Every option is optional.
 | `Title` | string | `"Exorion Hub"` | Window title. |
 | `Version` | string | `""` | Shown under the title. |
 | `Folder` | string | `"ExorionPanel"` | Workspace folder for saved files. Running a panel with the same folder replaces the earlier one. |
-| `ConfigId` | string | `Folder` | Identity written into configs. |
+| `ConfigId` | string | `Folder` | Identity written into configs. A config is refused when its identity differs, so keep it when you rename `Folder`. |
+| `Hub` | string | | One shared folder for every panel, e.g. `ExorionHub`. Saves go to `<Hub>/<Folder>/`, logos and images to `<Hub>/assets/`. See [Saving](saving.md). |
+| `MigrateFrom` | string | | Only with `Hub`: the panel's old `Folder`. Its configs are copied once into the new place. |
 | `ToggleKey` | `Enum.KeyCode` | `RightAlt` | Opens and closes the menu. |
 | `Size` | `UDim2` (offsets) | 820 × 520 | Starting size. |
 | `AutoScale` | boolean | `true` | Scale with the screen. |

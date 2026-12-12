@@ -353,6 +353,10 @@ do
 			Parent = options.Parent,
 			Request = options.Request,
 			Home = options.Home,
+			-- one shared folder for every panel (see docs/saving.md)
+			Hub = options.Hub,
+			MigrateFrom = options.MigrateFrom,
+			ConfigId = options.ConfigId,
 		}
 	end
 

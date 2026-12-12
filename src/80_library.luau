@@ -13,8 +13,10 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.8"
+	Exorion.Version = "2.9.9"
 	Exorion.IntegrationVersion = 1
+	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
+	Exorion.SupportsHub = true
 	Exorion.Options = {}
 	Exorion.order = {}
 	Exorion.Actions = {}
@@ -44,6 +46,11 @@ do
 			env[key] = self
 			self.envKey = key
 		end
+		-- logos and downloaded images go in <Hub>/assets when the panel names a Hub
+		X.assetFolder = type(options.Hub) == "string"
+				and options.Hub:match("^[%w _%-]+$")
+				and options.Hub .. "/assets"
+			or nil
 		local window = X.createWindow(self, options)
 		self.Window = window
 		X.effects(window)
@@ -82,6 +89,7 @@ do
 				end
 			end
 			-- first, so the Settings controls show the imported autoload choice
+			run("move saved configs", self.configs.migrate)
 			run("import saved configs", self.configs.importLegacy)
 			if options.Settings ~= false then
 				self.SettingsTab = X.settings(Exorion, self, options)
