@@ -13,7 +13,7 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.7"
+	Exorion.Version = "2.9.8"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
@@ -86,7 +86,10 @@ do
 			if options.Settings ~= false then
 				self.SettingsTab = X.settings(Exorion, self, options)
 				X.shortcuts(Exorion, self)
-				X.session(Exorion, self)
+				-- the recap and webhook tabs are off unless a script asks for them (window:AddSessionTabs)
+				if self.wantSessionTabs then
+					X.session(Exorion, self)
+				end
 				-- streamer mode was applied before the address box existed
 				self:SetStreamer(Exorion.Streamer)
 			end

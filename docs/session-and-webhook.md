@@ -1,5 +1,7 @@
 # Session recap and webhook
 
+These two tabs are **not in a normal window**. A script that wants them calls `window:AddSessionTabs()` **before** `window:Start()`. The recap itself (`window.recap:Note(kind, text)`) is always there.
+
 ## Session tab
 
 Shows how long the panel has been open and features have run, gains of tracked dashboard stats, errors and a timeline.

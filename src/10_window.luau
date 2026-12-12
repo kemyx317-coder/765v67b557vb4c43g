@@ -3,7 +3,6 @@
 do
 	local Window = {}
 	Window.__index = Window
-	X.Window = Window
 
 	local RAISE = 12
 	local SIDEBAR, HEADER = 176, 52
@@ -470,6 +469,17 @@ do
 				end
 			end
 		end
+	end
+
+	-- The Session and Webhook tabs are not part of a normal window. A script that wants them (a
+	-- sniper, a farm that reports to Discord) calls this before window:Start().
+	function Window:AddSessionTabs()
+		-- too late once started: the tabs would miss the saved choices. Returns false
+		if self.ready then
+			return false
+		end
+		self.wantSessionTabs = true
+		return true
 	end
 
 	-- the open menu has the screen to itself, unless the user prefers otherwise

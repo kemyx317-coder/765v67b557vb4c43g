@@ -17,7 +17,7 @@ Every option is optional.
 | `Footer` | table | | `{ Label, Value, Name, Callback }` for the profile area. |
 | `Home` | boolean | `true` | `false` if your panel has its own Home tab. |
 | `HomeDetail` | string | `Version` | Line in the Home welcome card. |
-| `Settings` | boolean | `true` | `false` removes Settings, Session and Webhook. |
+| `Settings` | boolean | `true` | `false` removes Settings (and the optional Session and Webhook tabs). |
 
 State-related options are listed under [Hooks](hooks.md).
 
@@ -34,6 +34,7 @@ State-related options are listed under [Hooks](hooks.md).
 | `window:Notify({ Title, Content, Duration })` | Toast. Duration defaults to 4 seconds. |
 | `window:Dialog({ Title, Content, Buttons })` | Modal. `Buttons = { { Title, Callback }, ... }`; the last is highlighted. |
 | `window:OpenErrorLog()` | Errors caught by the library (after `Start`). |
+| `window:AddSessionTabs()` | Optional Session and Webhook tabs. Call it **before** `Start`; it returns `false` if called later. See [Session recap and webhook](session-and-webhook.md). |
 
 ```lua
 window:Dialog({

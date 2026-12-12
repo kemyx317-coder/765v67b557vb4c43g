@@ -41,6 +41,10 @@ if (-not $SkipQuality) {
 		if ($LASTEXITCODE -ne 0) { throw "host hooks test failed" }
 		& "$ToolDir\lune.exe" run tests/dashboard
 		if ($LASTEXITCODE -ne 0) { throw "dashboard test failed" }
+		foreach ($name in 'home', 'tiles', 'rayfield') {
+			& "$ToolDir\lune.exe" run "tests/$name"
+			if ($LASTEXITCODE -ne 0) { throw "$name test failed" }
+		}
 		$globals = 'getgenv', 'isfile', 'readfile', 'writefile', 'isfolder', 'makefolder', 'listfiles', 'delfile', 'gethui', 'getcustomasset', 'getsynasset', 'setclipboard', 'toclipboard', 'request', 'http_request'
 		[IO.File]::WriteAllText("$d\dist\lint-input.luau", ("local " + ($globals -join ', ') + "`n" + $demo), $utf8)
 		& "$ToolDir\selene.exe" --config "$d\selene.toml" dist\lint-input.luau

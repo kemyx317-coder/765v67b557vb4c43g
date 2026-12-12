@@ -399,7 +399,7 @@ for _, tab in ipairs(window.tabs) do
 	table.insert(names, tab.title)
 end
 check(
-	table.concat(names, ",") == "Home,Controls,Dashboard Demo,Settings,Session,Webhook",
+	table.concat(names, ",") == "Home,Controls,Dashboard Demo,Settings",
 	"unexpected tabs: " .. table.concat(names, ",")
 )
 check(window.selected == window.tabs[1], "Home is not selected on start")
@@ -1083,7 +1083,7 @@ window.recap:Update()
 set("DemoRun", false)
 window.recap:Update()
 check(#window.recap:Summary().timeline >= 2, "session recap recorded nothing")
-window.RefreshSession()
+check(window.RefreshSession == nil, "session tab code ran without being asked for")
 
 -- the island sits in the Roblox top bar, and steps below it when the bar is crowded
 do

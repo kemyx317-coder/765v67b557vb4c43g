@@ -101,6 +101,7 @@ local function open()
 		end,
 	})
 	section:AddDropdown("Picks", { Title = "Picks", Values = { "A", "B" }, Multi = true })
+	window:AddSessionTabs()
 	window:Start()
 	return library, window
 end
@@ -199,6 +200,8 @@ assert(seen.run == true, "callback did not start at once")
 library:PauseAll()
 assert(options.Run.Value == false and paused == 1, "Pause All did not reach the host")
 options.Amount:SetValue(71)
+
+assert(window:AddSessionTabs() == false, "session tabs added after Start")
 
 -- the webhook stays silent until switched on, and only talks to Discord
 local posted = {}

@@ -1117,7 +1117,6 @@ end
 do
 	local Window = {}
 	Window.__index = Window
-	X.Window = Window
 
 	local RAISE = 12
 	local SIDEBAR, HEADER = 176, 52
@@ -1584,6 +1583,17 @@ do
 				end
 			end
 		end
+	end
+
+	-- The Session and Webhook tabs are not part of a normal window. A script that wants them (a
+	-- sniper, a farm that reports to Discord) calls this before window:Start().
+	function Window:AddSessionTabs()
+		-- too late once started: the tabs would miss the saved choices. Returns false
+		if self.ready then
+			return false
+		end
+		self.wantSessionTabs = true
+		return true
 	end
 
 	-- the open menu has the screen to itself, unless the user prefers otherwise
@@ -10492,7 +10502,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.7"
+	Exorion.Version = "2.9.8"
 	Exorion.IntegrationVersion = 1
 	Exorion.Options = {}
 	Exorion.order = {}
@@ -10565,7 +10575,10 @@ do
 			if options.Settings ~= false then
 				self.SettingsTab = X.settings(Exorion, self, options)
 				X.shortcuts(Exorion, self)
-				X.session(Exorion, self)
+				-- the recap and webhook tabs are off unless a script asks for them (window:AddSessionTabs)
+				if self.wantSessionTabs then
+					X.session(Exorion, self)
+				end
 				-- streamer mode was applied before the address box existed
 				self:SetStreamer(Exorion.Streamer)
 			end
