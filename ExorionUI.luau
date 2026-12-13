@@ -630,6 +630,9 @@ do
 		send = 10734943902,
 		layers = 10723424505,
 		menu = 10734887784,
+		fish = 124360663785796,
+		waves = 96340135183647,
+		apple = 104349242902442,
 		sprout = 10734965572,
 		bag = 10734952273,
 		package = 10734909540,
@@ -10669,7 +10672,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.13"
+	Exorion.Version = "2.9.14"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
