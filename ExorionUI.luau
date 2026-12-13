@@ -10265,12 +10265,11 @@ do
 		end
 
 		-- ============ Session recap ============
-		local sessionTab = window:AddTab({ Title = "Session", Icon = "clock", Group = "Other" })
-		local overview = sessionTab:AddSection({ Title = "Session recap", Icon = "clock", Column = 1 })
+		-- one tab: the recap first, then the Discord webhook
+		local tab = window:AddTab({ Title = "Session", Icon = "clock", Group = "Other" })
+		local overview = tab:AddSection({ Title = "Session recap", Icon = "clock", Column = 1 })
 		local totals = overview:AddParagraph({ Title = "Overview" })
 		local earned = overview:AddParagraph({ Title = "Gains" })
-		local history = sessionTab:AddSection({ Title = "Timeline", Icon = "list", Column = 2 })
-		local timeline = history:AddParagraph({ Title = "Newest first" })
 		local function describe()
 			local summary = recap:Summary()
 			return ("Open for %s\nFeatures ran for %s\nRunning now: %s\nUI errors: %d"):format(
@@ -10280,20 +10279,18 @@ do
 				summary.errors
 			),
 				#summary.gains > 0 and table.concat(summary.gains, "\n")
-					or "Tracked dashboard numbers appear here.",
-				#summary.timeline > 0 and table.concat(summary.timeline, "\n") or "Nothing has happened yet."
+					or "Tracked dashboard numbers appear here."
 		end
 		local function drawRecap()
-			local a, b, c = describe()
+			local a, b = describe()
 			totals:SetValue(a)
 			earned:SetValue(b)
-			timeline:SetValue(c)
 		end
 		overview:AddButtonPair({
 			Title = "Copy recap",
 			Callback = function()
-				local a, b, c = describe()
-				local text = table.concat({ a, b, c }, "\n\n")
+				local a, b = describe()
+				local text = table.concat({ a, b }, "\n\n")
 				window:Notify({ Content = X.copy(text) and "Recap copied." or "Clipboard unavailable." })
 			end,
 		}, {
@@ -10305,7 +10302,6 @@ do
 		})
 
 		-- ============ Webhook ============
-		local tab = window:AddTab({ Title = "Webhook", Icon = "send", Group = "Other" })
 		local link = tab:AddSection({ Title = "Discord webhook", Icon = "link", Column = 1 })
 		local address = mine(link:AddInput("ExorionWebhookUrl", {
 			Title = "Webhook address",
@@ -10338,7 +10334,6 @@ do
 			time = switch(what, "ExorionHookTime", "Session time", true),
 			stats = switch(what, "ExorionHookStats", "Dashboard stats", true),
 			gains = switch(what, "ExorionHookGains", "Gains this session", true),
-			timeline = switch(what, "ExorionHookTimeline", "Recent timeline", false),
 			server = switch(what, "ExorionHookServer", "Server players", false),
 			job = switch(what, "ExorionHookJob", "Server Job ID", false),
 			name = switch(what, "ExorionHookName", "My username", false, "Never sent in streamer mode"),
@@ -10382,9 +10377,6 @@ do
 			end
 			if include.gains.Value then
 				add("Gains", table.concat(summary.gains, "\n"))
-			end
-			if include.timeline.Value then
-				add("Timeline", table.concat(summary.timeline, "\n"))
 			end
 			if include.server.Value then
 				add("Server", ("%d / %d players"):format(#X.Players:GetPlayers(), X.Players.MaxPlayers))
@@ -10536,9 +10528,8 @@ do
 			else
 				reportAt = nil
 			end
-			if window.visible and window.selected == sessionTab then
+			if window.visible and window.selected == tab then
 				drawRecap()
-			elseif window.visible and window.selected == tab then
 				local embed = compose("Preview", "Shows why the message was sent.").embeds[1]
 				local lines = { embed.title, embed.description }
 				for _, field in ipairs(embed.fields) do
@@ -10572,7 +10563,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.9"
+	Exorion.Version = "2.9.10"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

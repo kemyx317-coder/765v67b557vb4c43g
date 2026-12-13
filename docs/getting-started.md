@@ -41,7 +41,7 @@ section:AddSlider("Delay", {
 window:Start()
 ```
 
-Call it **once, after every tab has been added**. It adds the Settings tab (and Session and Webhook only if you called `window:AddSessionTabs()` first), restores saved choices and runs autoload.
+Call it **once, after every tab has been added**. It adds the Settings tab (and the Session tab only if you called `window:AddSessionTabs()` first), restores saved choices and runs autoload.
 
 ## Using values
 

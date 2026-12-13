@@ -133,7 +133,7 @@ Saving is automatic. Users get named configs, autoload, autosave, share codes an
 
 Sixteen built-in presets (**Ocean** is the default), try-before-you-apply, custom themes and optional Liquid Glass. Make your own content follow the theme with `Exorion:BindTheme(object, property, slot)` and `Exorion:OnThemeChanged(fn)`. See [Themes](docs/themes.md).
 
-### Optional: Session and Webhook tabs
+### Optional: Session tab (recap and webhook)
 
 A normal window does not have these. A script that wants them (a farm that reports to Discord, a sniper) asks before `Start`:
 
