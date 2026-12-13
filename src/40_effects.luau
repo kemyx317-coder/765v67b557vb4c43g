@@ -237,6 +237,35 @@ do
 		function state.edgeSlot()
 			return state.glassOn and "Text" or "Outline"
 		end
+		-- controls inside a card (buttons, dropdowns, switches) follow the "Element" colour: on
+		-- glass they turn translucent too, and go back to what they were when glass is off
+		local frosted = setmetatable({}, { __mode = "k" })
+		function state.frost(object)
+			if frosted[object] == nil then
+				if
+					not state.glassOn
+					or not (object:IsA("Frame") or object:IsA("TextButton") or object:IsA("TextBox"))
+					or object.BackgroundTransparency > 0.5
+					or X.slotOf(object, "BackgroundColor3") ~= "Element"
+				then
+					return
+				end
+				frosted[object] = object.BackgroundTransparency
+			end
+			object.BackgroundTransparency = state.glassOn and 0.8 or frosted[object]
+		end
+		function state.frostAll()
+			for _, section in ipairs(window.sections) do
+				for _, object in ipairs(section.Root:GetDescendants()) do
+					state.frost(object)
+				end
+			end
+			if not state.glassOn then
+				for object in pairs(frosted) do
+					state.frost(object)
+				end
+			end
+		end
 		-- slot: the fill's usual colour, or false when the caller paints the fill itself.
 		-- ownEdge: the outline's colour carries state, so the caller colours it.
 		function state.addGlassTile(frame, slot, ownEdge)
@@ -300,6 +329,7 @@ do
 			for _, tile in ipairs(tiles) do
 				paintTile(tile)
 			end
+			state.frostAll()
 			for _, item in ipairs(extras) do
 				item.sheen.Visible = enabled
 				item.band.Visible = enabled

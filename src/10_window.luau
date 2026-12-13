@@ -641,8 +641,8 @@ do
 	function Window:_placeRestore(at)
 		local view = self:Viewport()
 		self.restoreAt = Vector2.new(
-			math.clamp(at.X, 4, math.max(4, view.X - 50)),
-			math.clamp(at.Y, 4, math.max(4, view.Y - 50))
+			math.clamp(at.X, 4, math.max(4, view.X - 56)),
+			math.clamp(at.Y, 4, math.max(4, view.Y - 56))
 		)
 		self.restore.AnchorPoint = Vector2.zero
 		self.restore.Position = UDim2.fromOffset(self.restoreAt.X, self.restoreAt.Y)
@@ -654,23 +654,33 @@ do
 				Name = "Restore",
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(46, 46),
+				Size = UDim2.fromOffset(52, 52),
 				Visible = false,
 				Theme = { BackgroundColor3 = "Panel" },
 			}, self.noticeLayer),
-			23
+			26
 		)
-		X.stroke(button, "Accent", 0.35, 1.5)
-		local logo = X.make("ImageLabel", {
-			Name = "RestoreLogo",
-			BackgroundTransparency = 1,
-			ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.fromScale(0.65, 0.65),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
+		X.stroke(button, "Accent", 0.25, 2)
+		-- a little depth: the top of the disc is a touch lighter than the bottom
+		X.make("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.72, 0.72, 0.72)),
 		}, button)
-		local fallback = X.icon(button, "menu", 20, "Accent", { Position = UDim2.fromOffset(13, 13) })
-		self:BindLogo(logo, fallback)
+		-- three bars (a menu icon), the last one shorter; sharp at any size and themed
+		local lengths = { 22, 22, 14 }
+		for index = 1, 3 do
+			X.round(
+				X.make("Frame", {
+					Name = "RestoreBar" .. index,
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0.5, -11, 0.5, (index - 2) * 7),
+					Size = UDim2.fromOffset(lengths[index], 3),
+					BorderSizePixel = 0,
+					Theme = { BackgroundColor3 = "Accent" },
+				}, button),
+				2
+			)
+		end
 		self.restore = button
 		self.restorePop = X.make("UIScale", {}, button)
 		self.mobileButton = false

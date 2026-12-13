@@ -186,12 +186,26 @@ do
 		-- loses its top/left halves against the scrolling column's clip rect.
 		section.stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 		section.stroke.LineJoinMode = Enum.LineJoinMode.Round
+		local effects = window.effects
+		if effects then
+			-- Liquid Glass: the card is a frosted tile and the controls inside turn translucent
+			effects.addGlassTile(root, "Panel", true)
+			window.scope:Connect(root.DescendantAdded, function(object)
+				if effects.glassOn then
+					task.defer(effects.frost, object)
+				end
+			end)
+		end
 		window.scope:Connect(root.MouseEnter, function()
 			X.bind(section.stroke, "Color", "Accent")
 			X.tween(section.stroke, 0.25, { Transparency = 0.35 })
 		end)
 		window.scope:Connect(root.MouseLeave, function()
-			X.bind(section.stroke, "Color", window.cardGlow and "Accent" or "Outline")
+			X.bind(
+				section.stroke,
+				"Color",
+				window.cardGlow and "Accent" or (effects and effects.edgeSlot() or "Outline")
+			)
 			X.tween(section.stroke, 0.35, { Transparency = window.cardGlow and 0.55 or 0.7 })
 		end)
 		X.list(root, 0)
@@ -328,7 +342,11 @@ do
 			section.Root.BackgroundTransparency = transparency
 			section.stroke.Transparency = glow and 0.55 or 0.7
 			section.stroke.Thickness = glow and 1.5 or 1
-			X.bind(section.stroke, "Color", glow and "Accent" or "Outline")
+			X.bind(
+				section.stroke,
+				"Color",
+				glow and "Accent" or (window.effects and window.effects.edgeSlot() or "Outline")
+			)
 		end
 	end
 end

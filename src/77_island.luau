@@ -1,7 +1,9 @@
 -- Exorion Island: a pill at the top of the screen that shows what is running.
 -- Press it to open the running actions; it reads the same feed as the dashboard.
 do
-	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 38, 120, 280, 320, 5
+	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 42, 130, 300, 320, 5
+	-- left edge of the title (after the round logo), right edge (the chevron), and the time chip
+	local LEFT, RIGHT, CHIP_PAD = 46, 30, 14
 	local MAX_RECENT, SAMPLES = 3, 10
 	-- how far a row slides in, how long it takes, and the wait between two rows
 	local SLIDE, SLIDE_TIME, STAGGER = 28, 0.3, 0.06
@@ -109,11 +111,11 @@ do
 				Size = UDim2.fromOffset(MIN_WIDTH, PILL),
 				Theme = { BackgroundColor3 = "Background" },
 			}, window.noticeLayer),
-			19
+			PILL / 2
 		)
 		-- the border is a two-colour gradient that circles while something runs
 		local edge, sheen = X.overlayEdge(holder, scope)
-		window.effects.addGlass(holder, 19, 0.1)
+		window.effects.addGlass(holder, PILL / 2, 0.1)
 		local scaler = X.make("UIScale", {}, holder)
 
 		local function text(parent, properties)
@@ -169,13 +171,14 @@ do
 			X.make("Frame", {
 				Name = "IslandBadge",
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 8, 0.5, 0),
-				Size = UDim2.fromOffset(24, 24),
-				Theme = { BackgroundColor3 = "Element" },
+				Position = UDim2.new(0, 7, 0.5, 0),
+				Size = UDim2.fromOffset(30, 30),
+				-- no disc or ring of its own: the logo already has a ring, and a second one
+				-- behind it made the emblem look sunken
+				BackgroundTransparency = 1,
 			}, head),
-			8
+			15
 		)
-		local ring = X.stroke(badge, "Accent", 0.75, 1.2)
 		local logo = X.make("ImageLabel", {
 			Name = "IslandLogo",
 			BackgroundTransparency = 1,
@@ -195,7 +198,7 @@ do
 			Name = "IslandTitle",
 			Weight = Enum.FontWeight.Bold,
 			TextSize = 13,
-			Position = UDim2.fromOffset(40, 0),
+			Position = UDim2.fromOffset(LEFT, 0),
 			Size = UDim2.new(1, -140, 1, 0),
 		})
 		-- an equaliser while something runs, a connection dot while idle
@@ -221,19 +224,25 @@ do
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 		})
-		local side = text(head, {
-			Name = "IslandSide",
-			Weight = Enum.FontWeight.Medium,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -28, 0, 0),
-			Size = UDim2.new(0, 68, 1, 0),
-			Theme = { TextColor3 = "DimText" },
-		})
+		-- the time or ping sits in a small chip
+		local side = X.round(
+			text(head, {
+				Name = "IslandSide",
+				Weight = Enum.FontWeight.Medium,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTruncate = Enum.TextTruncate.None,
+				BackgroundTransparency = 0.6,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -RIGHT, 0.5, 0),
+				Size = UDim2.fromOffset(68, 24),
+				Theme = { TextColor3 = "Text", BackgroundColor3 = "Element" },
+			}),
+			12
+		)
 		local chevron = X.icon(head, "chevron-down", 13, "DimText", {
 			Name = "IslandChevron",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -16, 0.5, 0),
+			Position = UDim2.new(1, -15, 0.5, 0),
 		})
 
 		-- ---- the open island ----
@@ -1138,14 +1147,14 @@ do
 				body.Size = UDim2.new(1, 0, 1, -pillHeight)
 			end
 
-			local reading = sideWidth(side.Text) + 4
+			local reading = sideWidth(side.Text) + CHIP_PAD
 			local mark = live and 13 or 6
-			side.Size = UDim2.new(0, reading, 1, 0)
+			side.Size = UDim2.fromOffset(reading, 24)
 			indicator.Size = UDim2.fromOffset(mark, 16)
-			indicator.Position = UDim2.new(1, -(28 + reading + 5), 0.5, 0)
-			title.Size = UDim2.new(1, -(40 + 8 + mark + 5 + reading + 28), 1, 0)
+			indicator.Position = UDim2.new(1, -(RIGHT + reading + 8), 0.5, 0)
+			title.Size = UDim2.new(1, -(LEFT + 8 + mark + 8 + reading + RIGHT), 1, 0)
 			-- rounded up in steps so a ticking timer does not make the pill twitch
-			local fitted = math.ceil((40 + titleWidth(heading) + 12 + mark + 5 + reading + 28) / 8) * 8
+			local fitted = math.ceil((LEFT + titleWidth(heading) + 12 + mark + 8 + reading + RIGHT) / 8) * 8
 			local width = math.clamp(fitted, MIN_WIDTH, MAX_WIDTH)
 			local height = pillHeight
 			if self.open then
@@ -1313,7 +1322,6 @@ do
 			end
 			-- idle moves too, only slower and softer than while something runs
 			sheen.Rotation = still and 0 or (now * (live and 110 or 60)) % 360
-			ring.Transparency = still and 0.75 or 0.35 + 0.35 * math.sin(now * (live and 3 or 1.8))
 			local beat = (still or live) and 0 or 0.5 + 0.5 * math.sin(now * 2.6)
 			signal.Size = UDim2.fromOffset(6 + 2 * beat, 6 + 2 * beat)
 			signal.BackgroundTransparency = 0.35 * beat

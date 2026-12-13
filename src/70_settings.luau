@@ -564,11 +564,7 @@ do
 		local look = { glass = false, cards = false, card = 100, window = 100 }
 		local function cards()
 			local transparency = (100 - look.card) / 100
-			X.setCardAppearance(
-				window,
-				look.glass and (0.12 + transparency * 0.65) or transparency,
-				look.cards
-			)
+			X.setCardAppearance(window, look.glass and (0.9 + transparency * 0.2) or transparency, look.cards)
 		end
 		local function surface()
 			effects.setGlass(look.glass, (100 - look.window) / 100)

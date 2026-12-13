@@ -24,6 +24,7 @@ for _, name in ipairs({
 	"Heartbeat",
 	"RenderStepped",
 	"Destroying",
+	"DescendantAdded",
 	"InputBegan",
 	"InputChanged",
 	"InputEnded",
@@ -582,7 +583,15 @@ do
 		local expected = "rbxasset://ExorionPanel/aperture-" .. preset .. ".png"
 		check(window.brandImage.Image == expected, "sidebar logo did not follow " .. preset)
 		local descendants = window.gui:GetDescendants()
-		for _, name in ipairs({ "DashboardLogo", "IslandLogo", "RestoreLogo" }) do
+		-- the round open button shows three bars instead of the logo
+		local bars = 0
+		for _, object in ipairs(descendants) do
+			if object.Name:match("^RestoreBar%d$") then
+				bars += 1
+			end
+		end
+		check(bars == 3, "restore button should have three bars, has " .. bars)
+		for _, name in ipairs({ "DashboardLogo", "IslandLogo" }) do
 			local image
 			for _, object in ipairs(descendants) do
 				if object.Name == name then
@@ -827,7 +836,7 @@ do
 	check(window.visible ~= shown, "island menu button did nothing")
 	part("IslandMenu").Activated:Fire()
 	part("IslandHeader").Activated:Fire()
-	check(not island.open and pill.Size.Y.Offset == 38, "island did not shrink back")
+	check(not island.open and pill.Size.Y.Offset == 42, "island did not shrink back")
 	local body, arrow = part("IslandBody"), part("IslandChevron")
 	-- The normal mock finishes tweens immediately; hold the shell in flight to exercise reversals.
 	local tweenService = service("TweenService")
@@ -848,7 +857,7 @@ do
 	end
 	island:SetOpen(true)
 	finish()
-	check(body.Position.Y.Offset == 38 and arrow.Rotation == 180, "open content moved into the header")
+	check(body.Position.Y.Offset == 42 and arrow.Rotation == 180, "open content moved into the header")
 	island:SetOpen(false)
 	check(
 		body.Visible and not body.ScrollingEnabled and arrow.Rotation == 0,
@@ -860,7 +869,7 @@ do
 	island:SetOpen(false)
 	finish()
 	service("RunService").Heartbeat:Fire(0.03)
-	check(not body.Visible and pill.Size.Y.Offset == 38, "collapse did not settle")
+	check(not body.Visible and pill.Size.Y.Offset == 42, "collapse did not settle")
 	tweenService._props.Create = create
 
 	-- rows slide in one after another each time the island opens
@@ -1009,9 +1018,19 @@ do
 	check(
 		window.surface.BackgroundTransparency == 0.28
 			and window.sidebar.BackgroundTransparency == 0.2
-			and window.sections[1].Root.BackgroundTransparency == 0.12,
+			and window.sections[1].Root.BackgroundTransparency == 0.9,
 		"glass did not tint all three surfaces"
 	)
+	-- the controls inside a card turn translucent too, and come back when glass goes off
+	local frostedControls = 0
+	for _, section in ipairs(window.sections) do
+		for _, object in ipairs(section.Root:GetDescendants()) do
+			if object.BackgroundTransparency == 0.8 then
+				frostedControls += 1
+			end
+		end
+	end
+	check(frostedControls > 0, "glass did not reach the controls inside cards")
 	local gradient = rim:FindFirstChildOfClass("UIGradient")
 	local originalEdge = gradient.Color.Keypoints[1].Value
 	set("ThemeColor", "Light")

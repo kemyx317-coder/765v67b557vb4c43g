@@ -340,6 +340,12 @@ do
 		return object
 	end
 
+	-- the theme slot a property follows, or nil
+	function X.slotOf(object, property)
+		local slots = bound[object]
+		return slots and slots[property]
+	end
+
 	function X.unbind(object, property)
 		if bound[object] then
 			bound[object][property] = nil
