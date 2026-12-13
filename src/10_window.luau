@@ -957,6 +957,7 @@ do
 				9
 			)
 			X.stroke(card, "Outline")
+			self.effects.glassSurface(card, 0.25)
 			X.pad(card, 14, 10)
 			X.list(card, 3)
 			X.make("TextLabel", {
@@ -1032,6 +1033,7 @@ do
 			12
 		)
 		X.stroke(box, "Outline")
+		self.effects.glassSurface(box, 0.2)
 		X.pad(box, 16)
 		X.pop(X.make("UIScale", {}, box), 0.82)
 		if not X.instant then

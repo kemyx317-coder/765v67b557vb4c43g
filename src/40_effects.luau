@@ -237,6 +237,19 @@ do
 		function state.edgeSlot()
 			return state.glassOn and "Text" or "Outline"
 		end
+		-- notifications and dialogs are short-lived and sit on the game, not on the frosted
+		-- window: glass makes them see-through but keeps a dark base so the words stay readable
+		function state.glassSurface(frame, see)
+			if not state.glassOn then
+				return
+			end
+			frame.BackgroundTransparency = see
+			local rim = frame:FindFirstChildOfClass("UIStroke")
+			if rim then
+				X.bind(rim, "Color", "Text")
+				rim.Transparency = 0.6
+			end
+		end
 		-- controls inside a card (buttons, dropdowns, switches) follow the "Element" colour: on
 		-- glass they turn translucent too, and go back to what they were when glass is off
 		local frosted = setmetatable({}, { __mode = "k" })

@@ -2084,6 +2084,7 @@ do
 				9
 			)
 			X.stroke(card, "Outline")
+			self.effects.glassSurface(card, 0.25)
 			X.pad(card, 14, 10)
 			X.list(card, 3)
 			X.make("TextLabel", {
@@ -2159,6 +2160,7 @@ do
 			12
 		)
 		X.stroke(box, "Outline")
+		self.effects.glassSurface(box, 0.2)
 		X.pad(box, 16)
 		X.pop(X.make("UIScale", {}, box), 0.82)
 		if not X.instant then
@@ -4236,6 +4238,19 @@ do
 		end
 		function state.edgeSlot()
 			return state.glassOn and "Text" or "Outline"
+		end
+		-- notifications and dialogs are short-lived and sit on the game, not on the frosted
+		-- window: glass makes them see-through but keeps a dark base so the words stay readable
+		function state.glassSurface(frame, see)
+			if not state.glassOn then
+				return
+			end
+			frame.BackgroundTransparency = see
+			local rim = frame:FindFirstChildOfClass("UIStroke")
+			if rim then
+				X.bind(rim, "Color", "Text")
+				rim.Transparency = 0.6
+			end
 		end
 		-- controls inside a card (buttons, dropdowns, switches) follow the "Element" colour: on
 		-- glass they turn translucent too, and go back to what they were when glass is off
@@ -10631,7 +10646,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.11"
+	Exorion.Version = "2.9.12"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
