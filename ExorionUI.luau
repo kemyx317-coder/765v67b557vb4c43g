@@ -869,6 +869,29 @@ do
 		end)
 	end
 
+	-- for a rounded shape (the island pill): a spreading circle would be cut off square, so the
+	-- whole shape lights up softly and fades, keeping its own rounded corners
+	function X.ripplePill(scope, button, radius)
+		scope:Connect(button.InputBegan, function(input)
+			if X.instant or not X.isPress(input) then
+				return
+			end
+			local glow = X.round(
+				X.make("Frame", {
+					Name = "Ripple",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 0.8,
+					Theme = { BackgroundColor3 = "Accent" },
+				}, button),
+				radius
+			)
+			X.tween(glow, 0.45, { BackgroundTransparency = 1 })
+			task.delay(0.5, function()
+				glow:Destroy()
+			end)
+		end)
+	end
+
 	-- toggles that are doing something right now, in the order they were added
 	function X.activeActions(library)
 		local result = {}
@@ -10047,7 +10070,7 @@ do
 			end
 		end
 
-		X.ripple(scope, head)
+		X.ripplePill(scope, head, PILL / 2)
 		scope:Connect(head.Activated, function()
 			self:SetOpen(not self.open)
 		end)
@@ -10646,7 +10669,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.12"
+	Exorion.Version = "2.9.13"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

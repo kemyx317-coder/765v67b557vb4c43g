@@ -1212,7 +1212,7 @@ do
 			end
 		end
 
-		X.ripple(scope, head)
+		X.ripplePill(scope, head, PILL / 2)
 		scope:Connect(head.Activated, function()
 			self:SetOpen(not self.open)
 		end)

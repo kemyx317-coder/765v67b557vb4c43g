@@ -846,6 +846,29 @@ do
 		end)
 	end
 
+	-- for a rounded shape (the island pill): a spreading circle would be cut off square, so the
+	-- whole shape lights up softly and fades, keeping its own rounded corners
+	function X.ripplePill(scope, button, radius)
+		scope:Connect(button.InputBegan, function(input)
+			if X.instant or not X.isPress(input) then
+				return
+			end
+			local glow = X.round(
+				X.make("Frame", {
+					Name = "Ripple",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 0.8,
+					Theme = { BackgroundColor3 = "Accent" },
+				}, button),
+				radius
+			)
+			X.tween(glow, 0.45, { BackgroundTransparency = 1 })
+			task.delay(0.5, function()
+				glow:Destroy()
+			end)
+		end)
+	end
+
 	-- toggles that are doing something right now, in the order they were added
 	function X.activeActions(library)
 		local result = {}
