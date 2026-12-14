@@ -1125,45 +1125,87 @@ do
 	-- ---- tabs and groups ----
 	-- shows or hides one sidebar button. `animate` slides it open or closed; without it the
 	-- final state is set at once (layout passes, resizing, startup).
-	local function showTabButton(tab, shown, animate)
+	local function showTabButton(tab, shown, animate, step, count)
 		local button = tab.button
 		local full = tab.fullHeight or 32
 		if tab.slide then
-			tab.slide:Cancel()
+			for _, running in ipairs(tab.slide) do
+				running:Cancel()
+			end
 			tab.slide = nil
 		end
 		local fits = animate and not X.instant and X.TweenService ~= nil
 		if not fits or (not shown and not button.Visible) then
 			button.Visible = shown
 			button.Size = UDim2.new(1, -4, 0, full)
+			tab.icon.ImageTransparency = 0
+			tab.label.TextTransparency = 0
 			return
 		end
+		-- a small cascade: opening runs top to bottom, closing runs bottom to top
+		local wait = (shown and step - 1 or count - step) * 0.03
 		if shown then
 			button.Size = UDim2.new(1, -4, 0, 0)
 			button.Visible = true
+			tab.icon.ImageTransparency = 1
+			tab.label.TextTransparency = 1
 		end
-		local slide = X.TweenService:Create(
-			button,
-			TweenInfo.new(0.24, Enum.EasingStyle.Quint),
-			{ Size = UDim2.new(1, -4, 0, shown and full or 0) }
-		)
+		local function tween(object, seconds, style, direction, delay, goal)
+			return X.TweenService:Create(
+				object,
+				TweenInfo.new(seconds, style, direction, 0, false, delay),
+				goal
+			)
+		end
+		-- the height eases in and out; the icon and name fade a little ahead of it, so the
+		-- text is never squashed while the button is almost shut
+		local slide = {
+			tween(
+				button,
+				0.36,
+				Enum.EasingStyle.Quart,
+				Enum.EasingDirection.InOut,
+				wait,
+				{ Size = UDim2.new(1, -4, 0, shown and full or 0) }
+			),
+			tween(
+				tab.icon,
+				0.22,
+				Enum.EasingStyle.Sine,
+				Enum.EasingDirection.Out,
+				shown and wait + 0.1 or wait,
+				{ ImageTransparency = shown and 0 or 1 }
+			),
+			tween(
+				tab.label,
+				0.22,
+				Enum.EasingStyle.Sine,
+				Enum.EasingDirection.Out,
+				shown and wait + 0.1 or wait,
+				{ TextTransparency = shown and 0 or 1 }
+			),
+		}
 		tab.slide = slide
-		if slide.Completed then
-			slide.Completed:Once(function()
+		if slide[1].Completed then
+			slide[1].Completed:Once(function()
 				if tab.slide == slide then
 					tab.slide = nil
 					button.Visible = shown
 					button.Size = UDim2.new(1, -4, 0, full)
+					tab.icon.ImageTransparency = 0
+					tab.label.TextTransparency = 0
 				end
 			end)
 		end
-		slide:Play()
+		for _, running in ipairs(slide) do
+			running:Play()
+		end
 	end
 
 	function Window:_groupVisible(group, animate)
 		local icons = (self.sidebarWidth or SIDEBAR) < 100
-		for _, tab in ipairs(group.tabs) do
-			showTabButton(tab, not tab.hidden and (icons or group.open), animate)
+		for step, tab in ipairs(group.tabs) do
+			showTabButton(tab, not tab.hidden and (icons or group.open), animate, step, #group.tabs)
 		end
 		group.chevron.Image = X.iconId(group.open and "chevron-down" or "chevron-right")
 		if animate then
