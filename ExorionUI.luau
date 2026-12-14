@@ -874,6 +874,23 @@ do
 			if X.instant or not X.isPress(input) then
 				return
 			end
+			-- Roblox can only clip to a rectangle, so a circle spreading in a rounded button would
+			-- poke out of its corners. A rounded button lights up as a whole and fades instead.
+			local corner = button:FindFirstChildOfClass("UICorner")
+			if corner and (corner.CornerRadius.Offset >= 4 or corner.CornerRadius.Scale > 0) then
+				local glow = X.make("Frame", {
+					Name = "Ripple",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundTransparency = 0.78,
+					Theme = { BackgroundColor3 = "Accent" },
+				}, button)
+				X.make("UICorner", { CornerRadius = corner.CornerRadius }, glow)
+				X.tween(glow, 0.45, { BackgroundTransparency = 1 })
+				task.delay(0.5, function()
+					glow:Destroy()
+				end)
+				return
+			end
 			button.ClipsDescendants = true
 			local at, size = button.AbsolutePosition, button.AbsoluteSize
 			local x = math.clamp((input.Position.X - at.X) / math.max(1, size.X), 0, 1)
@@ -10727,7 +10744,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.18"
+	Exorion.Version = "2.9.19"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
