@@ -10145,7 +10145,6 @@ do
 			end
 		end
 
-		X.ripplePill(scope, head, PILL / 2)
 		scope:Connect(head.Activated, function()
 			self:SetOpen(not self.open)
 		end)
@@ -10744,7 +10743,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.19"
+	Exorion.Version = "2.9.20"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
