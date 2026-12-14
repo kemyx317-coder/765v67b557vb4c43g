@@ -1123,12 +1123,52 @@ do
 	end
 
 	-- ---- tabs and groups ----
-	function Window:_groupVisible(group)
+	-- shows or hides one sidebar button. `animate` slides it open or closed; without it the
+	-- final state is set at once (layout passes, resizing, startup).
+	local function showTabButton(tab, shown, animate)
+		local button = tab.button
+		local full = tab.fullHeight or 32
+		if tab.slide then
+			tab.slide:Cancel()
+			tab.slide = nil
+		end
+		local fits = animate and not X.instant and X.TweenService ~= nil
+		if not fits or (not shown and not button.Visible) then
+			button.Visible = shown
+			button.Size = UDim2.new(1, -4, 0, full)
+			return
+		end
+		if shown then
+			button.Size = UDim2.new(1, -4, 0, 0)
+			button.Visible = true
+		end
+		local slide = X.TweenService:Create(
+			button,
+			TweenInfo.new(0.24, Enum.EasingStyle.Quint),
+			{ Size = UDim2.new(1, -4, 0, shown and full or 0) }
+		)
+		tab.slide = slide
+		if slide.Completed then
+			slide.Completed:Once(function()
+				if tab.slide == slide then
+					tab.slide = nil
+					button.Visible = shown
+					button.Size = UDim2.new(1, -4, 0, full)
+				end
+			end)
+		end
+		slide:Play()
+	end
+
+	function Window:_groupVisible(group, animate)
 		local icons = (self.sidebarWidth or SIDEBAR) < 100
 		for _, tab in ipairs(group.tabs) do
-			tab.button.Visible = not tab.hidden and (icons or group.open)
+			showTabButton(tab, not tab.hidden and (icons or group.open), animate)
 		end
 		group.chevron.Image = X.iconId(group.open and "chevron-down" or "chevron-right")
+		if animate then
+			X.spin(group.chevron, group.open and -90 or 90)
+		end
 	end
 
 	function Window:_group(name)
@@ -1160,7 +1200,7 @@ do
 		self.scope:Connect(group.header.Activated, function()
 			self:ClosePopups()
 			group.open = not group.open
-			self:_groupVisible(group)
+			self:_groupVisible(group, true)
 		end)
 		self.groups[name] = group
 		return group
@@ -1199,6 +1239,7 @@ do
 				Name = "Tab_" .. config.Title,
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -4, 0, 32),
+				ClipsDescendants = true, -- so the button can slide shut without its content spilling out
 				LayoutOrder = group.order + #group.tabs,
 				Theme = { BackgroundColor3 = "Element" },
 			}, self.tabList),
@@ -1217,6 +1258,7 @@ do
 			X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 8) })
 		self:TrackTouch(tab.button, function(touch)
 			local height = touch or 32
+			tab.fullHeight = height
 			tab.button.Size = UDim2.new(1, -4, 0, height)
 			tab.marker.Position = UDim2.fromOffset(0, (height - 18) / 2)
 			tab.icon.Position = UDim2.fromOffset(13, (height - 16) / 2)
@@ -1277,7 +1319,7 @@ do
 		end
 		if not tab.group.open then
 			tab.group.open = true
-			self:_groupVisible(tab.group)
+			self:_groupVisible(tab.group, not instant)
 		end
 		self:_crumb()
 		-- a tab left mid-entrance must not keep moving after it is arranged
@@ -1288,9 +1330,14 @@ do
 		if previous ~= tab and not instant then
 			tab.marker.Size = UDim2.fromOffset(3, 0)
 			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quint)
-			-- the icon of the tab you just opened gives a small springy bounce
+			-- the icon of the tab you just opened gives a small springy bounce, and its name
+			-- slides into place with it
 			local bounce = tab.icon:FindFirstChildOfClass("UIScale") or X.make("UIScale", {}, tab.icon)
 			X.pop(bounce, 0.7, 1, 0.4, Enum.EasingStyle.Back)
+			if not X.instant then
+				tab.label.Position = UDim2.fromOffset(47, 0)
+				X.tween(tab.label, 0.4, { Position = UDim2.fromOffset(38, 0) }, Enum.EasingStyle.Back)
+			end
 			tab:_enter()
 		end
 		return true
