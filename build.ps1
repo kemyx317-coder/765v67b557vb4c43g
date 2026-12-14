@@ -41,7 +41,7 @@ if (-not $SkipQuality) {
 		if ($LASTEXITCODE -ne 0) { throw "host hooks test failed" }
 		& "$ToolDir\lune.exe" run tests/dashboard
 		if ($LASTEXITCODE -ne 0) { throw "dashboard test failed" }
-		foreach ($name in 'home', 'tiles', 'rayfield') {
+		foreach ($name in 'home', 'tiles', 'rayfield', 'readme') {
 			& "$ToolDir\lune.exe" run "tests/$name"
 			if ($LASTEXITCODE -ne 0) { throw "$name test failed" }
 		}
