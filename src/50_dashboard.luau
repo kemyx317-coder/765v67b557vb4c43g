@@ -1079,8 +1079,7 @@ do
 						end
 					end
 					idleTitle.Text = sourceRead and "Waiting for a session" or "Dashboard feed unavailable"
-					idleNote.Text = sourceRead
-							and "Start a feature that sends dashboard data. Live stats will show here."
+					idleNote.Text = sourceRead and "Start a feature that sends dashboard data."
 						or "Open Settings → Quick access → Error log for details."
 					fit()
 				end

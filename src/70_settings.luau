@@ -394,9 +394,9 @@ do
 		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
 		window.DashboardSection = board
 		local statusText = {
-			live = "Live · Receiving session data",
-			waiting = "Waiting · Start a feature that provides dashboard data",
-			unavailable = "Unavailable · See the error log in Quick access",
+			live = "Live",
+			waiting = "Waiting. Start a feature that sends dashboard data.",
+			unavailable = "Unavailable. See the error log in Quick access.",
 		}
 		local feed = board:AddParagraph({ Title = "Data feed", Content = statusText[dashboard.State] })
 		dashboard.onStateChanged = function(state)
@@ -404,7 +404,6 @@ do
 		end
 		board:AddToggle("FarmDashboard", {
 			Title = "Show dashboard",
-			Description = "Shows live stats while a feature sends data",
 			Default = true,
 			Callback = function(value)
 				dashboard:SetEnabled(value)

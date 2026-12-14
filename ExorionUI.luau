@@ -6189,8 +6189,7 @@ do
 						end
 					end
 					idleTitle.Text = sourceRead and "Waiting for a session" or "Dashboard feed unavailable"
-					idleNote.Text = sourceRead
-							and "Start a feature that sends dashboard data. Live stats will show here."
+					idleNote.Text = sourceRead and "Start a feature that sends dashboard data."
 						or "Open Settings → Quick access → Error log for details."
 					fit()
 				end
@@ -7236,7 +7235,7 @@ do
 		})
 		section:AddDivider("Island stats")
 		section:AddParagraph({
-			Content = "Choose up to four stats for the island. Empty slots are omitted. Use panel defaults to restore the game’s choices.",
+			Content = "Choose up to four stats for the island. Use panel defaults to restore the game’s choices.",
 		})
 		hudMode = section:AddParagraph({ Content = "Using panel defaults" })
 		for index = 1, 4 do
@@ -7806,9 +7805,9 @@ do
 		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
 		window.DashboardSection = board
 		local statusText = {
-			live = "Live · Receiving session data",
-			waiting = "Waiting · Start a feature that provides dashboard data",
-			unavailable = "Unavailable · See the error log in Quick access",
+			live = "Live",
+			waiting = "Waiting. Start a feature that sends dashboard data.",
+			unavailable = "Unavailable. See the error log in Quick access.",
 		}
 		local feed = board:AddParagraph({ Title = "Data feed", Content = statusText[dashboard.State] })
 		dashboard.onStateChanged = function(state)
@@ -7816,7 +7815,6 @@ do
 		end
 		board:AddToggle("FarmDashboard", {
 			Title = "Show dashboard",
-			Description = "Shows live stats while a feature sends data",
 			Default = true,
 			Callback = function(value)
 				dashboard:SetEnabled(value)
@@ -10672,7 +10670,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.14"
+	Exorion.Version = "2.9.15"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

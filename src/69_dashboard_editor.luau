@@ -136,7 +136,7 @@ do
 		})
 		section:AddDivider("Island stats")
 		section:AddParagraph({
-			Content = "Choose up to four stats for the island. Empty slots are omitted. Use panel defaults to restore the game’s choices.",
+			Content = "Choose up to four stats for the island. Use panel defaults to restore the game’s choices.",
 		})
 		hudMode = section:AddParagraph({ Content = "Using panel defaults" })
 		for index = 1, 4 do
