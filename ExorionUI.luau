@@ -2412,6 +2412,9 @@ do
 		for _, other in ipairs(self.tabs) do
 			local on = other == tab
 			other.page.Visible = on
+			-- only the open page stays in the window. A page that is hidden but still inside would be
+			-- recalculated on every move, resize and show, which is what made dragging slow.
+			other.page.Parent = on and self.pages or nil
 			other.marker.Visible = on
 			X.stopMotion(other.button)
 			other.button.BackgroundTransparency = on and 0.2 or 1
@@ -2550,6 +2553,12 @@ do
 			return
 		end
 		self:ClosePopups()
+		-- pages that are not open sit outside the window, so destroying the window would miss them
+		for _, tab in ipairs(self.tabs) do
+			if tab.page and tab.page.Parent == nil then
+				tab.page:Destroy()
+			end
+		end
 		self.scope:Destroy()
 	end
 end
@@ -10689,7 +10698,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.16"
+	Exorion.Version = "2.9.17"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

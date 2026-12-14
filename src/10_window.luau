@@ -1259,6 +1259,9 @@ do
 		for _, other in ipairs(self.tabs) do
 			local on = other == tab
 			other.page.Visible = on
+			-- only the open page stays in the window. A page that is hidden but still inside would be
+			-- recalculated on every move, resize and show, which is what made dragging slow.
+			other.page.Parent = on and self.pages or nil
 			other.marker.Visible = on
 			X.stopMotion(other.button)
 			other.button.BackgroundTransparency = on and 0.2 or 1
@@ -1397,6 +1400,12 @@ do
 			return
 		end
 		self:ClosePopups()
+		-- pages that are not open sit outside the window, so destroying the window would miss them
+		for _, tab in ipairs(self.tabs) do
+			if tab.page and tab.page.Parent == nil then
+				tab.page:Destroy()
+			end
+		end
 		self.scope:Destroy()
 	end
 end
