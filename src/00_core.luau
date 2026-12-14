@@ -712,7 +712,7 @@ do
 	end
 
 	-- grows a UIScale back to full size
-	function X.pop(scaler, from, full, seconds)
+	function X.pop(scaler, from, full, seconds, style)
 		full = full or 1
 		X.stopMotion(scaler)
 		if X.instant then
@@ -720,7 +720,32 @@ do
 			return
 		end
 		scaler.Scale = full * from
-		X.tween(scaler, seconds or 0.32, { Scale = full }, Enum.EasingStyle.Quint)
+		X.tween(scaler, seconds or 0.32, { Scale = full }, style or Enum.EasingStyle.Quint)
+	end
+
+	-- a pressed control: shrinks quickly while held, then springs back a little past full size
+	function X.pressable(scope, object, scaler, amount)
+		amount = amount or 0.96
+		local function release()
+			X.tween(scaler, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+		scope:Connect(object.InputBegan, function(input)
+			if X.isPress(input) and not X.instant then
+				X.tween(scaler, 0.07, { Scale = amount }, Enum.EasingStyle.Quad)
+			end
+		end)
+		scope:Connect(object.InputEnded, release)
+		scope:Connect(object.MouseLeave, release)
+	end
+
+	-- a short lift of the accent colour on a control that was just used; it settles back by itself
+	function X.confirm(object, property)
+		if X.instant then
+			return
+		end
+		local rest = object[property]
+		object[property] = X.colors.Accent:Lerp(rest, 0.5)
+		X.tween(object, 0.4, { [property] = rest })
 	end
 
 	-- briefly lights up a reading that just changed

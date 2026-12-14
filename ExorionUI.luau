@@ -735,7 +735,7 @@ do
 	end
 
 	-- grows a UIScale back to full size
-	function X.pop(scaler, from, full, seconds)
+	function X.pop(scaler, from, full, seconds, style)
 		full = full or 1
 		X.stopMotion(scaler)
 		if X.instant then
@@ -743,7 +743,32 @@ do
 			return
 		end
 		scaler.Scale = full * from
-		X.tween(scaler, seconds or 0.32, { Scale = full }, Enum.EasingStyle.Quint)
+		X.tween(scaler, seconds or 0.32, { Scale = full }, style or Enum.EasingStyle.Quint)
+	end
+
+	-- a pressed control: shrinks quickly while held, then springs back a little past full size
+	function X.pressable(scope, object, scaler, amount)
+		amount = amount or 0.96
+		local function release()
+			X.tween(scaler, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+		scope:Connect(object.InputBegan, function(input)
+			if X.isPress(input) and not X.instant then
+				X.tween(scaler, 0.07, { Scale = amount }, Enum.EasingStyle.Quad)
+			end
+		end)
+		scope:Connect(object.InputEnded, release)
+		scope:Connect(object.MouseLeave, release)
+	end
+
+	-- a short lift of the accent colour on a control that was just used; it settles back by itself
+	function X.confirm(object, property)
+		if X.instant then
+			return
+		end
+		local rest = object[property]
+		object[property] = X.colors.Accent:Lerp(rest, 0.5)
+		X.tween(object, 0.4, { [property] = rest })
 	end
 
 	-- briefly lights up a reading that just changed
@@ -2146,6 +2171,13 @@ do
 				LayoutOrder = 2,
 				Theme = { TextColor3 = "Text" },
 			}, card)
+			-- arrives with a short pop and fade instead of appearing all at once
+			local arrival = card.BackgroundTransparency
+			X.pop(X.make("UIScale", { Scale = 1 }, card), 0.9, 1, 0.34, Enum.EasingStyle.Back)
+			if not X.instant then
+				card.BackgroundTransparency = 1
+				X.tween(card, 0.22, { BackgroundTransparency = arrival })
+			end
 			local notice = {}
 			function notice:Close()
 				local index = table.find(live, notice)
@@ -2434,6 +2466,9 @@ do
 		if previous ~= tab and not instant then
 			tab.marker.Size = UDim2.fromOffset(3, 0)
 			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quint)
+			-- the icon of the tab you just opened gives a small springy bounce
+			local bounce = tab.icon:FindFirstChildOfClass("UIScale") or X.make("UIScale", {}, tab.icon)
+			X.pop(bounce, 0.7, 1, 0.4, Enum.EasingStyle.Back)
 			tab:_enter()
 		end
 		return true
@@ -3088,16 +3123,7 @@ do
 		hover(section, object)
 		X.ripple(section.window.scope, object)
 		local pressScale = X.make("UIScale", { Name = "PressMotion", Scale = 1 }, object)
-		local function release()
-			X.tween(pressScale, 0.16, { Scale = 1 })
-		end
-		section.window.scope:Connect(object.InputBegan, function(input)
-			if X.isPress(input) and not X.instant then
-				X.tween(pressScale, 0.09, { Scale = 0.97 })
-			end
-		end)
-		section.window.scope:Connect(object.InputEnded, release)
-		section.window.scope:Connect(object.MouseLeave, release)
+		X.pressable(section.window.scope, object, pressScale, 0.95)
 		local busy = false
 		local handle = { Button = object }
 		function handle:Fire()
@@ -3117,6 +3143,7 @@ do
 			object.Text = text
 		end
 		section.window.scope:Connect(object.Activated, function()
+			X.confirm(object, "BackgroundColor3")
 			handle:Fire()
 		end)
 		section.window:Tooltip(object, config.Description)
@@ -3210,6 +3237,8 @@ do
 			end
 			initialized, previous = true, value
 		end)
+		-- the switch dips while pressed and springs back, like a physical key
+		X.pressable(window.scope, hit, X.make("UIScale", { Name = "PressMotion", Scale = 1 }, box), 0.93)
 		window.scope:Connect(hit.Activated, function()
 			self2:SetValue(not self2.Value)
 		end)
@@ -10698,7 +10727,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.17"
+	Exorion.Version = "2.9.18"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

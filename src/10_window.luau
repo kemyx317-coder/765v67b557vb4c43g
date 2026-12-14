@@ -993,6 +993,13 @@ do
 				LayoutOrder = 2,
 				Theme = { TextColor3 = "Text" },
 			}, card)
+			-- arrives with a short pop and fade instead of appearing all at once
+			local arrival = card.BackgroundTransparency
+			X.pop(X.make("UIScale", { Scale = 1 }, card), 0.9, 1, 0.34, Enum.EasingStyle.Back)
+			if not X.instant then
+				card.BackgroundTransparency = 1
+				X.tween(card, 0.22, { BackgroundTransparency = arrival })
+			end
 			local notice = {}
 			function notice:Close()
 				local index = table.find(live, notice)
@@ -1281,6 +1288,9 @@ do
 		if previous ~= tab and not instant then
 			tab.marker.Size = UDim2.fromOffset(3, 0)
 			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quint)
+			-- the icon of the tab you just opened gives a small springy bounce
+			local bounce = tab.icon:FindFirstChildOfClass("UIScale") or X.make("UIScale", {}, tab.icon)
+			X.pop(bounce, 0.7, 1, 0.4, Enum.EasingStyle.Back)
 			tab:_enter()
 		end
 		return true

@@ -164,16 +164,7 @@ do
 		hover(section, object)
 		X.ripple(section.window.scope, object)
 		local pressScale = X.make("UIScale", { Name = "PressMotion", Scale = 1 }, object)
-		local function release()
-			X.tween(pressScale, 0.16, { Scale = 1 })
-		end
-		section.window.scope:Connect(object.InputBegan, function(input)
-			if X.isPress(input) and not X.instant then
-				X.tween(pressScale, 0.09, { Scale = 0.97 })
-			end
-		end)
-		section.window.scope:Connect(object.InputEnded, release)
-		section.window.scope:Connect(object.MouseLeave, release)
+		X.pressable(section.window.scope, object, pressScale, 0.95)
 		local busy = false
 		local handle = { Button = object }
 		function handle:Fire()
@@ -193,6 +184,7 @@ do
 			object.Text = text
 		end
 		section.window.scope:Connect(object.Activated, function()
+			X.confirm(object, "BackgroundColor3")
 			handle:Fire()
 		end)
 		section.window:Tooltip(object, config.Description)
@@ -286,6 +278,8 @@ do
 			end
 			initialized, previous = true, value
 		end)
+		-- the switch dips while pressed and springs back, like a physical key
+		X.pressable(window.scope, hit, X.make("UIScale", { Name = "PressMotion", Scale = 1 }, box), 0.93)
 		window.scope:Connect(hit.Activated, function()
 			self2:SetValue(not self2.Value)
 		end)
