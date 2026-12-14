@@ -28,6 +28,43 @@ window:Start() -- call once, after every tab has been added
 
 Run it and press **Right Alt** to open the menu. That is the whole model: create a window, add tabs, fill them with sections and elements, then call `Start`.
 
+## Loading it in a real panel (memory only)
+
+The one-line load above is fine for a test. In a panel you ship, load the library **in memory only**, with backup addresses, and check that it is the version your panel was written for. Never save the library to a file: nothing deletes it when the game closes, and anyone can read it.
+
+```lua
+local ADDRESSES = {
+	"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/ExorionUI.luau",
+	"https://cdn.jsdelivr.net/gh/kemyx317-coder/765v67b557vb4c43g@main/ExorionUI.luau",
+	"https://github.com/kemyx317-coder/765v67b557vb4c43g/raw/main/ExorionUI.luau",
+}
+
+local function download(url)
+	local ok, body = pcall(game.HttpGet, game, url)
+	if ok and type(body) == "string" and #body > 0 then return body end
+	local send = request or http_request -- some executors only have this
+	if send then
+		local sent, response = pcall(send, { Url = url, Method = "GET" })
+		if sent and response.StatusCode == 200 and #response.Body > 0 then return response.Body end
+	end
+end
+
+local Exorion
+for index, url in ipairs(ADDRESSES) do
+	-- a changing suffix on the first address fetches the newest file instead of a cached one
+	local source = download(index == 1 and (url .. "?t=" .. os.time()) or url)
+	local chunk = source and loadstring(source, "@ExorionUILibrary")
+	local ok, library = pcall(chunk or error, "no download")
+	if ok and type(library) == "table" and library.CreateWindow and library.IntegrationVersion == 1 then
+		Exorion = library
+		break
+	end
+end
+assert(Exorion, "Exorion UI could not be downloaded")
+```
+
+Updates need nothing from your users: every start downloads the newest file. After you publish, the load link can serve the old version for a few minutes (the backup addresses can lag longer), so a start in that time may still get the previous build. `IntegrationVersion` only changes when something your panel relies on breaks, so a panel that checks it never loads a library it cannot use.
+
 ## How to use it
 
 ### 1. Load the library
@@ -200,7 +237,7 @@ Phone and tablet layouts are covered by automated tests but have had little test
 | `src/` | The library source, in load order (`00_core` ... `85_rayfield`). |
 | `docs/` | The guides linked above. |
 | `examples/` | `quickstart.luau` and the demo panel `demo.luau`. |
-| `tests/` | Offline tests, run by the build with [Lune](https://github.com/lune-org/lune). |
+| `tests/` | Offline tests, run by the build with [Lune](https://github.com/lune-org/lune). `readme.luau` runs the code samples from this README, so they cannot go stale. |
 | `assets/` | The logo, and the 16 Aperture logo PNGs that are bundled at build time (`render_aperture.py` regenerates them with Pillow). |
 | `build.ps1`, `check.luau`, `selene.toml`, `stylua.toml` | The build and its checks. |
 
