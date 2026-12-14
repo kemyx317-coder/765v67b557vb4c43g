@@ -1054,6 +1054,15 @@ do
 	)
 	window:SetSidebarCollapsed(false)
 	check(sidebarPlate.Size == window.sidebar.Size, "glass plate did not follow the sidebar back")
+	-- a hidden tab loses only its sidebar button, also while the sidebar collapses
+	local hideTab = window.tabs[#window.tabs]
+	hideTab:SetHidden(true)
+	check(not hideTab.button.Visible, "hidden tab still shows its sidebar button")
+	window:SetSidebarCollapsed(true)
+	check(not hideTab.button.Visible, "collapsing the sidebar brought a hidden tab back")
+	window:SetSidebarCollapsed(false)
+	hideTab:SetHidden(false)
+	check(hideTab.button.Visible, "unhiding a tab did not bring its button back")
 	set("CardOpacity", 65)
 	set("LiquidGlass", false)
 	check(

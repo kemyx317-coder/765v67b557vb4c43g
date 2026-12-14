@@ -8,6 +8,12 @@ do
 	Section.__index = Section
 	X.Section = Section
 
+	-- hides the sidebar button only; the tab, its controls and its saved values keep working
+	function Tab:SetHidden(hidden)
+		self.hidden = hidden == true
+		self.window:_groupVisible(self.group)
+	end
+
 	function Tab:_page()
 		local window = self.window
 		self.page = X.make("ScrollingFrame", {

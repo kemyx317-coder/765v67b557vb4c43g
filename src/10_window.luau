@@ -412,7 +412,8 @@ do
 				origin = self.position
 				self:ClosePopups()
 			end, function(delta)
-				self:SetPosition(origin + Vector2.new(delta.X, delta.Y))
+				-- a fast mouse reports many moves per frame; moving the window once per frame is enough
+				self.pendingPosition = origin + Vector2.new(delta.X, delta.Y)
 			end)
 		end
 
@@ -627,12 +628,11 @@ do
 			self:ClosePopups()
 		end, function(delta)
 			local view = self:Viewport()
-			self.size = Vector2.new(
+			-- applied once per frame in _follow: resizing a window this big is the costly part
+			self.pendingSize = Vector2.new(
 				math.clamp(origin.X + delta.X / self.scale, 460, math.max(460, view.X / self.scale)),
 				math.clamp(origin.Y + delta.Y / self.scale, 340, math.max(340, view.Y / self.scale))
 			)
-			self.root.Size = UDim2.fromOffset(self.size.X, self.size.Y)
-			self:_layout()
 		end)
 		self.grip = grip
 	end
@@ -846,6 +846,19 @@ do
 	end
 
 	function Window:_follow()
+		-- drag and resize arrive as many small moves; apply only the latest one each frame
+		local size = self.pendingSize
+		if size then
+			self.pendingSize = nil
+			self.size = size
+			self.root.Size = UDim2.fromOffset(size.X, size.Y)
+			self:_layout()
+		end
+		local position = self.pendingPosition
+		if position then
+			self.pendingPosition = nil
+			self:SetPosition(position)
+		end
 		for _, popup in ipairs(self.popups) do
 			if not X.shown(popup.anchor) then
 				self:ClosePopup(popup.frame)
@@ -1106,7 +1119,7 @@ do
 	function Window:_groupVisible(group)
 		local icons = (self.sidebarWidth or SIDEBAR) < 100
 		for _, tab in ipairs(group.tabs) do
-			tab.button.Visible = icons or group.open
+			tab.button.Visible = not tab.hidden and (icons or group.open)
 		end
 		group.chevron.Image = X.iconId(group.open and "chevron-down" or "chevron-right")
 	end
