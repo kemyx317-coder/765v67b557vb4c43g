@@ -159,7 +159,7 @@ do
 		local letter = X.make("TextLabel", {
 			Text = self.title:sub(1, 1):upper(),
 			TextSize = 17,
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			Size = UDim2.fromScale(1, 1),
 			Theme = { TextColor3 = "Accent" },
 		}, badge)
@@ -194,7 +194,7 @@ do
 		X.make("TextLabel", {
 			Text = self.title,
 			TextSize = 15,
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Size = UDim2.new(1, 0, 0, 18),
@@ -297,7 +297,7 @@ do
 			Name = "Breadcrumb",
 			RichText = true,
 			TextSize = 15,
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Position = UDim2.fromOffset(14, 0),
@@ -654,33 +654,19 @@ do
 				Name = "Restore",
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(52, 52),
+				Size = UDim2.fromOffset(48, 48),
 				Visible = false,
 				Theme = { BackgroundColor3 = "Panel" },
 			}, self.noticeLayer),
-			26
+			14
 		)
-		X.stroke(button, "Accent", 0.25, 2)
-		-- a little depth: the top of the disc is a touch lighter than the bottom
-		X.make("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.72, 0.72, 0.72)),
-		}, button)
-		-- three bars (a menu icon), the last one shorter; sharp at any size and themed
-		local lengths = { 22, 22, 14 }
-		for index = 1, 3 do
-			X.round(
-				X.make("Frame", {
-					Name = "RestoreBar" .. index,
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0.5, -11, 0.5, (index - 2) * 7),
-					Size = UDim2.fromOffset(lengths[index], 3),
-					BorderSizePixel = 0,
-					Theme = { BackgroundColor3 = "Accent" },
-				}, button),
-				2
-			)
-		end
+		-- a rounded square, like an app icon: flat face, hairline edge, a plain menu icon
+		X.stroke(button, "Outline", 0.35)
+		X.icon(button, "menu", 20, "Text", {
+			Name = "RestoreIcon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+		})
 		self.restore = button
 		self.restorePop = X.make("UIScale", {}, button)
 		self.mobileButton = false
@@ -975,13 +961,13 @@ do
 			X.list(card, 3)
 			X.make("TextLabel", {
 				Text = tostring(config.Title or self.title),
-				Weight = Enum.FontWeight.Bold,
+				Weight = Enum.FontWeight.SemiBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextWrapped = true,
 				AutomaticSize = Enum.AutomaticSize.Y,
 				Size = UDim2.new(1, 0, 0, 16),
 				LayoutOrder = 1,
-				Theme = { TextColor3 = "Accent" },
+				Theme = { TextColor3 = "Text" },
 			}, card)
 			X.make("TextLabel", {
 				Text = tostring(config.Content or ""),
@@ -1064,7 +1050,7 @@ do
 		X.make("TextLabel", {
 			Text = config.Title or "Confirm",
 			TextSize = 16,
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(1, 0, 0, 20),
 			LayoutOrder = 1,
@@ -1227,14 +1213,15 @@ do
 			Size = UDim2.new(1, -4, 0, 34),
 			LayoutOrder = group.order,
 		}, self.tabList)
+		-- a group name is a quiet label above its tabs, smaller than the tabs themselves
 		X.make("TextLabel", {
 			Text = name,
-			TextSize = 15,
-			Weight = Enum.FontWeight.Bold,
+			TextSize = 12,
+			Weight = Enum.FontWeight.Medium,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.fromOffset(10, 2),
 			Size = UDim2.new(1, -34, 1, 0),
-			Theme = { TextColor3 = "Accent" },
+			Theme = { TextColor3 = "DimText" },
 		}, group.header)
 		group.chevron = X.icon(group.header, "chevron-down", 12, "DimText", {
 			Position = UDim2.new(1, -20, 0.5, -5),
@@ -1258,7 +1245,7 @@ do
 			return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 		end
 		self.crumb.Text = ('<font color="#%s">%s</font>  ›  %s'):format(
-			X.colors.Accent:ToHex(),
+			X.colors.DimText:ToHex(),
 			escape(tab.group.name),
 			escape(tab.title)
 		)

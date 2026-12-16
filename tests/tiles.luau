@@ -53,11 +53,11 @@ local function shown()
 	end
 	return count
 end
-assert(shown() == 3 and box.Size.Y.Offset == 50, "default should be one row of three: " .. shown())
+assert(shown() == 3 and box.Size.Y.Offset == 40, "default should be one row of three: " .. shown())
 pick:SetValue({ "FPS", "Ping", "Players", "Server age", "Features on", "Memory" })
-assert(shown() == 6 and box.Size.Y.Offset == 104, "six boxes should make two rows")
+assert(shown() == 6 and box.Size.Y.Offset == 86, "six boxes should make two rows")
 pick:SetValue({ "FPS", "Ping", "Players", "Server age", "Features on", "Memory", "Session time" })
-assert(shown() == 7 and box.Size.Y.Offset == 158, "seven boxes should make three rows")
+assert(shown() == 7 and box.Size.Y.Offset == 132, "seven boxes should make three rows")
 window.island:SetOpen(true)
 window.island.Refresh()
 pick:SetValue({})

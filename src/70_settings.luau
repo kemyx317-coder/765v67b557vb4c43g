@@ -418,7 +418,7 @@ do
 		})
 		board:AddToggle("ExorionIsland", {
 			Title = "Exorion Island",
-			Description = "A pill at the top that shows what is running. Press it for controls.",
+			Description = "A pill at the top that shows what is running",
 			Default = true,
 			Callback = function(value)
 				window.island:SetEnabled(value)
@@ -589,7 +589,7 @@ do
 		}))
 		theme:AddToggle("WindowGlow", {
 			Title = "Window glow",
-			Default = true,
+			Default = false,
 			Callback = function(value)
 				window.windowGlow = value
 				window.glow.ImageColor3 = value and X.colors.Accent or Color3.new(0, 0, 0)

@@ -218,7 +218,8 @@ tick(514)
 published.preview = nil
 published.targetName, published.targetHealth, published.targetMaxHealth = "Flat target", 40, 100
 tick(515)
-assert(replica.Parent == nil and label(board, "Flat target") and label(board, "40%"), "legacy target and preview cleanup")
+assert(replica.Parent == nil and label(board, "Flat target") and label(board, "40 / 100") and not label(board, "40%"), "legacy target and preview cleanup")
+assert(#find(board, "PreviewStage", true) == 0, "an empty preview stage was drawn for a target without a model")
 
 local empty = setmetatable({}, { __index = function() error("metatable was read") end })
 local item = { title = empty, icon = 0 / 0, lines = { false, 0 / 0, { value = "valid", icon = false } } }
@@ -246,12 +247,13 @@ assert(board.Visible and not dashboard.snapshot and dashboard.State == "waiting"
 assert(label(board, "Waiting for a session") and not label(board, "Bad number"), "idle state shows stale readings")
 dashboard:Set({ idle = true, mode = "Resting", status = "Nothing running", stats = { { id = "gold", label = "Gold", value = 42, track = true } } })
 tick(532)
-assert(board.Visible and label(board, "Gold") and label(board, "Resting") and label(board, "IDLE"), "idle readings were not shown")
-assert(dashboard.State == "waiting" and not dashboard.snapshot and not label(board, "LIVE"), "idle readings looked live")
+assert(board.Visible and label(board, "Gold") and label(board, "Resting") and label(board, "Nothing running"), "idle readings were not shown")
+assert(dashboard.State == "waiting" and not dashboard.snapshot, "idle readings looked live")
 assert(not label(board, "No change") and not label(board, "Waiting for a session"), "idle readings were tracked")
 dashboard:Set({ running = true, stats = { { id = "coins", value = 110, track = true } } })
 tick(535)
-assert(label(board, "No change") and not label(board, "-7,200/h"), "new run inherited tracking history")
+-- an unchanged stat says nothing (no "No change" line), and the old run's rate is gone
+assert(not label(board, "No change") and not label(board, "-7,200/h"), "new run inherited tracking history")
 assert(dashboard.State == "live" and not label(board, "Waiting for a session"), "live data did not clear idle state")
 screen = Vector2.new(375, 700)
 tick(536)

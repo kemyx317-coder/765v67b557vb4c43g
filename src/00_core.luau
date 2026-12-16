@@ -321,6 +321,8 @@ do
 	local texts = {} -- instance -> weight
 	local painters = {}
 	local watched = {}
+	-- running tweens, by instance; declared here so a repaint can see them
+	local motions = setmetatable({}, { __mode = "k" })
 
 	local function watch(object)
 		if watched[object] then
@@ -366,6 +368,20 @@ do
 
 	function X.repaint()
 		for object, slots in pairs(bound) do
+			-- a colour still fading toward the old theme would land on it after this repaint,
+			-- so the fade is finished now and the new colour wins
+			local motion = motions[object]
+			if motion then
+				for property in pairs(slots) do
+					if motion.goal[property] ~= nil then
+						X.stopMotion(object)
+						for key, value in pairs(motion.goal) do
+							object[key] = value
+						end
+						break
+					end
+				end
+			end
 			for property, slot in pairs(slots) do
 				object[property] = X.colors[slot]
 			end
@@ -518,24 +534,6 @@ do
 		}, object)
 	end
 
-	function X.overlayEdge(holder, scope)
-		local edge = X.make("UIStroke", {
-			Color = Color3.new(1, 1, 1),
-			Thickness = 1.4,
-			Transparency = 0.6,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}, holder)
-		local sheen = X.make("UIGradient", {}, edge)
-		scope:Add(X.paint(function()
-			sheen.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, X.colors.Accent),
-				ColorSequenceKeypoint.new(0.5, X.colors.Accent2),
-				ColorSequenceKeypoint.new(1, X.colors.Accent),
-			})
-		end))
-		return edge, sheen
-	end
-
 	function X.list(parent, padding, extra)
 		local properties = { Padding = UDim.new(0, padding or 0), SortOrder = Enum.SortOrder.LayoutOrder }
 		for key, value in pairs(extra or {}) do
@@ -656,7 +654,6 @@ do
 
 	-- ---- motion ----
 	X.instant = false
-	local motions = setmetatable({}, { __mode = "k" })
 	function X.stopMotion(object)
 		local motion = motions[object]
 		if motion then
@@ -953,6 +950,16 @@ do
 			return ("%dh %02dm"):format(total // 3600, total % 3600 // 60)
 		end
 		return ("%dm %02ds"):format(total // 60, total % 60)
+	end
+
+	-- a live readout of time: 2:08, or 1:04:09 past the hour (the island and the watermark)
+	function X.clockText(seconds)
+		local whole = math.max(0, math.floor(seconds))
+		local hours, minutes, rest = whole // 3600, (whole % 3600) // 60, whole % 60
+		if hours > 0 then
+			return ("%d:%02d:%02d"):format(hours, minutes, rest)
+		end
+		return ("%d:%02d"):format(minutes, rest)
 	end
 
 	function X.finite(value)

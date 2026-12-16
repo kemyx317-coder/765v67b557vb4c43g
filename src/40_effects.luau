@@ -254,6 +254,13 @@ do
 		-- glass they turn translucent too, and go back to what they were when glass is off
 		local frosted = setmetatable({}, { __mode = "k" })
 		function state.frost(object)
+			-- a switch turns accent when on: it is frosted only while off, so two switches
+			-- that are both on always look the same, whatever they were when glass came on
+			if object.Name == "SwitchBox" then
+				local off = X.slotOf(object, "BackgroundColor3") == "Element"
+				object.BackgroundTransparency = (state.glassOn and off) and 0.8 or 0
+				return
+			end
 			if frosted[object] == nil then
 				if
 					not state.glassOn
@@ -559,20 +566,135 @@ do
 		scope:Add(restoreMouse)
 
 		-- ---- watermark ----
+		-- a small pill: hub name, fps and ping. Pressed, it opens into a card with more
+		-- readings; pressed again, it closes. It grows away from the corner it sits in.
+		local WARN = Color3.fromRGB(235, 148, 28)
 		local mark = X.round(
-			X.make("TextLabel", {
+			X.make("TextButton", {
 				Name = "Watermark",
 				Visible = false,
 				BackgroundTransparency = 0.08,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(0, 28),
-				TextSize = 12,
-				Theme = { BackgroundColor3 = "Panel", TextColor3 = "Text" },
+				AutomaticSize = Enum.AutomaticSize.XY,
+				Size = UDim2.fromOffset(0, 0),
+				Theme = { BackgroundColor3 = "Panel" },
 			}, window.noticeLayer),
 			8
 		)
-		X.pad(mark, 10, 0)
-		X.stroke(mark, "Outline")
+		X.pad(mark, 10, 6)
+		X.stroke(mark, "Outline", 0.35)
+		X.list(mark, 6)
+		local row = X.make("Frame", {
+			Name = "WatermarkRow",
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 16),
+			LayoutOrder = 1,
+		}, mark)
+		X.list(row, 8, {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		})
+		X.make("TextLabel", {
+			Text = window.title,
+			TextSize = 12,
+			Weight = Enum.FontWeight.SemiBold,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 16),
+			LayoutOrder = 2,
+			Theme = { TextColor3 = "Text" },
+		}, row)
+		-- fixed-width slots, so the pill does not twitch as the numbers change
+		local function readout(order, width)
+			return X.make("TextLabel", {
+				RichText = true,
+				TextSize = 12,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.fromOffset(width, 16),
+				LayoutOrder = order,
+				Theme = { TextColor3 = "Text" },
+			}, row)
+		end
+		local fpsText, pingText = readout(3, 52), readout(4, 56)
+		local chevron = X.icon(row, "chevron-down", 12, "DimText", { LayoutOrder = 5 })
+
+		-- the open card: one line per reading, the name dim on the left, the value on the right
+		local details = X.make("Frame", {
+			Name = "WatermarkDetails",
+			Visible = false,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			LayoutOrder = 2,
+		}, mark)
+		X.list(details, 2)
+		local lines = {}
+		for index, caption in ipairs({ "Players", "Session", "Server age", "Memory" }) do
+			local line = X.make(
+				"Frame",
+				{ BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16), LayoutOrder = index },
+				details
+			)
+			X.make("TextLabel", {
+				Text = caption,
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.fromScale(0.5, 1),
+				Theme = { TextColor3 = "DimText" },
+			}, line)
+			lines[caption] = {
+				frame = line,
+				value = X.make("TextLabel", {
+					TextSize = 11,
+					TextXAlignment = Enum.TextXAlignment.Right,
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.fromScale(1, 0),
+					Size = UDim2.fromScale(0.5, 1),
+					Theme = { TextColor3 = "Text" },
+				}, line),
+			}
+		end
+		state.watermarkOpen = false
+		scope:Connect(mark.Activated, function()
+			state.watermarkOpen = not state.watermarkOpen
+			details.Visible = state.watermarkOpen
+			X.tween(chevron, 0.2, { Rotation = state.watermarkOpen and 180 or 0 })
+			if state.watermarkOpen then
+				state.drawWatermarkDetails()
+			end
+		end)
+
+		-- a reading stays in the text colour until it is poor (same limits as the island)
+		local function readingTone(label, slot)
+			if slot == "Warn" then
+				X.unbind(label, "TextColor3")
+				label.TextColor3 = WARN
+			else
+				X.bind(label, "TextColor3", slot)
+			end
+		end
+		local function show(label, value, unit, slot)
+			label.Text = ('%s <font color="#%s">%s</font>'):format(value, X.colors.DimText:ToHex(), unit)
+			readingTone(label, slot)
+		end
+		local opened = os.clock()
+		local function drawDetails()
+			-- as wide as the top row: lines that sized to the card would let it grow without end
+			details.Size = UDim2.fromOffset(math.max(row.AbsoluteSize.X, 160), 0)
+			local players = #X.Players:GetPlayers()
+			lines.Players.value.Text = ("%d/%d"):format(players, X.Players.MaxPlayers)
+			lines.Session.value.Text = X.clockText(os.clock() - opened)
+			local aged, age = pcall(function()
+				return game:GetService("Workspace").DistributedGameTime
+			end)
+			lines["Server age"].value.Text = aged and tonumber(age) and X.clockText(age) or "--"
+			-- not every executor allows reading memory; the line goes away instead of lying
+			local measured, memory = pcall(function()
+				return game:GetService("Stats"):GetTotalMemoryUsageMb()
+			end)
+			lines.Memory.frame.Visible = measured and tonumber(memory) ~= nil
+			lines.Memory.value.Text = lines.Memory.frame.Visible and (math.floor(memory + 0.5) .. " MB") or ""
+		end
+		state.drawWatermarkDetails = drawDetails
 		local CORNER = {
 			["Top Left"] = { Vector2.new(0, 0), UDim2.fromOffset(12, 60) },
 			["Top Right"] = { Vector2.new(1, 0), UDim2.new(1, -12, 0, 60) },
@@ -589,16 +711,38 @@ do
 				return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
 			end)
 			state.ping = ok and math.floor(ping + 0.5) or nil
-			local pingText = state.ping and (state.ping .. " ms") or "-- ms"
-			mark.Text = ("%s  |  %s  |  %d FPS  |  %s"):format(
-				window.title,
-				window.maskedName,
-				state.fps,
-				pingText
+			local fps, ms = state.fps, state.ping
+			show(fpsText, fps, "fps", fps >= 50 and "Text" or (fps >= 30 and "Warn" or "Risky"))
+			show(
+				pingText,
+				ms or "--",
+				"ms",
+				(not ms or ms <= 120) and "Text" or (ms <= 220 and "Warn" or "Risky")
 			)
+			if state.watermarkOpen then
+				drawDetails()
+			end
 			mark.Visible = state.watermark
-			local corner = CORNER[state.watermarkAt] or CORNER["Top Right"]
+			local at = CORNER[state.watermarkAt] and state.watermarkAt or "Top Right"
+			local corner = CORNER[at]
 			mark.AnchorPoint, mark.Position = corner[1], corner[2]
+			-- top right sits in Roblox's top bar, at its right end, so it never covers the
+			-- player list; without room there it keeps the corner below the bar
+			if at == "Top Right" then
+				pcall(function()
+					local service = game:GetService("GuiService")
+					local free = service.TopbarInset
+					local height = mark.AbsoluteSize.Y > 0 and mark.AbsoluteSize.Y or 28
+					local width = mark.AbsoluteSize.X
+					local collapsed = state.watermarkOpen and 28 or height
+					assert(free.Height >= collapsed and free.Width >= width + 16, "no room")
+					local inset = service:GetGuiInset()
+					local layer = window.noticeLayer.AbsolutePosition
+					local top = free.Min.Y + math.floor((free.Height - collapsed) / 2)
+					mark.Position =
+						UDim2.fromOffset(free.Max.X - 8 - inset.X - layer.X, top - inset.Y - layer.Y)
+				end)
+			end
 		end
 		state.sample = sample
 		local alive = true

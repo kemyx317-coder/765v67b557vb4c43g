@@ -226,6 +226,7 @@ do
 		}, frame)
 		local box = X.round(
 			X.make("Frame", {
+				Name = "SwitchBox",
 				Size = UDim2.fromOffset(32, 17),
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, 0, 0.5, 0),
@@ -275,6 +276,10 @@ do
 				X.bind(thumb, "BackgroundColor3", knobColour)
 				X.bind(box, "BackgroundColor3", boxColour)
 				X.bind(edge, "Color", edgeColour)
+			end
+			-- on Liquid Glass the box's frost follows the new state
+			if window.effects then
+				window.effects.frost(box)
 			end
 			initialized, previous = true, value
 		end)
@@ -1044,7 +1049,7 @@ do
 			}, "Frame")
 			values[name] = label(tile, "-", {
 				TextSize = 15,
-				Weight = Enum.FontWeight.Bold,
+				Weight = Enum.FontWeight.SemiBold,
 				Position = UDim2.fromOffset(10, 6),
 				Size = UDim2.new(1, -14, 0, 18),
 			})
@@ -1085,13 +1090,32 @@ do
 				Theme = { TextColor3 = slot },
 			})
 		end
-		local title = line(config.Title or "Welcome back", 7, 17, "Text", Enum.FontWeight.Bold)
-		local name = line(config.Name or self.window.maskedName, 28, 13, "DimText", Enum.FontWeight.Regular)
-		local detail = line(config.Detail or "", 45, 13, "Accent", Enum.FontWeight.Medium)
-		if not config.Name then
-			self.window:TrackIdentity(name, face)
+		-- with no Title the name itself is the heading (no greeting); a host can set it later,
+		-- for example from a key system, with handle:SetName(text)
+		local window = self.window
+		local title, name
+		if config.Title then
+			title = line(config.Title, 7, 17, "Text", Enum.FontWeight.SemiBold)
+			name = line(config.Name or window.maskedName, 28, 13, "DimText", Enum.FontWeight.Regular)
+		else
+			name = line(config.Name or window.maskedName, 12, 17, "Text", Enum.FontWeight.SemiBold)
+			title = name
 		end
-		return { Frame = frame, Face = face, Title = title, Name = name, Detail = detail }
+		local detail =
+			line(config.Detail or "", config.Title and 45 or 34, 13, "DimText", Enum.FontWeight.Regular)
+		-- streamer mode hides whatever name is shown, a host's own included
+		window:TrackIdentity(name, face)
+		local handle = { Frame = frame, Face = face, Title = title, Name = name, Detail = detail }
+		function handle:SetName(text)
+			text = tostring(text)
+			for _, entry in ipairs(window.identity) do
+				if entry.label == name then
+					entry.text = text
+				end
+			end
+			name.Text = window.library.Streamer and "Hidden" or text
+		end
+		return handle
 	end
 
 	function Section:AddProgress(config)

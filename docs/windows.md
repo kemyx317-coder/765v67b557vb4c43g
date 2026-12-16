@@ -18,7 +18,8 @@ Every option is optional.
 | `Logo` | asset string | Exorion logo | Image next to the title. |
 | `Footer` | table | | `{ Label, Value, Name, Callback }` for the profile area. |
 | `Home` | boolean | `true` | `false` if your panel has its own Home tab. |
-| `HomeDetail` | string | `Version` | Line in the Home welcome card. |
+| `HomeDetail` | string | `Version` | Line under the name in the Home card. |
+| `HomeName` | string | masked player name | Name shown in the Home card. Change it later with `window.HomeWelcome:SetName("name")`, for example after a key system returns the Discord name. Streamer mode hides it. |
 | `Settings` | boolean | `true` | `false` removes Settings (and the optional Session tab). |
 
 State-related options are listed under [Hooks](hooks.md).

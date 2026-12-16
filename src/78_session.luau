@@ -218,7 +218,6 @@ do
 			stop = switch(when, "ExorionHookStop", "Everything stops", true),
 			feature = switch(when, "ExorionHookFeature", "Any feature changes", false),
 			error = switch(when, "ExorionHookError", "An error happens", true),
-			timer = switch(when, "ExorionHookTimer", "The stop timer finishes", true),
 		}
 		local every = mine(when:AddSlider("ExorionHookEvery", {
 			Title = "Progress report every (0 = off)",
@@ -393,7 +392,6 @@ do
 			stop = "Session stopped",
 			feature = "Feature changed",
 			error = "Something went wrong",
-			timer = "Stop timer finished",
 		}
 		local lastError = -math.huge
 		recap:Listen(function(kind, message)

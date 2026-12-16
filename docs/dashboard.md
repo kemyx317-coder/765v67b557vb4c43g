@@ -35,7 +35,7 @@ You can also pass `Dashboard = function() ... end` to `CreateWindow`.
 | Field | Shape |
 |---|---|
 | `target` | `{ title, name, model, health, maxHealth, distance }` |
-| `preview` | `{ title, label, model, placeholder, live }`; shows any model |
+| `preview` | `{ title, label, model, placeholder, live }`; shows any model. Without a model the preview box only appears if you give a `placeholder` |
 | `health` | `{ value, max }` |
 | `progress` | `{ { label, value, max, text, risky } }` |
 | `materials` | `{ { id, title, icon, bars = { { label, value, max } } } }` |
@@ -54,4 +54,4 @@ Drag it, resize it from the bottom-right dots, fold it, reorder or hide cards an
 
 ## Readings between runs
 
-Send `idle = true` instead of `running = true` to keep showing current readings under an **IDLE** badge. Gains are not counted, and the island treats the panel as not running.
+Send `idle = true` instead of `running = true` to keep showing current readings with a faint (not lit) status dot. Gains are not counted, and the island treats the panel as not running.

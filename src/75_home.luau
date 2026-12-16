@@ -3,7 +3,9 @@ do
 	function X.home(library, window, options)
 		local tab = window:AddTab({ Title = "Home", Icon = "home", Group = "Main" })
 		local welcome = tab:AddSection({ Title = "Welcome", Icon = "hand", Column = 1 })
-		welcome:AddWelcome({ Detail = options.HomeDetail or window.version })
+		-- HomeName or window.HomeWelcome:SetName(...) shows a name from the host (e.g. Discord)
+		window.HomeWelcome =
+			welcome:AddWelcome({ Name = options.HomeName, Detail = options.HomeDetail or window.version })
 		local status = tab:AddSection({ Title = "Status", Icon = "activity", Column = 2 })
 		local tiles = status:AddStats({ "session", "features on", "fps", "ping", "players" }, 3)
 		local quick = tab:AddSection({ Title = "Quick actions", Icon = "target", Column = 1 })

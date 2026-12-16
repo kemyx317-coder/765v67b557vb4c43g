@@ -202,9 +202,9 @@ do
 				end
 			end)
 		end
+		-- the pointer brightens the outline a step; the accent is kept for Element glow
 		window.scope:Connect(root.MouseEnter, function()
-			X.bind(section.stroke, "Color", "Accent")
-			X.tween(section.stroke, 0.25, { Transparency = 0.35 })
+			X.tween(section.stroke, 0.25, { Transparency = window.cardGlow and 0.35 or 0.45 })
 		end)
 		window.scope:Connect(root.MouseLeave, function()
 			X.bind(
@@ -224,24 +224,18 @@ do
 		window:TrackTouch(header, function(touch)
 			header.Size = UDim2.new(1, 0, 0, touch or 40)
 		end)
-		local tile = X.round(
-			X.make("Frame", {
-				Size = UDim2.fromOffset(24, 24),
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 12, 0.5, 0),
-				BackgroundTransparency = 0.85,
-				Theme = { BackgroundColor3 = "Accent" },
-			}, header),
-			7
-		)
-		X.icon(tile, spec.Icon or "layers", 14, "Accent", { Position = UDim2.fromOffset(5, 5) })
+		-- a plain icon in the dim text colour, lined up with the card's 12 px inset
+		X.icon(header, spec.Icon or "layers", 14, "DimText", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 12, 0.5, 0),
+		})
 		X.make("TextLabel", {
 			Text = title,
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(46, 0),
-			Size = UDim2.new(1, -78, 1, 0),
+			Position = UDim2.fromOffset(34, 0),
+			Size = UDim2.new(1, -66, 1, 0),
 			Theme = { TextColor3 = "Text" },
 		}, header)
 		section.chevron =
@@ -281,7 +275,7 @@ do
 				ghost = X.round(
 					X.make("TextLabel", {
 						Text = title,
-						Weight = Enum.FontWeight.Bold,
+						Weight = Enum.FontWeight.SemiBold,
 						BackgroundTransparency = 0.15,
 						Size = UDim2.fromOffset(root.AbsoluteSize.X, 36),
 						Theme = { BackgroundColor3 = "Element", TextColor3 = "Accent" },

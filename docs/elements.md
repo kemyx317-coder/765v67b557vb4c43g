@@ -109,7 +109,8 @@ meter:Set(0.5, "halfway")
 local tiles = section:AddStats({ "wins", "losses" }, 2)
 tiles:Set("wins", 3)
 
-section:AddWelcome({ Title = "Welcome back", Detail = "v1.0" })
+local card = section:AddWelcome({ Detail = "v1.0" }) -- the name is the heading
+card:SetName("Discord name") -- streamer mode still hides it
 
 local frame = section:AddPanel(80) -- an empty row for your own content
 ```

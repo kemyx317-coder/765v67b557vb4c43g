@@ -74,7 +74,8 @@ do
 			}, holder),
 			12
 		)
-		local edge, sheen = X.overlayEdge(panel, scope)
+		-- a still hairline; it brightens a step while data comes in
+		local edge = X.stroke(panel, "Outline", 0.35)
 		if window.effects then
 			window.effects.addGlass(panel, 12, 0.1)
 		end
@@ -134,14 +135,12 @@ do
 			BackgroundTransparency = 0.45,
 			Theme = { BackgroundColor3 = "Outline" },
 		}, header)
-		local tile = X.round(
-			X.make("Frame", {
-				Position = UDim2.fromOffset(12, 10),
-				Size = UDim2.fromOffset(32, 32),
-				Theme = { BackgroundColor3 = "Element" },
-			}, header),
-			9
-		)
+		-- the logo stands on its own, no tile behind it
+		local tile = X.make("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(12, 10),
+			Size = UDim2.fromOffset(32, 32),
+		}, header)
 		local logo = X.make("ImageLabel", {
 			Name = "DashboardLogo",
 			BackgroundTransparency = 1,
@@ -153,9 +152,9 @@ do
 		window:BindLogo(logo, fallback)
 		local mode = text(header, {
 			TextSize = 14,
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			Position = UDim2.fromOffset(54, 9),
-			Size = UDim2.new(1, -166, 0, 18),
+			Size = UDim2.new(1, -112, 0, 18),
 		})
 		local dot = X.round(
 			X.make("Frame", {
@@ -167,31 +166,14 @@ do
 		)
 		local status =
 			dimmed(header, { Position = UDim2.fromOffset(66, 28), Size = UDim2.new(1, -122, 0, 17) })
-		local stateBadge = X.round(
-			text(header, {
-				Name = "DashboardState",
-				Text = "IDLE",
-				TextSize = 10,
-				Weight = Enum.FontWeight.Bold,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				BackgroundTransparency = 0,
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -58, 0, 9),
-				Size = UDim2.fromOffset(48, 18),
-				Theme = { BackgroundColor3 = "Element", TextColor3 = "DimText" },
-			}),
-			6
-		)
-		local fold = X.round(
-			X.make("TextButton", {
-				Name = "Collapse",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -7, 0, 4),
-				Size = UDim2.fromOffset(44, 44),
-				Theme = { BackgroundColor3 = "Element" },
-			}, header),
-			8
-		)
+		-- a plain arrow; the 44 px hit area stays so it is easy to tap
+		local fold = X.make("TextButton", {
+			Name = "Collapse",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -7, 0, 4),
+			Size = UDim2.fromOffset(44, 44),
+		}, header)
 		local foldIcon = X.icon(fold, "chevron-up", 16, "DimText", { Position = UDim2.fromOffset(14, 14) })
 
 		local body = X.make("ScrollingFrame", {
@@ -235,7 +217,7 @@ do
 			if title then
 				heading = text(frame, {
 					Text = title,
-					Weight = Enum.FontWeight.Bold,
+					Weight = Enum.FontWeight.SemiBold,
 					TextSize = 12,
 					Position = UDim2.fromOffset(12, 8),
 					Size = UDim2.new(1, -24, 0, 16),
@@ -258,7 +240,7 @@ do
 				Visible = false,
 				Position = UDim2.fromOffset(x, y),
 				Size = UDim2.fromOffset(size, size),
-				Theme = { ImageColor3 = "Accent" },
+				Theme = { ImageColor3 = "DimText" },
 			}, parent)
 		end
 
@@ -301,7 +283,6 @@ do
 			Position = UDim2.new(0, 10, 0.5, 0),
 		})
 		local placeholder = dimmed(view, {
-			Text = "No target",
 			Position = UDim2.fromOffset(32, 0),
 			Size = UDim2.new(1, -42, 1, 0),
 		})
@@ -311,22 +292,18 @@ do
 			Size = UDim2.new(1, -8, 0, 16),
 		})
 		local targetName = text(targetCard, {
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextSize = 14,
 			Position = UDim2.fromOffset(12, 167),
 			Size = UDim2.new(1, -70, 0, 18),
 		})
-		local targetPercent = text(targetCard, {
-			Weight = Enum.FontWeight.Bold,
+		-- target health as real numbers, on the name's line
+		local targetHealth = dimmed(targetCard, {
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Position = UDim2.fromOffset(12, 167),
 			Size = UDim2.new(1, -24, 0, 18),
 		})
 		local targetBar, targetTrack = bar(targetCard, UDim2.fromOffset(12, 192), "Risky")
-		local targetHealth = dimmed(
-			targetCard,
-			{ TextSize = 11, Position = UDim2.fromOffset(12, 202), Size = UDim2.new(1, -24, 0, 15) }
-		)
 
 		-- segments
 		local segmentCard, segmentTitle = card(2, 66, "Progress", "SegmentsCard")
@@ -396,7 +373,7 @@ do
 				icon = optionalIcon(frame, 12, 9, 14),
 				rows = {},
 				headline = text(frame, {
-					Weight = Enum.FontWeight.Bold,
+					Weight = Enum.FontWeight.SemiBold,
 					TextSize = 14,
 					Position = UDim2.fromOffset(12, 28),
 					Size = UDim2.new(1, -24, 0, 18),
@@ -468,7 +445,8 @@ do
 			}
 		end
 
-		local function drawBar(slot, entry, showCount)
+		-- fill: the bar's colour when it is not flagged risky (amounts are neutral, progress accent)
+		local function drawBar(slot, entry, showCount, fill)
 			local ratio = D.ratio(entry.value, entry.max)
 			slot.title.Text = entry.label
 			local value = entry.text
@@ -479,7 +457,12 @@ do
 				end
 			end
 			slot.value.Text = value or (ratio and ("%d%%"):format(math.round(ratio * 100))) or "—"
-			slot.set(ratio, entry.risky and "Risky" or "Accent")
+			slot.set(ratio, entry.risky and "Risky" or fill or "Accent")
+		end
+		-- your own health: accent while fine, red once it drops to 30% or below
+		local function healthFill(entry)
+			local ratio = D.ratio(entry.value, entry.max)
+			return ratio and ratio <= 0.3 and "Risky" or "Accent"
 		end
 
 		local healthRow = barRow(card(9, 46, "", "HealthCard"))
@@ -507,7 +490,7 @@ do
 				})
 				return barRow(frame, heading)
 			end, function(row, material)
-				drawBar(row, material, true)
+				drawBar(row, material, true, "DimText")
 			end)
 			slot.frame.Size = UDim2.new(1, -18, 0, 31 + #entry.bars * 38)
 		end
@@ -532,7 +515,7 @@ do
 				frame = frame,
 				icon = optionalIcon(frame, 10, 7, 12),
 				value = text(frame, {
-					Weight = Enum.FontWeight.Bold,
+					Weight = Enum.FontWeight.SemiBold,
 					TextSize = 18,
 					Position = UDim2.fromOffset(10, 20),
 					Size = UDim2.new(1, -20, 0, 20),
@@ -563,7 +546,10 @@ do
 					local slot = tiles[at] or createStat()
 					tiles[at] = slot
 					slot.frame.Visible = true
-					local height = (stat.track or (stat.delta and stat.delta ~= 0)) and 62 or 48
+					-- the change line only appears when there is something to say
+					local changed = stat.delta ~= nil and stat.delta ~= 0
+					local noData = stat.track and stat.delta == nil
+					local height = (changed or noData) and 62 or 48
 					rowHeight = math.max(rowHeight, height)
 					slot.frame.Size = UDim2.new(0.5, -4, 0, height)
 					slot.frame.Position = UDim2.new(column * 0.5, column * 4, 0, y)
@@ -577,10 +563,8 @@ do
 					end
 					slot.statId = stat.id
 					slot.value.Text = reading
-					slot.delta.Visible = stat.track or (stat.delta ~= nil and stat.delta ~= 0)
-					slot.delta.Text = stat.delta == 0 and "No change"
-						or (stat.track and not stat.delta and "No numeric data")
-						or D.change(stat.delta)
+					slot.delta.Visible = changed or noData
+					slot.delta.Text = noData and "No numeric data" or (changed and D.change(stat.delta)) or ""
 					local moved = stat.track and stat.rate ~= nil and stat.delta ~= nil and stat.delta ~= 0
 					slot.delta.Size = UDim2.new(moved and 0.45 or 1, moved and -10 or -20, 0, 14)
 					local colour = stat.delta == 0 and "DimText"
@@ -876,8 +860,6 @@ do
 				(not compact and resizeAt) or Vector2.new(8, boardY),
 				compact or resizeAt ~= nil
 			)
-			stateBadge.Visible = boardSize.X >= 260
-			mode.Size = UDim2.new(1, stateBadge.Visible and -166 or -112, 0, 18)
 		end
 		X.drag(scope, grip, function()
 			if not grip.Visible or not holder.Visible then
@@ -1043,7 +1025,7 @@ do
 			local info = D.normalize(raw)
 			local running = info ~= nil and info.running == true
 			local state = running and "live" or (sourceRead and "waiting" or "unavailable")
-			edge.Transparency = running and 0.1 or 0.6
+			edge.Transparency = running and 0.15 or 0.35
 			if state ~= self.State then
 				self.State = state
 				if self.onStateChanged then
@@ -1068,8 +1050,6 @@ do
 				if showing then
 					mode.Text = "Dashboard"
 					status.Text = sourceRead and "Waiting for data" or "Data unavailable"
-					stateBadge.Text = sourceRead and "IDLE" or "OFFLINE"
-					X.bind(stateBadge, "TextColor3", "DimText")
 					dot.BackgroundTransparency = 0.6
 					if not idleCard.Visible then
 						for _, child in ipairs(body:GetChildren()) do
@@ -1119,10 +1099,8 @@ do
 			end
 			mode.Text = info.mode or "Dashboard"
 			status.Text = info.status
-			stateBadge.Text = running and "LIVE" or "IDLE"
-			X.bind(stateBadge, "TextColor3", running and "Accent" or "DimText")
-			local pulse = X.instant and 0 or 0.3 + 0.3 * math.sin(now * 4)
-			X.tween(dot, 0.2, { BackgroundTransparency = running and pulse or 0.6 })
+			-- a still dot: lit while data comes in, faint while idle
+			X.tween(dot, 0.2, { BackgroundTransparency = running and 0 or 0.6 })
 			if self.collapsed then
 				return
 			end
@@ -1135,31 +1113,32 @@ do
 					mirror(target.model, target.live, now)
 				end
 				local hasModel = copy ~= nil
+				-- the stage shows a model, or says its preview is off; an empty stage is not drawn
+				local saverNote = self.saver and target.model ~= nil
+				local showStage = hasModel or saverNote or target.placeholder ~= nil
 				local viewHeight = hasModel and 130 or 28
-				local nameY = 37 + viewHeight
+				local nameY = showStage and 37 + viewHeight or 30
 				local hasName = target.label ~= nil
 				local hasDetails = hasName or ratio ~= nil
+				view.Visible = showStage
 				view.Size = UDim2.new(1, -20, 0, viewHeight)
 				viewport.Visible = hasModel
 				emptyIcon.Visible = not hasModel
-				placeholder.Text = self.saver and target.model and "Preview off (Performance saver)"
-					or target.placeholder
+				placeholder.Text = saverNote and "Preview off (Performance saver)" or target.placeholder or ""
 				targetName.Text = target.label or ""
 				targetName.Position = UDim2.fromOffset(12, nameY)
 				targetName.Visible = hasName
-				targetName.Size = UDim2.new(1, ratio and -70 or -24, 0, 18)
-				targetPercent.Position = UDim2.fromOffset(12, nameY)
-				targetPercent.Text = ratio and ("%d%%"):format(math.round(ratio * 100)) or ""
-				targetTrack.Position = UDim2.fromOffset(12, nameY + 25)
-				targetTrack.Visible = ratio ~= nil
-				targetHealth.Visible = ratio ~= nil
-				targetHealth.Position = UDim2.fromOffset(12, nameY + 35)
+				targetName.Size = UDim2.new(1, ratio and -110 or -24, 0, 18)
+				-- one number: the real health; the bar already shows the share
+				targetHealth.Position = UDim2.fromOffset(12, nameY)
 				targetHealth.Text = ratio
 						and (D.amount(math.ceil(target.health)) .. " / " .. D.amount(
 							math.ceil(target.maxHealth)
 						))
 					or ""
-				targetCard.Size = UDim2.new(1, -18, 0, nameY + (ratio and 57 or (hasDetails and 27 or 1)))
+				targetTrack.Position = UDim2.fromOffset(12, nameY + 25)
+				targetTrack.Visible = ratio ~= nil
+				targetCard.Size = UDim2.new(1, -18, 0, nameY + (ratio and 41 or (hasDetails and 27 or 1)))
 				targetBar(ratio)
 				distance.Visible = hasModel
 				distance.Text = target.distance and (D.amount(math.round(target.distance)) .. " studs") or ""
@@ -1173,7 +1152,7 @@ do
 			pooled(listCards, info.lists, createList, drawList)
 			healthRow.frame.Visible = health ~= nil
 			if health then
-				drawBar(healthRow, health)
+				drawBar(healthRow, health, nil, healthFill(health))
 			end
 			pooled(progressRows, info.progress, createProgress, drawBar)
 			pooled(materialCards, info.materials, createMaterial, drawMaterial)
@@ -1283,13 +1262,6 @@ do
 		end)
 		scope:Connect(X.RunService.Heartbeat, function()
 			local now = os.clock()
-			if holder.Visible then
-				sheen.Rotation = self.State == "live"
-						and not X.instant
-						and not self.saver
-						and (now * 110) % 360
-					or 0
-			end
 			-- the preview camera holds still; only the target's own animation moves
 			if copy and holder.Visible and not self.collapsed and not X.instant then
 				updatePose()

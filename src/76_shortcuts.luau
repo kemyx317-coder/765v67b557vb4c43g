@@ -73,36 +73,29 @@ do
 		local function board(name, heading, icon, order, fallback)
 			local frame, edge = overlay(name, rail)
 			frame.LayoutOrder = order
-			X.bind(edge, "Color", "Accent")
-			edge.Transparency = 0.55
+			-- a quiet outline and a plain icon, like the window's cards
+			edge.Transparency = 0.35
 			local top = X.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22) }, frame)
-			local tile = X.round(
-				X.make("Frame", {
-					Size = UDim2.fromOffset(22, 22),
-					BackgroundTransparency = 0.84,
-					Theme = { BackgroundColor3 = "Accent" },
-				}, top),
-				7
-			)
-			X.icon(tile, icon, 13, "Accent", { Position = UDim2.fromOffset(4.5, 4.5) })
+			X.icon(top, icon, 13, "DimText", {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 2, 0.5, 0),
+			})
 			local caption = label(top, heading, 22)
-			caption.Position = UDim2.fromOffset(30, 0)
-			caption.Size = UDim2.new(1, -60, 1, 0)
-			caption.FontFace = Font.new(X.fontFamily, Enum.FontWeight.Bold)
-			local badge = X.round(
-				X.make("TextLabel", {
-					Name = "Count",
-					Text = "0",
-					TextSize = 11,
-					Weight = Enum.FontWeight.Bold,
-					BackgroundTransparency = 0,
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, 0, 0.5, 0),
-					Size = UDim2.fromOffset(22, 16),
-					Theme = { BackgroundColor3 = "Element", TextColor3 = "Accent" },
-				}, top),
-				8
-			)
+			caption.Position = UDim2.fromOffset(22, 0)
+			caption.Size = UDim2.new(1, -52, 1, 0)
+			caption.FontFace = Font.new(X.fontFamily, Enum.FontWeight.SemiBold)
+			-- the count is quiet meta text, not a coloured pill
+			local badge = X.make("TextLabel", {
+				Name = "Count",
+				Text = "0",
+				TextSize = 11,
+				Weight = Enum.FontWeight.Medium,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(22, 16),
+				Theme = { TextColor3 = "DimText" },
+			}, top)
 			local empty = label(frame, fallback, 22)
 			empty.LayoutOrder = 99
 			X.bind(empty, "TextColor3", "DimText")
@@ -133,17 +126,18 @@ do
 				entry.chip = X.round(
 					X.make("TextLabel", {
 						TextSize = 10,
-						Weight = Enum.FontWeight.Bold,
+						Weight = Enum.FontWeight.Medium,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 						BackgroundTransparency = 0,
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, -4, 0.5, 0),
 						Size = UDim2.fromOffset(60, 16),
-						Theme = { BackgroundColor3 = "Background", TextColor3 = "Accent" },
+						Theme = { BackgroundColor3 = "Background", TextColor3 = "Text" },
 					}, inner),
 					5
 				)
-				X.stroke(entry.chip, "Accent", 0.65)
+				-- a key reads as a keycap: neutral face and edge
+				X.stroke(entry.chip, "Outline", 0.35)
 			else
 				entry.dot = X.round(
 					X.make("Frame", {
@@ -371,11 +365,6 @@ do
 		local nextUpdate = 0
 		scope:Connect(X.RunService.Heartbeat, function()
 			local now = os.clock()
-			if rail.Visible and active.Visible and not X.instant then
-				for index, entry in ipairs(running.rows) do
-					entry.dot.BackgroundTransparency = 0.35 + 0.35 * math.sin(now * 4 + index)
-				end
-			end
 			if now >= nextUpdate then
 				nextUpdate = now + 0.25
 				refresh()

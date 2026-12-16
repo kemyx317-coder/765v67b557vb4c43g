@@ -583,14 +583,6 @@ do
 		local expected = "rbxasset://ExorionPanel/aperture-" .. preset .. ".png"
 		check(window.brandImage.Image == expected, "sidebar logo did not follow " .. preset)
 		local descendants = window.gui:GetDescendants()
-		-- the round open button shows three bars instead of the logo
-		local bars = 0
-		for _, object in ipairs(descendants) do
-			if object.Name:match("^RestoreBar%d$") then
-				bars += 1
-			end
-		end
-		check(bars == 3, "restore button should have three bars, has " .. bars)
 		for _, name in ipairs({ "DashboardLogo", "IslandLogo" }) do
 			local image
 			for _, object in ipairs(descendants) do
@@ -659,6 +651,45 @@ do
 		set("ThemeColor", preset)
 		checkLogo(preset)
 	end
+	set("ThemeColor", "Ocean")
+
+	-- a theme change while a switch is still fading must not leave it on the old colours
+	local tweenService = service("TweenService")
+	local create, held = tweenService.Create, {}
+	tweenService._props.Create = function(owner, object, spec, goal)
+		local entry = { play = create(owner, object, spec, goal).Play }
+		table.insert(held, entry)
+		return {
+			Play = function()
+				entry.ready = true
+			end,
+			Cancel = function()
+				entry.ready = false
+			end,
+		}
+	end
+	local was = value("DemoRun")
+	set("DemoRun", not was)
+	set("ThemeColor", "Ember")
+	for _, entry in ipairs(held) do
+		if entry.ready then
+			entry.play()
+		end
+	end
+	tweenService._props.Create = create
+	local thumb
+	for _, object in ipairs(library.Options.DemoRun.Frame:GetDescendants()) do
+		if object.Name == "SwitchThumb" then
+			thumb = object
+		end
+	end
+	check(thumb ~= nil, "switch thumb not found")
+	local expected = value(not was and "Color_Accent" or "Color_Element")
+	check(
+		thumb.Parent.BackgroundColor3 == expected,
+		"switch kept the old theme after a mid-fade theme change"
+	)
+	set("DemoRun", was)
 	set("ThemeColor", "Ocean")
 end
 for _, section in ipairs(window.sections) do
@@ -813,12 +844,6 @@ do
 	part("IslandDashboard").Activated:Fire()
 	part("IslandCopy").Activated:Fire()
 	check(clipboard == "job", "job id was not copied")
-	part("IslandTimer").Activated:Fire()
-	check(part("IslandTimer").Text:match("^Stops all in"), "stop timer did not start")
-	for _ = 1, 4 do
-		part("IslandTimer").Activated:Fire()
-	end
-	check(part("IslandTimer").Text == "Stop timer: off", "stop timer did not cycle back to off")
 	for _, name in ipairs({ "IslandRejoin", "IslandHop" }) do
 		part(name).Activated:Fire()
 		check(window.modal ~= nil, name .. " left without asking")
@@ -907,7 +932,7 @@ do
 			label .. ": open island is larger than the screen"
 		)
 		local wide = pill.Size.X.Offset - 20
-		for _, name in ipairs({ "IslandMinutes15", "IslandMinutes120", "IslandTimer", "IslandHop" }) do
+		for _, name in ipairs({ "IslandPause", "IslandHop", "IslandCopy" }) do
 			local button = part(name)
 			local width = button.Size.X.Scale * wide + button.Size.X.Offset
 			check(width * scale >= 44, label .. ": " .. name .. " too narrow to tap")
@@ -989,7 +1014,22 @@ do
 	local cardSolid = hudCard.BackgroundTransparency or 0
 	set("CardOpacity", 100)
 	set("WindowOpacity", 100)
+	-- a switch that is off when glass comes on, then turned on, must look like any other on switch
+	local switchWas = value("DemoRun")
+	set("DemoRun", false)
 	set("LiquidGlass", true)
+	local switchBox
+	for _, object in ipairs(library.Options.DemoRun.Frame:GetDescendants()) do
+		if object.Name == "SwitchBox" then
+			switchBox = object
+		end
+	end
+	check(switchBox and switchBox.BackgroundTransparency == 0.8, "an off switch is not frosted on glass")
+	set("DemoRun", true)
+	check(switchBox.BackgroundTransparency == 0, "an on switch stayed frosted on glass")
+	set("DemoRun", false)
+	check(switchBox.BackgroundTransparency == 0.8, "a switch turned off again was not frosted")
+	set("DemoRun", switchWas)
 	check(
 		plate.BackgroundTransparency == 0.1
 			and hudCard.BackgroundTransparency == 0.94
@@ -1005,8 +1045,7 @@ do
 		end
 		error("island part missing: " .. name)
 	end
-	local islandParts =
-		{ isle("IslandVital1"), isle("IslandDashboard"), isle("IslandTimer"), isle("IslandMinutes15") }
+	local islandParts = { isle("IslandVital1"), isle("IslandDashboard"), isle("IslandCopy") }
 	for _, part in ipairs(islandParts) do
 		check(part.BackgroundTransparency == 0.94, "glass did not reach the island's " .. part.Name)
 	end
@@ -1098,6 +1137,16 @@ do
 	)
 	set("ExorionStreamer", false)
 	check(window.maskedName == before and window.face.ImageTransparency == 0, "streamer mode did not restore")
+	-- a name the host sets later (a key system's Discord name) is hidden by streamer mode too
+	local home = window.HomeWelcome
+	check(home ~= nil and home.Name.Text == before, "home card does not show the player name")
+	home:SetName("Discord name")
+	check(home.Name.Text == "Discord name", "SetName did not change the home card")
+	set("ExorionStreamer", true)
+	check(home.Name.Text == "Hidden", "streamer mode left a host-set name visible")
+	set("ExorionStreamer", false)
+	check(home.Name.Text == "Discord name", "streamer mode lost the host-set name")
+	home:SetName(before)
 	set("ExorionPerformance", true)
 	check(window.dashboard.saver and window.saver, "performance saver did not apply")
 	set("ExorionPerformance", false)
@@ -1357,8 +1406,24 @@ check(
 	"theme code did not import"
 )
 
--- unload saves preferences and releases everything
+-- the watermark opens into a card of readings when pressed, and closes again
 set("Watermark", true)
+do
+	local mark = window.noticeLayer:FindFirstChild("Watermark")
+	local details
+	for _, object in ipairs(mark:GetDescendants()) do
+		if object.Name == "WatermarkDetails" then
+			details = object
+		end
+	end
+	check(details and not details.Visible, "watermark starts opened")
+	mark.Activated:Fire()
+	check(details.Visible, "pressing the watermark did not open its details")
+	mark.Activated:Fire()
+	check(not details.Visible, "pressing the watermark again did not close it")
+end
+
+-- unload saves preferences and releases everything
 set("LiquidGlass", true)
 set("DemoRun", false)
 library:Destroy()

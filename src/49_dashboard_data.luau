@@ -193,10 +193,8 @@ do
 		return {
 			title = D.text(read(entry, "title"), generic and "Preview" or "Target"),
 			label = D.text(read(entry, "label")) or D.text(read(entry, "name")),
-			placeholder = D.text(
-				read(entry, "placeholder"),
-				generic and "Preview unavailable" or "No target"
-			),
+			-- only a host's own note; with no model and no note the stage is not drawn
+			placeholder = D.text(read(entry, "placeholder")),
 			model = typeof(model) == "Instance" and model or nil,
 			health = D.number(read(entry, "health")),
 			maxHealth = D.number(read(entry, "maxHealth")),

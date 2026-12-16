@@ -2,24 +2,27 @@
 -- Press it to open the running actions; it reads the same feed as the dashboard.
 do
 	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 42, 130, 300, 320, 5
-	-- left edge of the title (after the round logo), right edge (the chevron), and the time chip
-	local LEFT, RIGHT, CHIP_PAD = 46, 30, 14
-	local MAX_RECENT, SAMPLES = 3, 10
+	-- left edge of the title (after the round logo), right edge (the chevron), and room after the time
+	local LEFT, RIGHT, CHIP_PAD = 46, 30, 4
+	local MAX_RECENT = 3
 	-- how far a row slides in, how long it takes, and the wait between two rows
-	local SLIDE, SLIDE_TIME, STAGGER = 28, 0.3, 0.06
+	local SLIDE, SLIDE_TIME, STAGGER = 12, 0.3, 0.06
 	local WARN = Color3.fromRGB(235, 148, 28)
-	local MINUTES = { 0, 15, 30, 60, 120 }
+	-- one height for a row of readings, and the step between two rows of them
+	local VITAL, VITAL_STEP = 40, 46
 
-	-- the boxes the open island can show; Settings picks which (graph = draws recent history)
+	-- the readings the open island can show; Settings picks which
 	local TILES = {
-		{ key = "fps", name = "FPS", icon = "gauge", caption = "FPS", graph = true },
-		{ key = "ping", name = "Ping", icon = "activity", caption = "PING ms", graph = true },
-		{ key = "players", name = "Players", icon = "users", caption = "PLAYERS", graph = true },
-		{ key = "age", name = "Server age", icon = "server", caption = "SERVER AGE" },
-		{ key = "features", name = "Features on", icon = "power", caption = "FEATURES ON", graph = true },
-		{ key = "memory", name = "Memory", icon = "layers", caption = "MEMORY MB", graph = true },
-		{ key = "session", name = "Session time", icon = "play", caption = "SESSION" },
+		{ key = "fps", name = "FPS", caption = "FPS" },
+		{ key = "ping", name = "Ping", caption = "Ping (ms)" },
+		{ key = "players", name = "Players", caption = "Players" },
+		{ key = "age", name = "Server age", caption = "Server age" },
+		{ key = "features", name = "Features on", caption = "Features on" },
+		{ key = "memory", name = "Memory", caption = "Memory (MB)" },
+		{ key = "session", name = "Session time", caption = "Session" },
 	}
+	-- every time on the island reads the same way: 2:08, or 1:04:09 past the hour
+	local clockText = X.clockText
 	X.islandTileNames = {}
 	for index, spec in ipairs(TILES) do
 		X.islandTileNames[index] = spec.name
@@ -73,6 +76,11 @@ do
 	local function frameSlot(fps)
 		return (not fps or fps >= 50) and "Accent" or (fps >= 30 and "Warn" or "Risky")
 	end
+	-- a reading stays plain text until it is bad enough to need a look
+	local function readingSlot(key, value)
+		local slot = key == "fps" and frameSlot(value) or key == "ping" and pingSlot(value) or "Accent"
+		return slot == "Accent" and "Text" or slot
+	end
 
 	function X.island(library, window)
 		local scope = window.scope
@@ -113,8 +121,8 @@ do
 			}, window.noticeLayer),
 			PILL / 2
 		)
-		-- the border is a two-colour gradient that circles while something runs
-		local edge, sheen = X.overlayEdge(holder, scope)
+		-- a hairline edge; it takes the accent only for a moment when a feature changes
+		local edge = X.stroke(holder, "Outline", 0.35)
 		window.effects.addGlass(holder, PILL / 2, 0.1)
 		local scaler = X.make("UIScale", {}, holder)
 
@@ -158,7 +166,7 @@ do
 				return math.ceil((utf8.len(value) or #value) * size * 0.55)
 			end
 		end
-		local titleWidth = ruler(13, Enum.FontWeight.Bold)
+		local titleWidth = ruler(13, Enum.FontWeight.SemiBold)
 		local sideWidth = ruler(12, Enum.FontWeight.Medium)
 
 		-- ---- the pill ----
@@ -188,7 +196,7 @@ do
 		local fallback = text(badge, {
 			Text = window.title:sub(1, 1):upper(),
 			TextSize = 14,
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.fromScale(1, 1),
 			Theme = { TextColor3 = "Accent" },
@@ -196,49 +204,33 @@ do
 		window:BindLogo(logo, fallback)
 		local title = text(head, {
 			Name = "IslandTitle",
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextSize = 13,
 			Position = UDim2.fromOffset(LEFT, 0),
 			Size = UDim2.new(1, -140, 1, 0),
 		})
-		-- an equaliser while something runs, a connection dot while idle
+		-- one still dot: the accent while something runs, the connection's health while idle
 		local indicator = X.make("Frame", {
 			Name = "IslandIndicator",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Size = UDim2.fromOffset(13, 16),
+			Size = UDim2.fromOffset(6, 16),
 		}, head)
-		local bars = {}
-		for index = 1, 3 do
-			bars[index] = X.round(
-				X.make("Frame", {
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, (index - 1) * 5, 0.5, 0),
-					Size = UDim2.fromOffset(3, 4),
-					Theme = { BackgroundColor3 = "Accent" },
-				}, indicator),
-				2
-			)
-		end
 		local signal = dotAt(indicator, 6, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 		})
-		-- the time or ping sits in a small chip
-		local side = X.round(
-			text(head, {
-				Name = "IslandSide",
-				Weight = Enum.FontWeight.Medium,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextTruncate = Enum.TextTruncate.None,
-				BackgroundTransparency = 0.6,
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -RIGHT, 0.5, 0),
-				Size = UDim2.fromOffset(68, 24),
-				Theme = { TextColor3 = "Text", BackgroundColor3 = "Element" },
-			}),
-			12
-		)
+		-- the time or ping, as plain quiet text
+		local side = text(head, {
+			Name = "IslandSide",
+			Weight = Enum.FontWeight.Medium,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextTruncate = Enum.TextTruncate.None,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -RIGHT, 0.5, 0),
+			Size = UDim2.fromOffset(68, 24),
+			Theme = { TextColor3 = "DimText" },
+		})
 		local chevron = X.icon(head, "chevron-down", 13, "DimText", {
 			Name = "IslandChevron",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -266,82 +258,62 @@ do
 				Size = UDim2.new(1, -20, 0, height),
 			}, body)
 		end
-		local function card(object, radius)
-			X.round(object, radius or 10)
+		-- a quiet card: the panel colour and a thin neutral outline, never the accent.
+		-- On Liquid Glass it becomes a frosted tile like the rest of the island.
+		local function card(object)
+			X.round(object, 8)
 			object.BackgroundTransparency = 0
 			X.bind(object, "BackgroundColor3", "Panel")
-			return X.stroke(object, "Outline", 0.45)
+			local outline = X.stroke(object, "Outline", 0.55)
+			window.effects.addGlassTile(object)
+			return outline
 		end
 
-		-- what is happening right now
-		local hero = block("IslandHero", 1, 56)
-		X.round(hero, 12)
-		hero.BackgroundTransparency = 0
-		hero.BackgroundColor3 = Color3.new(1, 1, 1)
-		local heroEdge = X.stroke(hero, "Outline", 0.45)
-		local wash = X.make("UIGradient", { Rotation = 12 }, hero)
-		local function paintHero()
-			if window.effects.glassOn then
-				wash.Color = ColorSequence.new(X.colors.Accent, X.colors.Text)
-				hero.BackgroundTransparency = live and 0.86 or 0.92
-			else
-				local base = X.colors.Panel
-				wash.Color = ColorSequence.new(base:Lerp(X.colors.Accent, live and 0.22 or 0.1), base)
-				hero.BackgroundTransparency = 0
-			end
-		end
-		window.effects.addGlassTile(hero, false, true)
-		scope:Add(X.paint(paintHero))
-		local halo = dotAt(hero, 36, {
+		-- what is happening right now: the words and the session time
+		-- (the time is the one big figure and the one accent on the island)
+		local hero = block("IslandHero", 1, 48)
+		-- dots and words start in the same two columns as the words inside the cards below
+		local DOT_X, WORDS_X, CLOCK_WIDTH = 12, 24, 84
+		-- the inset of a figure inside a small card, and of the button inside a row card
+		local INSET, ROW_INSET = 10, 6
+		local liveDot = dotAt(hero, 6, {
+			Name = "IslandLiveDot",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(28, 28),
-			BackgroundTransparency = 1,
-		})
-		local emblem = X.round(
-			X.make("Frame", {
-				Position = UDim2.fromOffset(10, 10),
-				Size = UDim2.fromOffset(36, 36),
-				BackgroundTransparency = 0.82,
-				Theme = { BackgroundColor3 = "Accent" },
-			}, hero),
-			18
-		)
-		local emblemIcon = X.icon(emblem, "power", 17, "Accent", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
+			Position = UDim2.fromOffset(DOT_X, 15),
 		})
 		local status = text(hero, {
 			Name = "IslandStatus",
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.SemiBold,
 			TextSize = 14,
-			Position = UDim2.fromOffset(56, 10),
-			Size = UDim2.new(1, -66, 0, 18),
+			Position = UDim2.fromOffset(WORDS_X, 6),
+			Size = UDim2.new(1, -WORDS_X, 0, 18),
 		})
 		local clock = text(hero, {
 			Name = "IslandClock",
-			Weight = Enum.FontWeight.Bold,
+			Weight = Enum.FontWeight.Medium,
+			TextSize = 22,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -10, 0, 10),
-			Size = UDim2.fromOffset(62, 18),
+			Position = UDim2.new(1, -12, 0, 6),
+			Size = UDim2.fromOffset(CLOCK_WIDTH, 36),
 			Theme = { TextColor3 = "Accent" },
 		})
 		local subject = text(hero, {
 			Name = "IslandSubject",
 			TextSize = 11,
-			Position = UDim2.fromOffset(56, 29),
-			Size = UDim2.new(1, -66, 0, 15),
+			Position = UDim2.fromOffset(WORDS_X, 26),
+			Size = UDim2.new(1, -WORDS_X, 0, 15),
 			Theme = { TextColor3 = "DimText" },
 		})
 		local progress = X.round(
 			X.make("Frame", {
 				Name = "IslandProgress",
 				Visible = false,
-				Position = UDim2.fromOffset(10, 53),
-				Size = UDim2.new(1, -20, 0, 5),
+				Position = UDim2.fromOffset(DOT_X, 50),
+				Size = UDim2.new(1, -DOT_X * 2, 0, 3),
 				Theme = { BackgroundColor3 = "Element" },
 			}, hero),
-			3
+			2
 		)
 		local fill = X.round(
 			X.make(
@@ -353,107 +325,125 @@ do
 		)
 
 		-- the panel's own readings
-		local stats = block("IslandStats", 2, 42)
+		local stats = block("IslandStats", 2, 40)
 		local slots = {}
 		for index = 1, D.limits.hud do
 			local tile = X.make("Frame", { Visible = false }, stats)
 			card(tile)
-			window.effects.addGlassTile(tile)
 			slots[index] = {
 				tile = tile,
 				value = text(tile, {
-					Weight = Enum.FontWeight.Bold,
+					Weight = Enum.FontWeight.SemiBold,
 					TextSize = 13,
-					TextXAlignment = Enum.TextXAlignment.Center,
-					Position = UDim2.fromOffset(4, 5),
-					Size = UDim2.new(1, -8, 0, 17),
+					Position = UDim2.fromOffset(INSET, 4),
+					Size = UDim2.new(1, -INSET * 2, 0, 17),
 				}),
 				name = text(tile, {
 					TextSize = 10,
-					TextXAlignment = Enum.TextXAlignment.Center,
-					Position = UDim2.fromOffset(4, 23),
-					Size = UDim2.new(1, -8, 0, 13),
+					Position = UDim2.fromOffset(INSET, 21),
+					Size = UDim2.new(1, -INSET * 2, 0, 13),
 					Theme = { TextColor3 = "DimText" },
 				}),
 			}
 		end
 
-		local sectionRow = block("IslandSection", 4, 14)
+		local sectionRow = block("IslandSection", 4, 16)
 		local section = text(sectionRow, {
-			Weight = Enum.FontWeight.Bold,
-			TextSize = 10,
-			Position = UDim2.fromOffset(4, 0),
-			Size = UDim2.new(1, -8, 1, 0),
+			Weight = Enum.FontWeight.Medium,
+			TextSize = 11,
+			Size = UDim2.fromScale(1, 1),
 			Theme = { TextColor3 = "DimText" },
 		})
 
-		-- a tinted button: its words, edge and wash all take one colour
-		local function tinted(parent, name, caption, slot)
+		-- a quiet button: neutral until the pointer is on it, then it takes its colour.
+		-- lit keeps the colour on when the colour itself is the message (Resume).
+		local function quiet(parent, name, caption, rest)
 			local button = X.round(
 				X.make("TextButton", {
 					Name = name,
 					Text = caption,
-					Weight = Enum.FontWeight.Bold,
+					Weight = Enum.FontWeight.Medium,
 					TextSize = 11,
-					BackgroundTransparency = 0.86,
+					BackgroundTransparency = 1,
 				}, parent),
 				8
 			)
-			local outline = X.stroke(button, slot, 0.65)
-			tone(button, "BackgroundColor3", slot)
-			tone(button, "TextColor3", slot)
+			local state = {
+				button = button,
+				outline = X.stroke(button, "Outline", 0.5),
+				slot = "Risky",
+				rest = rest or "Text",
+				over = false,
+				lit = false,
+			}
+			function state.paint()
+				local hot = state.over or state.lit
+				tone(button, "TextColor3", hot and state.slot or state.rest)
+				tone(state.outline, "Color", hot and state.slot or "Outline")
+				tone(button, "BackgroundColor3", state.slot)
+				button.BackgroundTransparency = state.over and 0.88 or 1
+				if state.icon then
+					tone(state.icon, "ImageColor3", hot and state.slot or state.rest)
+				end
+			end
+			function state.set(slot, lit)
+				state.slot, state.lit = slot, lit == true
+				state.paint()
+			end
 			scope:Connect(button.MouseEnter, function()
-				X.tween(button, 0.15, { BackgroundTransparency = 0.72 })
+				state.over = true
+				state.paint()
 			end)
 			scope:Connect(button.MouseLeave, function()
-				X.tween(button, 0.2, { BackgroundTransparency = 0.86 })
+				state.over = false
+				state.paint()
 			end)
 			X.ripple(scope, button)
-			return button, outline
-		end
-		local function retint(button, outline, slot)
-			tone(button, "BackgroundColor3", slot)
-			tone(button, "TextColor3", slot)
-			tone(outline, "Color", slot)
+			state.paint()
+			return state
 		end
 
-		-- running features, or the ones switched off a moment ago
+		-- running features, or the ones switched off a moment ago: one quiet card each
 		local rows = {}
 		for index = 1, MAX_ROWS do
 			local row = block("IslandRow" .. index, 4 + index, 36)
 			row.Visible = false
 			-- the list owns the row's place, so the card inside it is what slides
 			local face = X.make("Frame", { Name = "IslandCard", Size = UDim2.fromScale(1, 1) }, row)
-			local edging = card(face)
-			window.effects.addGlassTile(face)
-			local dot =
-				dotAt(face, 7, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0) })
+			card(face)
+			local dot = dotAt(face, 6, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0, DOT_X, 0.5, 0),
+			})
 			local name = text(face, {
 				Weight = Enum.FontWeight.Medium,
-				Position = UDim2.new(0, 26, 0.5, -14),
-				Size = UDim2.new(1, -96, 0, 15),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, WORDS_X, 0.5, 0),
+				Size = UDim2.new(1, -WORDS_X - 120, 0, 16),
 			})
+			-- the time, right-aligned in one column next to the button
 			local detail = text(face, {
-				TextSize = 10,
-				Position = UDim2.new(0, 26, 0.5, 1),
-				Size = UDim2.new(1, -96, 0, 13),
+				Name = "IslandRowTime",
+				TextXAlignment = Enum.TextXAlignment.Right,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -60, 0.5, 0),
+				Size = UDim2.fromOffset(56, 16),
 				Theme = { TextColor3 = "DimText" },
 			})
-			local stop, outline = tinted(face, "IslandStop" .. index, "Stop", "Risky")
-			stop.AnchorPoint = Vector2.new(1, 0.5)
-			stop.Position = UDim2.new(1, -6, 0.5, 0)
+			local stop = quiet(face, "IslandStop" .. index, "Stop", "DimText")
+			stop.button.AnchorPoint = Vector2.new(1, 0.5)
+			stop.button.Position = UDim2.new(1, -ROW_INSET, 0.5, 0)
 			local entry = {
 				row = row,
 				face = face,
-				edging = edging,
 				dot = dot,
 				name = name,
 				detail = detail,
-				stop = stop,
-				outline = outline,
+				stop = stop.button,
+				quiet = stop,
 			}
 			rows[index] = entry
-			scope:Connect(stop.Activated, function()
+			scope:Connect(stop.button.Activated, function()
 				local option = entry.id and library.Options[entry.id]
 				if self.open and option and not window.modal then
 					option:SetValue(entry.recent == true)
@@ -469,43 +459,26 @@ do
 			Theme = { TextColor3 = "DimText" },
 		})
 
-		-- small boxes of live numbers, three to a row
-		local vitals = block("IslandServer", 25, 50)
+		-- live readings, three to a row: a figure and its caption in a quiet card each
+		local vitals = block("IslandServer", 25, VITAL)
 		local meters = {}
 		for index, spec in ipairs(TILES) do
-			local tile = X.make("Frame", {
-				Name = "IslandVital" .. index,
-				Visible = false,
-			}, vitals)
+			local tile = X.make("Frame", { Name = "IslandVital" .. index, Visible = false }, vitals)
 			card(tile)
-			window.effects.addGlassTile(tile)
-			X.icon(tile, spec.icon, 10, "DimText", { Position = UDim2.fromOffset(8, 8) })
+			local value = text(tile, {
+				Weight = Enum.FontWeight.SemiBold,
+				TextSize = 15,
+				Position = UDim2.fromOffset(INSET, 4),
+				Size = UDim2.new(1, -INSET * 2, 0, 18),
+			})
 			text(tile, {
 				Text = spec.caption,
-				TextSize = 9,
-				Weight = Enum.FontWeight.Bold,
-				Position = UDim2.fromOffset(22, 6),
-				Size = UDim2.new(1, -26, 0, 14),
+				TextSize = 10,
+				Position = UDim2.fromOffset(INSET, 22),
+				Size = UDim2.new(1, -INSET * 2, 0, 13),
 				Theme = { TextColor3 = "DimText" },
 			})
-			local value = text(tile, {
-				Weight = Enum.FontWeight.Bold,
-				TextSize = 15,
-				Position = UDim2.fromOffset(8, 24),
-				Size = UDim2.new(1, spec.graph and -44 or -12, 0, 19),
-			})
-			local graph = {}
-			for column = 1, spec.graph and SAMPLES or 0 do
-				graph[column] = X.make("Frame", {
-					AnchorPoint = Vector2.new(0, 1),
-					Position = UDim2.new(1, -37 + (column - 1) * 3, 1, -8),
-					Size = UDim2.fromOffset(2, 2),
-					BackgroundTransparency = 0.75 - 0.65 * (column / SAMPLES),
-					Theme = { BackgroundColor3 = "Accent" },
-				}, tile)
-			end
-			meters[index] =
-				{ spec = spec, tile = tile, value = value, graph = graph, history = {}, heights = {} }
+			meters[index] = { spec = spec, tile = tile, value = value }
 		end
 		local chosen = {}
 		local function layoutTiles()
@@ -514,13 +487,16 @@ do
 				local on = chosen[meter.spec.name] == true
 				meter.tile.Visible = on
 				if on then
-					meter.tile.Position = UDim2.new((count % 3) / 3, (count % 3) * 2, 0, (count // 3) * 54)
-					meter.tile.Size = UDim2.new(1 / 3, -4, 0, 50)
+					-- three columns with a 6 px gap between them
+					meter.tile.Position =
+						UDim2.new((count % 3) / 3, (count % 3) * 2, 0, (count // 3) * VITAL_STEP)
+					meter.tile.Size = UDim2.new(1 / 3, -4, 0, VITAL)
 					count += 1
 				end
 			end
 			vitals.Visible = count > 0
-			vitals.Size = UDim2.new(1, -20, 0, math.max(0, math.ceil(count / 3) * 54 - 4))
+			vitals.Size =
+				UDim2.new(1, -20, 0, math.max(0, math.ceil(count / 3) * VITAL_STEP - (VITAL_STEP - VITAL)))
 		end
 		-- accepts a list of names or the { name = true } map a multi dropdown gives
 		function self:SetTiles(selection)
@@ -535,26 +511,27 @@ do
 		end
 		self:SetTiles(X.islandTileDefault)
 		-- ---- actions ----
-		local footer = block("IslandFooter", 30, 118)
-		local pause, pauseEdge = tinted(footer, "IslandPause", "Stop all", "Risky")
+		local footer = block("IslandFooter", 30, 80)
+		-- neutral until hovered; it only keeps a colour while it offers Resume
+		local pauseState = quiet(footer, "IslandPause", "Stop all")
+		local pause = pauseState.button
 		pause.TextSize = 12
-		local pauseIcon = X.icon(pause, "power", 13, "Risky", {
+		local pauseIcon = X.icon(pause, "power", 13, "Text", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 12, 0.5, 0),
 		})
+		pauseState.icon = pauseIcon
+		pauseState.paint()
 
+		-- icon over a word in a quiet card; the pointer lifts the card a step
 		local tools = {}
 		local function tool(name, icon, caption)
-			local button = X.round(
-				X.make("TextButton", { Name = name, Theme = { BackgroundColor3 = "Panel" } }, footer),
-				10
-			)
-			local outline = X.stroke(button, "Outline", 0.45)
-			local picture = X.icon(button, icon, 16, "Text", {
+			local button = X.make("TextButton", { Name = name }, footer)
+			card(button)
+			local picture = X.icon(button, icon, 16, "DimText", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(0.5, 0, 0.5, -7),
 			})
-			local grow = X.make("UIScale", {}, picture)
 			local label = text(button, {
 				Text = caption,
 				TextSize = 10,
@@ -564,25 +541,22 @@ do
 				Size = UDim2.new(1, -2, 0, 13),
 				Theme = { TextColor3 = "DimText" },
 			})
-			window.effects.addGlassTile(button, "Panel", true)
-			-- on glass a hover brightens the frost; solid, it changes colour
+			-- on glass a hover brightens the frost; solid, the card steps up to the hover colour
 			local function hover(over)
 				if window.effects.glassOn then
 					X.tween(button, 0.15, { BackgroundTransparency = over and 0.86 or 0.94 })
 				else
-					X.fade(button, "BackgroundColor3", over and "Hover" or "Panel", 0.2)
+					X.fade(button, "BackgroundColor3", over and "Hover" or "Panel", 0.15)
 				end
 			end
 			scope:Connect(button.MouseEnter, function()
 				hover(true)
-				X.tween(grow, 0.25, { Scale = 1.18 }, Enum.EasingStyle.Quint)
 			end)
 			scope:Connect(button.MouseLeave, function()
 				hover(false)
-				X.tween(grow, 0.2, { Scale = 1 })
 			end)
 			X.ripple(scope, button)
-			local entry = { button = button, outline = outline, icon = picture, label = label, grow = grow }
+			local entry = { button = button, icon = picture, label = label }
 			table.insert(tools, entry)
 			return entry
 		end
@@ -591,33 +565,11 @@ do
 		local rejoinTool = tool("IslandRejoin", "refresh", "Rejoin")
 		local hopTool = tool("IslandHop", "server", "Hop")
 		local copyTool = tool("IslandCopy", "copy", "Copy ID")
+		-- a tool that is switched on reads brighter, without taking the accent
 		local function highlight(entry, on)
-			tone(entry.icon, "ImageColor3", on and "Accent" or "Text")
-			tone(entry.outline, "Color", on and "Accent" or window.effects.edgeSlot())
+			tone(entry.icon, "ImageColor3", on and "Text" or "DimText")
+			tone(entry.label, "TextColor3", on and "Text" or "DimText")
 		end
-
-		local timer = X.round(
-			X.make("TextButton", {
-				Name = "IslandTimer",
-				Text = "Stop timer: off",
-				TextSize = 11,
-				Weight = Enum.FontWeight.Medium,
-				Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" },
-			}, footer),
-			8
-		)
-		window.effects.addGlassTile(timer, "Element")
-		X.ripple(scope, timer)
-		local countdown = X.round(
-			X.make("Frame", {
-				Visible = false,
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 8, 1, -2),
-				Size = UDim2.fromOffset(0, 2),
-				Theme = { BackgroundColor3 = "Accent" },
-			}, timer),
-			1
-		)
 
 		-- what Stop all switched off, so one more press brings exactly that back
 		local stopped, resumable = nil, false
@@ -641,65 +593,16 @@ do
 			stopped = nil
 		end
 
-		local choice, deadline = 1, nil
-		local function pick(index)
-			choice = index
-			deadline = MINUTES[choice] > 0 and os.clock() + MINUTES[choice] * 60 or nil
-		end
-		local function checkTimer(now)
-			if deadline and now >= deadline then
-				pick(1)
-				stopAll()
-				say(window, "Stop timer finished: features are off.")
-				if window.recap then
-					window.recap:Note("timer", "Your stop timer reached zero.")
-				end
-			end
-		end
-		local chips = {}
-		for index = 2, #MINUTES do
-			local minutes = MINUTES[index]
-			local chip = X.round(
-				X.make("TextButton", {
-					Name = "IslandMinutes" .. minutes,
-					Text = minutes >= 60 and (minutes // 60 .. "h") or (minutes .. "m"),
-					TextSize = 11,
-					Weight = Enum.FontWeight.Bold,
-					Theme = { BackgroundColor3 = "Panel" },
-				}, footer),
-				8
-			)
-			local outline = X.stroke(chip, "Outline", 0.45)
-			window.effects.addGlassTile(chip, "Panel", true)
-			tone(chip, "TextColor3", "DimText")
-			X.ripple(scope, chip)
-			chips[index] = { button = chip, outline = outline }
-		end
-
 		local function arrange(touch)
-			local main, tall, low = touch or 32, math.max(46, touch or 0), touch or 28
+			local main, tall = touch or 32, math.max(40, touch or 0)
 			-- nothing to stop or bring back: the button makes way
-			local lead = pause.Visible and main + 6 or 0
+			local lead = pause.Visible and main + 8 or 0
 			pause.Size = UDim2.new(1, 0, 0, main)
 			for index, entry in ipairs(tools) do
 				entry.button.Position = UDim2.new((index - 1) / #tools, index - 1, 0, lead)
 				entry.button.Size = UDim2.new(1 / #tools, -4, 0, tall)
 			end
-			local third = lead + tall + 6
-			-- a finger needs wider chips, so they get a line of their own under the timer
-			local from, share = 0.44, 0.14
-			local fourth = third
-			if touch then
-				from, share = 0, 1 / (#MINUTES - 1)
-				fourth = third + low + 6
-			end
-			timer.Position = UDim2.fromOffset(0, third)
-			timer.Size = UDim2.new(touch and 1 or from, touch and 0 or -2, 0, low)
-			for index, chip in pairs(chips) do
-				chip.button.Position = UDim2.new(from + (index - 2) * share, 2, 0, fourth)
-				chip.button.Size = UDim2.new(share, -2, 0, low)
-			end
-			footer.Size = UDim2.new(1, -20, 0, fourth + low)
+			footer.Size = UDim2.new(1, -20, 0, lead + tall)
 		end
 
 		local known, activeSince, flashText, flashUntil = nil, nil, nil, 0
@@ -712,7 +615,7 @@ do
 			end
 		end
 
-		-- a short message and a flash of the border whenever a feature changes
+		-- a short message whenever a feature changes; the edge takes the accent meanwhile
 		local function announce(actions, now)
 			local current = {}
 			for _, option in ipairs(actions) do
@@ -738,9 +641,6 @@ do
 				end
 				if message then
 					flashText, flashUntil = message, now + 1.8
-					edge.Transparency = 0
-					edge.Thickness = 3
-					X.tween(edge, 0.8, { Transparency = live and 0.1 or 0.6, Thickness = 1.4 })
 				end
 			end
 			known = current
@@ -781,22 +681,6 @@ do
 			return ok and tonumber(found) or nil
 		end
 
-		-- keeps the last few readings so each tile can draw them
-		local nextSample = 0
-		local function sample(now)
-			if now < nextSample then
-				return
-			end
-			nextSample = now + 1
-			for _, meter in ipairs(meters) do
-				if meter.spec.graph and meter.tile.Visible then
-					table.insert(meter.history, reading(meter.spec.key) or 0)
-					if #meter.history > SAMPLES then
-						table.remove(meter.history, 1)
-					end
-				end
-			end
-		end
 		local function drawVitals()
 			for _, meter in ipairs(meters) do
 				if not meter.tile.Visible then
@@ -810,32 +694,15 @@ do
 				elseif key == "players" then
 					meter.value.Text = ("%d/%d"):format(current, room)
 				elseif key == "age" or key == "session" then
-					meter.value.Text = X.duration(current)
+					meter.value.Text = clockText(current)
 				else
 					meter.value.Text = tostring(math.floor(current + 0.5))
 				end
-				local colour = key == "fps" and frameSlot(current)
-					or key == "ping" and pingSlot(current)
-					or "Accent"
-				local top = key == "players" and math.max(1, room) or 1
-				for _, past in ipairs(meter.history) do
-					top = math.max(top, past)
-				end
-				for column, bar in ipairs(meter.graph) do
-					local past = meter.history[#meter.history - SAMPLES + column]
-					local tall = past and math.max(2, math.floor(18 * math.clamp(past / top, 0, 1) + 0.5))
-						or 2
-					if meter.heights[column] ~= tall then
-						meter.heights[column] = tall
-						X.tween(bar, 0.24, { Size = UDim2.fromOffset(2, tall) })
-					end
-					tone(bar, "BackgroundColor3", colour)
-				end
+				tone(meter.value, "TextColor3", readingSlot(key, current))
 			end
 		end
 		local lastWidth, lastHeight, lastX, lastY = 0, 0, nil, nil
 		local lastLive, lastHeading
-		local lastGlass = false
 
 		local function settleBody()
 			-- Let the shell clip the content during collapse instead of cutting to a blank panel.
@@ -867,8 +734,11 @@ do
 		-- the status card: what runs, for how long and how far along
 		local function drawHero(actions, info, summary, elapsed)
 			status.Text = info and info.status ~= "" and info.status or summary
-			clock.Text = live and X.duration(elapsed) or ""
-			status.Size = UDim2.new(1, live and -132 or -66, 0, 18)
+			clock.Text = live and clockText(elapsed) or ""
+			-- the words stop short of the time, so a long name never runs under it
+			local room = UDim2.new(1, live and -(WORDS_X + CLOCK_WIDTH + 8) or -WORDS_X, 0, 18)
+			status.Size = room
+			subject.Size = UDim2.new(room.X.Scale, room.X.Offset, 0, 15)
 			local about
 			local stage = info and info.segments
 			if stage and (not info.target or info.genericPreview) then
@@ -907,7 +777,7 @@ do
 				ratio = info.segments.current / info.segments.total
 			end
 			progress.Visible = ratio ~= nil
-			hero.Size = UDim2.new(1, -20, 0, ratio and 66 or 56)
+			hero.Size = UDim2.new(1, -20, 0, ratio and 56 or 48)
 			if ratio then
 				X.tween(fill, 0.25, { Size = UDim2.fromScale(ratio, 1) })
 			end
@@ -940,7 +810,7 @@ do
 			end
 		end
 
-		-- puts a row's card where its slide has got to
+		-- puts a row's line where its short slide has got to
 		local function slide(entry, now)
 			if not entry.from then
 				return
@@ -950,9 +820,6 @@ do
 			local eased = 1 - (1 - passed) ^ 3
 			entry.face.Visible = now >= entry.from or passed == 1
 			entry.face.Position = UDim2.fromOffset(math.floor(SLIDE * (1 - eased) + 0.5), 0)
-			local glass = window.effects.glassOn
-			entry.face.BackgroundTransparency = 1 - (glass and 0.06 or 1) * eased
-			entry.edging.Transparency = 1 - (glass and 0.35 or 0.55) * eased
 			if passed == 1 then
 				entry.from = nil
 			end
@@ -964,22 +831,20 @@ do
 				for _, past in ipairs(recent) do
 					local option = library.Options[past.id]
 					if option and option.Value ~= true then
-						table.insert(
-							listed,
-							{ option = option, detail = "off for " .. X.duration(now - past.at) }
-						)
+						table.insert(listed, { option = option, detail = clockText(now - past.at) .. " ago" })
 					end
 				end
 			else
 				for _, option in ipairs(actions) do
 					local from = since[option.Id] or now
-					table.insert(listed, { option = option, detail = "on for " .. X.duration(now - from) })
+					table.insert(listed, { option = option, detail = clockText(now - from) })
 				end
 			end
 			local count = math.min(#listed, MAX_ROWS)
 			sectionRow.Visible = count > 0
-			section.Text = earlier and "RECENTLY ON" or "RUNNING"
-			local rowHeight = math.max(36, touch and touch + 4 or 0)
+			section.Text = earlier and "Recently on" or "Running"
+			local rowHeight = math.max(36, touch and touch + 8 or 0)
+			local stopWidth = math.max(52, touch or 0)
 			for index, entry in ipairs(rows) do
 				local item = index <= count and listed[index] or nil
 				local id = item and item.option.Id
@@ -987,7 +852,11 @@ do
 				entry.id, entry.recent = id, earlier
 				entry.row.Visible = item ~= nil
 				entry.row.Size = UDim2.new(1, -20, 0, rowHeight)
-				entry.stop.Size = UDim2.fromOffset(math.max(52, touch or 0), touch or 24)
+				entry.stop.Size = UDim2.fromOffset(stopWidth, touch or 24)
+				-- the time column sits just left of the button, the name takes the rest
+				local beside = ROW_INSET + stopWidth + 8
+				entry.detail.Position = UDim2.new(1, -beside, 0.5, 0)
+				entry.name.Size = UDim2.new(1, -(WORDS_X + beside + 56 + 8), 0, 16)
 				if item then
 					if self.cascade or arrived then
 						entry.from = now + (self.cascade and 0.08 or 0) + (index - 1) * STAGGER
@@ -996,14 +865,8 @@ do
 					entry.name.Text = item.option.Title
 					entry.detail.Text = item.detail
 					entry.stop.Text = earlier and "Start" or "Stop"
-					retint(entry.stop, entry.outline, earlier and "Accent" or "Risky")
+					entry.quiet.set(earlier and "Accent" or "Risky", false)
 					tone(entry.dot, "BackgroundColor3", earlier and "Outline" or "Accent")
-					if arrived and not X.instant then
-						local rest = X.colors[window.effects.glassOn and "Text" or "Panel"]
-						entry.face.BackgroundColor3 =
-							rest:Lerp(X.colors.Accent, window.effects.glassOn and 1 or 0.35)
-						X.tween(entry.face, 0.7, { BackgroundColor3 = rest })
-					end
 				end
 			end
 			self.cascade = false
@@ -1011,7 +874,7 @@ do
 			note.Text = ("+ %d more in the menu"):format(#listed - count)
 		end
 
-		local function drawActions(actions, now, touch)
+		local function drawActions(actions, touch)
 			highlight(menuTool, window.visible)
 			menuTool.label.Text = window.visible and "Close" or "Menu"
 			highlight(boardTool, dashboard.enabled)
@@ -1024,21 +887,9 @@ do
 			pause.Visible = #actions > 0 or resumable
 			arrange(touch)
 			pauseIcon.Position = UDim2.new(0.5, -math.ceil(titleWidth(pause.Text) / 2) - 19, 0.5, 0)
-			retint(pause, pauseEdge, colour)
-			tone(pauseIcon, "ImageColor3", colour)
+			-- Resume keeps the accent: the colour says there is something to bring back
+			pauseState.set(colour, resumable)
 			pauseIcon.Image = X.iconId(resumable and "play" or "power")
-			timer.Text = deadline and ("Stops all in " .. X.duration(math.ceil(deadline - now)))
-				or "Stop timer: off"
-			countdown.Visible = deadline ~= nil
-			if deadline then
-				local left = math.clamp((deadline - now) / (MINUTES[choice] * 60), 0, 1)
-				countdown.Size = UDim2.new(left, -16 * left, 0, 2)
-			end
-			for index, chip in pairs(chips) do
-				local on = deadline ~= nil and choice == index
-				tone(chip.button, "TextColor3", on and "Accent" or "DimText")
-				tone(chip.outline, "Color", on and "Accent" or window.effects.edgeSlot())
-			end
 		end
 
 		local function contentHeight()
@@ -1059,7 +910,6 @@ do
 		end
 
 		local function render()
-			checkTimer(os.clock())
 			local shown = self.enabled and not window.modal and not window:Covered()
 			if not shown then
 				if self.open and window:Covered() then
@@ -1078,24 +928,13 @@ do
 			local info = dashboard.snapshot
 			live = info ~= nil or #actions > 0
 			announce(actions, now)
-			sample(now)
 			activeSince = live and (activeSince or now) or nil
 			local elapsed = live and math.clamp(info and info.elapsed or now - activeSince, 0, 1e10) or 0
-			if window.effects.glassOn ~= lastGlass then
-				lastGlass = window.effects.glassOn
-				paintHero()
-				tone(heroEdge, "Color", live and "Accent" or window.effects.edgeSlot())
-			end
 			if live ~= lastLive then
 				lastLive = live
-				paintHero()
-				tone(heroEdge, "Color", live and "Accent" or window.effects.edgeSlot())
-				emblemIcon.Image = X.iconId(live and "activity" or "power")
-				X.spin(emblemIcon, -120)
-				if now >= flashUntil then
-					edge.Transparency = live and 0.1 or 0.6
-				end
+				tone(liveDot, "BackgroundColor3", live and "Accent" or "Outline")
 			end
+			tone(edge, "Color", now < flashUntil and "Accent" or "Outline")
 
 			local summary = "Nothing running"
 			if info and info.mode then
@@ -1115,8 +954,8 @@ do
 			title.Text = heading
 			if heading ~= lastHeading then
 				if lastHeading and not X.instant then
-					title.Position = UDim2.fromOffset(40, 3)
-					X.tween(title, 0.2, { Position = UDim2.fromOffset(40, 0) })
+					title.Position = UDim2.fromOffset(LEFT, 3)
+					X.tween(title, 0.2, { Position = UDim2.fromOffset(LEFT, 0) })
 				end
 				lastHeading = heading
 			end
@@ -1125,15 +964,11 @@ do
 			if self.open then
 				side.Text = #actions > 0 and (#actions .. " on") or (live and "Live" or "Idle")
 			elseif live then
-				side.Text = X.duration(elapsed)
+				side.Text = clockText(elapsed)
 			else
 				side.Text = ping and (ping .. " ms") or "Idle"
 			end
-			for _, bar in ipairs(bars) do
-				bar.Visible = live
-			end
-			signal.Visible = not live
-			tone(signal, "BackgroundColor3", pingSlot(ping))
+			tone(signal, "BackgroundColor3", live and "Accent" or pingSlot(ping))
 
 			local view = window:Viewport()
 			local scale = window.scale or 1
@@ -1148,7 +983,7 @@ do
 			end
 
 			local reading = sideWidth(side.Text) + CHIP_PAD
-			local mark = live and 13 or 6
+			local mark = 6
 			side.Size = UDim2.fromOffset(reading, 24)
 			indicator.Size = UDim2.fromOffset(mark, 16)
 			indicator.Position = UDim2.new(1, -(RIGHT + reading + 8), 0.5, 0)
@@ -1165,7 +1000,7 @@ do
 				drawStats(info)
 				drawRows(actions, now, touch)
 				drawVitals()
-				drawActions(actions, now, touch)
+				drawActions(actions, touch)
 				local content = contentHeight()
 				body.CanvasSize = UDim2.fromOffset(0, content)
 				height = math.min(pillHeight + content, math.max(pillHeight, view.Y / scale - 16))
@@ -1205,7 +1040,6 @@ do
 			self.enabled = enabled == true
 			dashboard:SetFeed(self.enabled)
 			if not self.enabled then
-				pick(1) -- a hidden timer must not surprise anyone
 				self:SetOpen(false)
 			else
 				render()
@@ -1282,15 +1116,6 @@ do
 			end
 			say(window, X.copy(game.JobId) and "Job ID copied." or "Clipboard unavailable.")
 		end)
-		press(timer, function()
-			pick(choice % #MINUTES + 1)
-		end)
-		-- one press picks a time; pressing the lit one switches the timer off
-		for index, chip in pairs(chips) do
-			press(chip.button, function()
-				pick((deadline and choice == index) and 1 or index)
-			end)
-		end
 		scope:Connect(X.Input.InputBegan, function(input)
 			if self.open and X.isPress(input) and not X.inside(holder, input.Position) then
 				self:SetOpen(false)
@@ -1312,32 +1137,10 @@ do
 				return
 			end
 			settleBody()
-			local still = X.instant or window.saver
-			if live then
-				for index, bar in ipairs(bars) do
-					local size = still and 8 or 6 + 9 * math.abs(math.sin(now * (3.1 + index * 0.9) + index))
-					bar.Size = UDim2.fromOffset(3, size)
-				end
-			end
-			-- idle moves too, only slower and softer than while something runs
-			sheen.Rotation = still and 0 or (now * (live and 110 or 60)) % 360
-			local beat = (still or live) and 0 or 0.5 + 0.5 * math.sin(now * 2.6)
-			signal.Size = UDim2.fromOffset(6 + 2 * beat, 6 + 2 * beat)
-			signal.BackgroundTransparency = 0.35 * beat
-			-- a change flash owns the border until it ends
-			if not live and now >= flashUntil then
-				edge.Transparency = still and 0.6 or 0.3 + 0.15 * math.sin(now * 1.8)
-			end
+			-- nothing loops: the only motion left is a row settling into place
 			if self.open then
-				-- a ring spreading from the status emblem, slow and faint while idle
-				local wave = still and 0 or (now * (live and 0.8 or 0.35)) % 1
-				local reach = 36 + 14 * wave
-				halo.Size = UDim2.fromOffset(reach, reach)
-				halo.BackgroundTransparency = still and 1 or 0.78 + 0.22 * wave
-				for index, entry in ipairs(rows) do
+				for _, entry in ipairs(rows) do
 					slide(entry, now)
-					entry.dot.BackgroundTransparency = (still or entry.recent) and 0
-						or 0.35 + 0.35 * math.sin(now * 4 + index)
 				end
 			end
 		end)

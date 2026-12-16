@@ -21,7 +21,6 @@ window.recap:Note("error", "Something your script wants to report")
 | A session starts / everything stops | on by default |
 | Any feature changes | off by default |
 | An error happens (at most once a minute) | on by default |
-| The stop timer finishes | on by default |
 | Progress report every N minutes | off by default |
 
 | Included | |
