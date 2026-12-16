@@ -231,12 +231,16 @@ do
 				window.toggleKey = ok and key or nil
 			end,
 		}))
-		local function toggle(id, title, default, apply, description)
-			return menu:AddToggle(
+		-- section: which card the switch goes in (Menu unless given)
+		local function toggle(id, title, default, apply, description, section)
+			return (section or menu):AddToggle(
 				id,
 				{ Title = title, Default = default, Callback = apply, Description = description }
 			)
 		end
+		-- the long Menu card is split: screen effects and privacy/performance get cards of their own
+		local effectsCard = tab:AddSection({ Title = "Effects", Icon = "image", Column = 2 })
+		local privacy = tab:AddSection({ Title = "Privacy & performance", Icon = "shield", Column = 1 })
 		localOnly(
 			toggle(
 				"AutoHide",
@@ -264,15 +268,15 @@ do
 		end, "A round button that brings the hub back while it is hidden")
 		toggle("CustomCursor", "Custom cursor", false, function(value)
 			effects.cursor = value
-		end)
+		end, nil, effectsCard)
 		toggle("DimBackground", "Dim background", false, function(value)
 			effects.dim = value
-		end, "Darkens the game behind the menu")
+		end, "Darkens the game behind the menu", effectsCard)
 		local function weather(key, value)
 			effects[key] = value
 			effects.buildWeather()
 		end
-		menu:AddDropdown("Weather", {
+		effectsCard:AddDropdown("Weather", {
 			Title = "Weather",
 			Values = X.WEATHER,
 			Default = "Off",
@@ -280,7 +284,7 @@ do
 				weather("weather", value)
 			end,
 		})
-		menu:AddDropdown("WeatherArea", {
+		effectsCard:AddDropdown("WeatherArea", {
 			Title = "Weather area",
 			Values = { "Inside UI", "Whole screen" },
 			Default = "Inside UI",
@@ -290,13 +294,13 @@ do
 		})
 		toggle("WeatherMinimized", "Weather when minimized", false, function(value)
 			effects.weatherMinimized = value
-		end, "Keeps whole-screen weather falling while the menu is hidden")
+		end, "Keeps whole-screen weather falling while the menu is hidden", effectsCard)
 		for _, spec in ipairs({
 			{ "WeatherAmount", "Weather amount", "weatherAmount" },
 			{ "WeatherSize", "Weather size", "weatherSize" },
 		}) do
 			local last
-			menu:AddSlider(spec[1], {
+			effectsCard:AddSlider(spec[1], {
 				Title = spec[2],
 				Min = 25,
 				Max = 250,
@@ -323,21 +327,21 @@ do
 		toggle("ExorionReduceMotion", "Reduce UI motion", false, function(value)
 			reduced = value
 			motion()
-		end)
+		end, nil, privacy)
 		toggle("ExorionPerformance", "Performance saver", false, function(value)
 			saver = value
 			window.saver, effects.saver, window.dashboard.saver = value, value, value
 			motion()
-		end, "No motion, weather or model previews, and slower refreshing")
+		end, "No motion, weather or model previews, and slower refreshing", privacy)
 		toggle("ExorionStreamer", "Streamer mode", false, function(value)
 			window:SetStreamer(value)
-		end, "Hides your name, avatar, Job ID and webhook address")
+		end, "Hides your name, avatar, Job ID and webhook address", privacy)
 		toggle("ExorionHideOverlays", "Hide dashboard and Island in menu", true, function(value)
 			window.hideOverlays = value
 			if window.ready then
 				window:RefreshOverlays()
 			end
-		end, "They come back when you close the menu")
+		end, "They come back when you close the menu", privacy)
 		button(menu, "Reset card layout", function()
 			for _, other in ipairs(window.tabs) do
 				other:ResetLayout()

@@ -390,7 +390,8 @@ do
 			6
 		)
 		local grow = X.make("UIScale", { Name = "KnobGrow", Scale = 1 }, knob)
-		local halo = X.stroke(knob, "Accent", 1, 3)
+		-- a thin neutral ring while hovered or dragged, not an accent glow
+		local halo = X.stroke(knob, "Text", 1, 2)
 		local function text(value)
 			return (decimals > 0 and ("%." .. decimals .. "f"):format(value) or tostring(value)) .. suffix
 		end
@@ -398,7 +399,7 @@ do
 		local function feel()
 			local size = dragging and 1.55 or (hovering and 1.3 or 1)
 			X.tween(grow, 0.24, { Scale = size }, Enum.EasingStyle.Quint)
-			X.tween(halo, 0.24, { Transparency = dragging and 0.4 or (hovering and 0.65 or 1) })
+			X.tween(halo, 0.24, { Transparency = dragging and 0.6 or (hovering and 0.8 or 1) })
 		end
 		window.scope:Connect(hit.MouseEnter, function()
 			hovering = true

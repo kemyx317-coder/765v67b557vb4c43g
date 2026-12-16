@@ -1424,6 +1424,23 @@ do
 		scope:Connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
 			tabList.CanvasSize = UDim2.fromOffset(0, tabLayout.AbsoluteContentSize.Y / self.scale + 6)
 		end)
+		-- one accent bar for the selected tab: it glides from tab to tab, and follows the list
+		-- while groups fold or it scrolls (it sits beside the list, which would lay it out as a row)
+		self.tabIndicator = X.round(
+			X.make("Frame", {
+				Name = "TabIndicator",
+				Visible = false,
+				Size = UDim2.fromOffset(3, 18),
+				ZIndex = 2,
+				Theme = { BackgroundColor3 = "Accent" },
+			}, sidebar),
+			2
+		)
+		scope:Connect(X.RunService.Heartbeat, function()
+			if self.root.Visible then
+				self:_placeIndicator(false)
+			end
+		end)
 		X.make("Frame", {
 			Size = UDim2.new(1, -24, 0, 1),
 			Position = UDim2.new(0, 12, 1, -62),
@@ -1476,9 +1493,10 @@ do
 			Theme = { TextColor3 = "DimText" },
 		}, self.profileText)
 		scope:Add(X.paint(function()
+			-- the value reads in the text colour; the accent stays for state
 			detail.Text = ('%s <font color="#%s">%s</font>'):format(
 				footer.Label or "Plan:",
-				X.colors.Accent:ToHex(),
+				X.colors.Text:ToHex(),
 				footer.Value or "Free"
 			)
 		end))
@@ -2146,6 +2164,18 @@ do
 			if self.scope.dead then
 				return nil
 			end
+			local duration = config.Duration or 4
+			-- the same message again, while its card is still up, counts on that card
+			local key = tostring(config.Title or self.title) .. "\0" .. tostring(config.Content or "")
+			for _, open in ipairs(live) do
+				if open.key == key then
+					open.count += 1
+					open.countLabel.Text = "x" .. open.count
+					open.countLabel.Visible = true
+					open.closeAt = os.clock() + duration
+					return open
+				end
+			end
 			order += 1
 			local card = X.round(
 				X.make("TextButton", {
@@ -2161,16 +2191,27 @@ do
 			self.effects.glassSurface(card, 0.25)
 			X.pad(card, 14, 10)
 			X.list(card, 3)
-			X.make("TextLabel", {
+			local heading = X.make("TextLabel", {
 				Text = tostring(config.Title or self.title),
 				Weight = Enum.FontWeight.SemiBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextWrapped = true,
 				AutomaticSize = Enum.AutomaticSize.Y,
-				Size = UDim2.new(1, 0, 0, 16),
+				Size = UDim2.new(1, -28, 0, 16),
 				LayoutOrder = 1,
 				Theme = { TextColor3 = "Text" },
 			}, card)
+			-- how many times this message came in, as quiet text at the heading's end
+			local countLabel = X.make("TextLabel", {
+				Name = "NoticeCount",
+				Visible = false,
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 28, 0, 0),
+				Size = UDim2.fromOffset(28, 16),
+				Theme = { TextColor3 = "DimText" },
+			}, heading)
 			X.make("TextLabel", {
 				Text = tostring(config.Content or ""),
 				TextSize = 12,
@@ -2188,7 +2229,7 @@ do
 				card.BackgroundTransparency = 1
 				X.tween(card, 0.22, { BackgroundTransparency = arrival })
 			end
-			local notice = {}
+			local notice = { key = key, count = 1, countLabel = countLabel, closeAt = os.clock() + duration }
 			function notice:Close()
 				local index = table.find(live, notice)
 				if index then
@@ -2203,9 +2244,16 @@ do
 			card.Activated:Connect(function()
 				notice:Close()
 			end)
-			task.delay(config.Duration or 4, function()
-				notice:Close()
-			end)
+			-- a repeat pushes closeAt back, so the card stays while the message keeps coming
+			local function expire()
+				local left = notice.closeAt - os.clock()
+				if left > 0.05 then
+					task.delay(left, expire)
+				else
+					notice:Close()
+				end
+			end
+			task.delay(duration, expire)
 			return notice
 		end
 	end
@@ -2318,7 +2366,9 @@ do
 		local full = tab.fullHeight or 32
 		if tab.slide then
 			for _, running in ipairs(tab.slide) do
-				running:Cancel()
+				if running.Cancel then
+					running:Cancel()
+				end
 			end
 			tab.slide = nil
 		end
@@ -2330,8 +2380,8 @@ do
 			tab.label.TextTransparency = 0
 			return
 		end
-		-- a small cascade: opening runs top to bottom, closing runs bottom to top
-		local wait = (shown and step - 1 or count - step) * 0.03
+		-- a light cascade: opening runs top to bottom, closing runs bottom to top
+		local wait = (shown and step - 1 or count - step) * 0.02
 		if shown then
 			button.Size = UDim2.new(1, -4, 0, 0)
 			button.Visible = true
@@ -2345,31 +2395,31 @@ do
 				goal
 			)
 		end
-		-- the height eases in and out; the icon and name fade a little ahead of it, so the
-		-- text is never squashed while the button is almost shut
+		-- the height folds with an ease-out (quick start, soft stop); the icon and name fade a
+		-- little after it opens and quickly as it closes, so text is never squashed
 		local slide = {
 			tween(
 				button,
-				0.36,
-				Enum.EasingStyle.Quart,
-				Enum.EasingDirection.InOut,
+				0.3,
+				Enum.EasingStyle.Quint,
+				Enum.EasingDirection.Out,
 				wait,
 				{ Size = UDim2.new(1, -4, 0, shown and full or 0) }
 			),
 			tween(
 				tab.icon,
-				0.22,
+				shown and 0.2 or 0.12,
 				Enum.EasingStyle.Sine,
 				Enum.EasingDirection.Out,
-				shown and wait + 0.1 or wait,
+				shown and wait + 0.06 or wait,
 				{ ImageTransparency = shown and 0 or 1 }
 			),
 			tween(
 				tab.label,
-				0.22,
+				shown and 0.2 or 0.12,
 				Enum.EasingStyle.Sine,
 				Enum.EasingDirection.Out,
-				shown and wait + 0.1 or wait,
+				shown and wait + 0.06 or wait,
 				{ TextTransparency = shown and 0 or 1 }
 			),
 		}
@@ -2395,9 +2445,13 @@ do
 		for step, tab in ipairs(group.tabs) do
 			showTabButton(tab, not tab.hidden and (icons or group.open), animate, step, #group.tabs)
 		end
-		group.chevron.Image = X.iconId(group.open and "chevron-down" or "chevron-right")
-		if animate then
-			X.spin(group.chevron, group.open and -90 or 90)
+		-- one arrow that simply turns: down while open, right while closed
+		local turn = group.open and 0 or -90
+		if animate and not X.instant then
+			X.tween(group.chevron, 0.25, { Rotation = turn }, Enum.EasingStyle.Quint)
+		else
+			X.stopMotion(group.chevron)
+			group.chevron.Rotation = turn
 		end
 	end
 
@@ -2476,22 +2530,12 @@ do
 			}, self.tabList),
 			8
 		)
-		tab.marker = X.round(
-			X.make("Frame", {
-				Visible = false,
-				Size = UDim2.fromOffset(3, 18),
-				Position = UDim2.fromOffset(0, 7),
-				Theme = { BackgroundColor3 = "Accent" },
-			}, tab.button),
-			2
-		)
 		tab.icon =
 			X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 8) })
 		self:TrackTouch(tab.button, function(touch)
 			local height = touch or 32
 			tab.fullHeight = height
 			tab.button.Size = UDim2.new(1, -4, 0, height)
-			tab.marker.Position = UDim2.fromOffset(0, (height - 18) / 2)
 			tab.icon.Position = UDim2.fromOffset(13, (height - 16) / 2)
 		end)
 		tab.label = X.make("TextLabel", {
@@ -2542,11 +2586,17 @@ do
 			-- only the open page stays in the window. A page that is hidden but still inside would be
 			-- recalculated on every move, resize and show, which is what made dragging slow.
 			other.page.Parent = on and self.pages or nil
-			other.marker.Visible = on
-			X.stopMotion(other.button)
-			other.button.BackgroundTransparency = on and 0.2 or 1
-			X.bind(other.label, "TextColor3", on and "Text" or "DimText")
-			X.bind(other.icon, "ImageColor3", on and "Accent" or "DimText")
+			-- the highlight and the colours crossfade; nothing bounces or overshoots
+			if instant or X.instant then
+				X.stopMotion(other.button)
+				other.button.BackgroundTransparency = on and 0.2 or 1
+				X.bind(other.label, "TextColor3", on and "Text" or "DimText")
+				X.bind(other.icon, "ImageColor3", on and "Accent" or "DimText")
+			else
+				X.tween(other.button, 0.2, { BackgroundTransparency = on and 0.2 or 1 })
+				X.fade(other.label, "TextColor3", on and "Text" or "DimText", 0.2)
+				X.fade(other.icon, "ImageColor3", on and "Accent" or "DimText", 0.2)
+			end
 		end
 		if not tab.group.open then
 			tab.group.open = true
@@ -2559,19 +2609,52 @@ do
 		tab.page.Position = UDim2.fromOffset(0, 0)
 		tab:_arrange()
 		if previous ~= tab and not instant then
-			tab.marker.Size = UDim2.fromOffset(3, 0)
-			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quint)
-			-- the icon of the tab you just opened gives a small springy bounce, and its name
-			-- slides into place with it
-			local bounce = tab.icon:FindFirstChildOfClass("UIScale") or X.make("UIScale", {}, tab.icon)
-			X.pop(bounce, 0.7, 1, 0.4, Enum.EasingStyle.Back)
-			if not X.instant then
-				tab.label.Position = UDim2.fromOffset(47, 0)
-				X.tween(tab.label, 0.4, { Position = UDim2.fromOffset(38, 0) }, Enum.EasingStyle.Back)
-			end
+			-- the accent bar glides from the old tab to this one
+			self:_placeIndicator(true)
 			tab:_enter()
+		else
+			self:_placeIndicator(false)
 		end
 		return true
+	end
+
+	-- where the accent bar belongs: beside the selected tab, in the sidebar's own units
+	-- (the window's UIScale is taken out). Nil when that tab is folded away or scrolled off.
+	function Window:_indicatorAt()
+		local tab = self.selected
+		local button = tab and tab.button
+		local scale = self.uiScale.Scale
+		if not button or not button.Visible or scale <= 0 then
+			return nil
+		end
+		local size, at = button.AbsoluteSize, button.AbsolutePosition
+		if size.Y < 12 * scale then
+			return nil
+		end
+		local middle = at.Y + size.Y / 2
+		local list = self.tabList
+		if middle < list.AbsolutePosition.Y or middle > list.AbsolutePosition.Y + list.AbsoluteSize.Y then
+			return nil
+		end
+		local origin = self.sidebar.AbsolutePosition
+		return UDim2.fromOffset((at.X - origin.X) / scale, (middle - origin.Y) / scale - 9)
+	end
+
+	-- glide: tween there (a tab change); otherwise follow at once, unless a glide is still running
+	function Window:_placeIndicator(glide)
+		local bar = self.tabIndicator
+		local at = self:_indicatorAt()
+		if not at then
+			bar.Visible = false
+			return
+		end
+		if glide and bar.Visible and not X.instant then
+			self.indicatorUntil = os.clock() + 0.32
+			X.tween(bar, 0.3, { Position = at }, Enum.EasingStyle.Quint)
+		elseif os.clock() >= (self.indicatorUntil or 0) and bar.Position ~= at then
+			bar.Position = at
+		end
+		bar.Visible = true
 	end
 
 	-- ---- search ----
@@ -3443,7 +3526,8 @@ do
 			6
 		)
 		local grow = X.make("UIScale", { Name = "KnobGrow", Scale = 1 }, knob)
-		local halo = X.stroke(knob, "Accent", 1, 3)
+		-- a thin neutral ring while hovered or dragged, not an accent glow
+		local halo = X.stroke(knob, "Text", 1, 2)
 		local function text(value)
 			return (decimals > 0 and ("%." .. decimals .. "f"):format(value) or tostring(value)) .. suffix
 		end
@@ -3451,7 +3535,7 @@ do
 		local function feel()
 			local size = dragging and 1.55 or (hovering and 1.3 or 1)
 			X.tween(grow, 0.24, { Scale = size }, Enum.EasingStyle.Quint)
-			X.tween(halo, 0.24, { Transparency = dragging and 0.4 or (hovering and 0.65 or 1) })
+			X.tween(halo, 0.24, { Transparency = dragging and 0.6 or (hovering and 0.8 or 1) })
 		end
 		window.scope:Connect(hit.MouseEnter, function()
 			hovering = true
@@ -4469,7 +4553,11 @@ do
 					not state.glassOn
 					or not (object:IsA("Frame") or object:IsA("TextButton") or object:IsA("TextBox"))
 					or object.BackgroundTransparency > 0.5
-					or X.slotOf(object, "BackgroundColor3") ~= "Element"
+					-- a button under the pointer is still an Element control, only hovered
+					or (
+						X.slotOf(object, "BackgroundColor3") ~= "Element"
+						and X.slotOf(object, "BackgroundColor3") ~= "Hover"
+					)
 				then
 					return
 				end
@@ -4783,16 +4871,25 @@ do
 			}, window.noticeLayer),
 			8
 		)
-		X.pad(mark, 10, 6)
 		X.stroke(mark, "Outline", 0.35)
-		X.list(mark, 6)
+		-- Liquid Glass sits on the pill; the readings live in an inner frame, so the list
+		-- layout never picks up the glass layers
+		state.addGlass(mark, 8, 0.1)
+		local inner = X.make("Frame", {
+			Name = "WatermarkBody",
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.XY,
+			Size = UDim2.fromOffset(0, 0),
+		}, mark)
+		X.pad(inner, 10, 6)
+		X.list(inner, 6)
 		local row = X.make("Frame", {
 			Name = "WatermarkRow",
 			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, 16),
 			LayoutOrder = 1,
-		}, mark)
+		}, inner)
 		X.list(row, 8, {
 			FillDirection = Enum.FillDirection.Horizontal,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -4828,7 +4925,7 @@ do
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.new(1, 0, 0, 0),
 			LayoutOrder = 2,
-		}, mark)
+		}, inner)
 		X.list(details, 2)
 		local lines = {}
 		for index, caption in ipairs({ "Players", "Session", "Server age", "Memory" }) do
@@ -4857,13 +4954,26 @@ do
 			}
 		end
 		state.watermarkOpen = false
-		scope:Connect(mark.Activated, function()
-			state.watermarkOpen = not state.watermarkOpen
+		-- the open card closes by itself after a few seconds, so it never sits on the player list
+		local WATERMARK_OPEN_TIME, opening = 6, 0
+		function state.setWatermarkOpen(open)
+			state.watermarkOpen = open == true
 			details.Visible = state.watermarkOpen
 			X.tween(chevron, 0.2, { Rotation = state.watermarkOpen and 180 or 0 })
-			if state.watermarkOpen then
-				state.drawWatermarkDetails()
+			if not state.watermarkOpen then
+				return
 			end
+			state.drawWatermarkDetails()
+			opening += 1
+			local this = opening
+			task.delay(WATERMARK_OPEN_TIME, function()
+				if this == opening and state.watermarkOpen and not window.scope.dead then
+					state.setWatermarkOpen(false)
+				end
+			end)
+		end
+		scope:Connect(mark.Activated, function()
+			state.setWatermarkOpen(not state.watermarkOpen)
 		end)
 
 		-- a reading stays in the text colour until it is poor (same limits as the island)
@@ -5556,9 +5666,12 @@ do
 			Size = UDim2.new(1, 0, 0, 52),
 			BackgroundTransparency = 1, -- a fill here would square off the panel's corners
 		}, panel)
-		X.make("Frame", {
-			Position = UDim2.new(0, 0, 1, -1),
-			Size = UDim2.new(1, 0, 0, 1),
+		-- a hairline under the header, inset like the cards; hidden while collapsed, where it
+		-- would sit on the panel's own bottom edge and cut across its rounded corners
+		local divider = X.make("Frame", {
+			Name = "HeaderDivider",
+			Position = UDim2.new(0, 12, 1, -1),
+			Size = UDim2.new(1, -24, 0, 1),
 			BackgroundTransparency = 0.45,
 			Theme = { BackgroundColor3 = "Outline" },
 		}, header)
@@ -6244,8 +6357,7 @@ do
 			local cap = math.max(52, screen.Y - 80)
 			local boardY = compact and math.max(8, window.islandReserve or 0) or 60
 			if compact then
-				local reserve = window.shortcutReserve or 0
-				cap = math.min(cap, math.max(52, screen.Y - reserve - boardY - 8))
+				cap = math.min(cap, math.max(52, screen.Y - boardY - 8))
 			end
 			local maxWidth = math.max(1, screen.X - 16)
 			if resizeAt and not compact then
@@ -6319,6 +6431,7 @@ do
 			local before = holder.Size
 			folding = nil
 			self.collapsed = not self.collapsed
+			divider.Visible = not self.collapsed
 			-- the cards stay while the box closes over them, and are filled in before it opens
 			body.Visible = true
 			foldIcon.Image = X.iconId(self.collapsed and "chevron-down" or "chevron-up")
@@ -7931,12 +8044,16 @@ do
 				window.toggleKey = ok and key or nil
 			end,
 		}))
-		local function toggle(id, title, default, apply, description)
-			return menu:AddToggle(
+		-- section: which card the switch goes in (Menu unless given)
+		local function toggle(id, title, default, apply, description, section)
+			return (section or menu):AddToggle(
 				id,
 				{ Title = title, Default = default, Callback = apply, Description = description }
 			)
 		end
+		-- the long Menu card is split: screen effects and privacy/performance get cards of their own
+		local effectsCard = tab:AddSection({ Title = "Effects", Icon = "image", Column = 2 })
+		local privacy = tab:AddSection({ Title = "Privacy & performance", Icon = "shield", Column = 1 })
 		localOnly(
 			toggle(
 				"AutoHide",
@@ -7964,15 +8081,15 @@ do
 		end, "A round button that brings the hub back while it is hidden")
 		toggle("CustomCursor", "Custom cursor", false, function(value)
 			effects.cursor = value
-		end)
+		end, nil, effectsCard)
 		toggle("DimBackground", "Dim background", false, function(value)
 			effects.dim = value
-		end, "Darkens the game behind the menu")
+		end, "Darkens the game behind the menu", effectsCard)
 		local function weather(key, value)
 			effects[key] = value
 			effects.buildWeather()
 		end
-		menu:AddDropdown("Weather", {
+		effectsCard:AddDropdown("Weather", {
 			Title = "Weather",
 			Values = X.WEATHER,
 			Default = "Off",
@@ -7980,7 +8097,7 @@ do
 				weather("weather", value)
 			end,
 		})
-		menu:AddDropdown("WeatherArea", {
+		effectsCard:AddDropdown("WeatherArea", {
 			Title = "Weather area",
 			Values = { "Inside UI", "Whole screen" },
 			Default = "Inside UI",
@@ -7990,13 +8107,13 @@ do
 		})
 		toggle("WeatherMinimized", "Weather when minimized", false, function(value)
 			effects.weatherMinimized = value
-		end, "Keeps whole-screen weather falling while the menu is hidden")
+		end, "Keeps whole-screen weather falling while the menu is hidden", effectsCard)
 		for _, spec in ipairs({
 			{ "WeatherAmount", "Weather amount", "weatherAmount" },
 			{ "WeatherSize", "Weather size", "weatherSize" },
 		}) do
 			local last
-			menu:AddSlider(spec[1], {
+			effectsCard:AddSlider(spec[1], {
 				Title = spec[2],
 				Min = 25,
 				Max = 250,
@@ -8023,21 +8140,21 @@ do
 		toggle("ExorionReduceMotion", "Reduce UI motion", false, function(value)
 			reduced = value
 			motion()
-		end)
+		end, nil, privacy)
 		toggle("ExorionPerformance", "Performance saver", false, function(value)
 			saver = value
 			window.saver, effects.saver, window.dashboard.saver = value, value, value
 			motion()
-		end, "No motion, weather or model previews, and slower refreshing")
+		end, "No motion, weather or model previews, and slower refreshing", privacy)
 		toggle("ExorionStreamer", "Streamer mode", false, function(value)
 			window:SetStreamer(value)
-		end, "Hides your name, avatar, Job ID and webhook address")
+		end, "Hides your name, avatar, Job ID and webhook address", privacy)
 		toggle("ExorionHideOverlays", "Hide dashboard and Island in menu", true, function(value)
 			window.hideOverlays = value
 			if window.ready then
 				window:RefreshOverlays()
 			end
-		end, "They come back when you close the menu")
+		end, "They come back when you close the menu", privacy)
 		button(menu, "Reset card layout", function()
 			for _, other in ipairs(window.tabs) do
 				other:ResetLayout()
@@ -8724,7 +8841,7 @@ end
 -- ==== 76_shortcuts.luau ====
 -- Game-independent tools. Shortcut buttons always use the original option setter.
 do
-	local MAX_PINS, MAX_FAVORITES, MAX_LINES = 6, 12, 12
+	local MAX_FAVORITES = 12
 
 	function X.shortcuts(library, window)
 		local settings = window.SettingsTab
@@ -8754,25 +8871,6 @@ do
 			local option = library.Options[id]
 			return option and option.Title or id
 		end
-		local function overlay(name, parent)
-			local frame = X.round(
-				X.make("Frame", {
-					Name = name,
-					Visible = false,
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					Theme = { BackgroundColor3 = "Panel" },
-				}, parent),
-				9
-			)
-			-- drawn inside the card: the scrolling rail would cut off an outer border
-			local edge = X.stroke(frame, "Outline")
-			edge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
-			edge.LineJoinMode = Enum.LineJoinMode.Round
-			X.pad(frame, 8)
-			X.list(frame, 4)
-			return frame, edge
-		end
 		local function label(parent, title, size)
 			return X.make("TextLabel", {
 				Text = title,
@@ -8783,148 +8881,14 @@ do
 				Theme = { TextColor3 = "Text" },
 			}, parent)
 		end
-		local rail = X.make("ScrollingFrame", {
-			Name = "QuickAccessOverlays",
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -12, 1, -16),
-			Size = UDim2.new(0, 192, 0.46, 0),
-			CanvasSize = UDim2.fromOffset(0, 0),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			Visible = false,
-		}, window.noticeLayer)
-		X.list(rail, 6, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
-		-- a card with an icon heading, a count and rows that slide in
-		local function board(name, heading, icon, order, fallback)
-			local frame, edge = overlay(name, rail)
-			frame.LayoutOrder = order
-			-- a quiet outline and a plain icon, like the window's cards
-			edge.Transparency = 0.35
-			local top = X.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22) }, frame)
-			X.icon(top, icon, 13, "DimText", {
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 2, 0.5, 0),
-			})
-			local caption = label(top, heading, 22)
-			caption.Position = UDim2.fromOffset(22, 0)
-			caption.Size = UDim2.new(1, -52, 1, 0)
-			caption.FontFace = Font.new(X.fontFamily, Enum.FontWeight.SemiBold)
-			-- the count is quiet meta text, not a coloured pill
-			local badge = X.make("TextLabel", {
-				Name = "Count",
-				Text = "0",
-				TextSize = 11,
-				Weight = Enum.FontWeight.Medium,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(22, 16),
-				Theme = { TextColor3 = "DimText" },
-			}, top)
-			local empty = label(frame, fallback, 22)
-			empty.LayoutOrder = 99
-			X.bind(empty, "TextColor3", "DimText")
-			return { frame = frame, badge = badge, empty = empty, rows = {} }
-		end
-		local running = board("ActiveFeatures", "Running", "activity", 1, "Nothing running")
-		local bound = board("KeybindList", "Keybinds", "gamepad", 2, "No keys assigned")
-		local active, keys = running.frame, bound.frame
-
-		local function makeRow(target, index, keyed)
-			local row = X.make("Frame", {
-				Name = "OverlayRow",
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-				LayoutOrder = index,
-				Size = UDim2.new(1, 0, 0, 24),
-			}, target.frame)
-			local inner = X.round(
-				X.make(
-					"Frame",
-					{ Size = UDim2.fromScale(1, 1), Theme = { BackgroundColor3 = "Element" } },
-					row
-				),
-				7
-			)
-			local entry = { row = row, inner = inner }
-			if keyed then
-				entry.chip = X.round(
-					X.make("TextLabel", {
-						TextSize = 10,
-						Weight = Enum.FontWeight.Medium,
-						TextTruncate = Enum.TextTruncate.AtEnd,
-						BackgroundTransparency = 0,
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, -4, 0.5, 0),
-						Size = UDim2.fromOffset(60, 16),
-						Theme = { BackgroundColor3 = "Background", TextColor3 = "Text" },
-					}, inner),
-					5
-				)
-				-- a key reads as a keycap: neutral face and edge
-				X.stroke(entry.chip, "Outline", 0.35)
-			else
-				entry.dot = X.round(
-					X.make("Frame", {
-						AnchorPoint = Vector2.new(0, 0.5),
-						Position = UDim2.new(0, 8, 0.5, 0),
-						Size = UDim2.fromOffset(6, 6),
-						Theme = { BackgroundColor3 = "Accent" },
-					}, inner),
-					3
-				)
-			end
-			entry.name = label(inner, "", 24)
-			entry.name.TextSize = 11
-			entry.name.Position = UDim2.fromOffset(keyed and 8 or 20, 0)
-			entry.name.Size = UDim2.new(1, keyed and -76 or -24, 1, 0)
-			return entry
-		end
-		local function drawRows(target, entries, keyed)
-			for index, item in ipairs(entries) do
-				local entry = target.rows[index]
-				if not entry then
-					entry = makeRow(target, index, keyed)
-					target.rows[index] = entry
-				end
-				local fresh = entry.key ~= item.name or not entry.row.Visible
-				entry.key = item.name
-				entry.name.Text = item.name
-				if keyed then
-					entry.chip.Text = item.bind
-				end
-				entry.row.Visible = true
-				if fresh then
-					entry.inner.Position = UDim2.fromOffset(40, 0)
-					X.tween(entry.inner, 0.35, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
-				end
-			end
-			for index = #entries + 1, #target.rows do
-				target.rows[index].row.Visible = false
-			end
-			target.empty.Visible = #entries == 0
-			target.badge.Text = tostring(#entries)
-		end
-		local pinRail = X.make("ScrollingFrame", {
-			Name = "PinRail",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 12, 1, -12),
-			Size = UDim2.fromOffset(192, 0),
-			CanvasSize = UDim2.fromOffset(0, 0),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			Visible = false,
-		}, window.noticeLayer)
-		local pins = overlay("PinnedButtons", pinRail)
 		local function localOption(option)
 			option.Local, option.Interface = true, true
 			return option
 		end
-		local showActive =
-			localOption(menu:AddToggle("ExorionShowActive", { Title = "Active features list" }))
-		local showKeys = localOption(menu:AddToggle("ExorionShowKeys", { Title = "Keybind overlay" }))
-		local pinned = localOption(menu:AddDropdown("ExorionPins", {
+		-- pinned toggles appear in the open island (the first 4); there is no floating rail
+		localOption(menu:AddDropdown("ExorionPins", {
 			Title = "Pin toggles",
-			Description = "Tap the label to toggle. Tap × beside it to unpin. Shows the first 6.",
+			Description = "The first 4 show in the open island, where a tap switches them.",
 			Values = pinIds,
 			Multi = true,
 			Display = caption,
@@ -8941,29 +8905,20 @@ do
 		local favoriteList = favorites:AddPanel(24)
 		X.list(favoriteList, 4)
 		local empty = label(favoriteList, "Choose favorites in Settings → Quick access.", 22)
-		local function makeButtons(parent, count, floating)
+		-- favorites on Home: a tap opens the control where it lives
+		local function makeButtons(parent, count)
 			local buttons = {}
 			for index = 1, count do
-				local row = parent
-				if floating then
-					row = X.make("Frame", {
-						Name = "PinRow" .. index,
-						BackgroundTransparency = 1,
-						Size = UDim2.new(1, 0, 0, 44),
-						LayoutOrder = index,
-						Visible = false,
-					}, parent)
-				end
 				local button = X.round(
 					X.make("TextButton", {
 						Name = "Shortcut" .. index,
-						Size = floating and UDim2.new(1, -48, 1, 0) or UDim2.new(1, 0, 0, 34),
+						Size = UDim2.new(1, 0, 0, 34),
 						LayoutOrder = index,
 						Visible = false,
 						TextSize = 12,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 						Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" },
-					}, row),
+					}, parent),
 					7
 				)
 				X.ripple(scope, button)
@@ -8973,50 +8928,20 @@ do
 				scope:Connect(button.MouseLeave, function()
 					X.fade(button, "BackgroundColor3", "Element", 0.25)
 				end)
-				local entry = { button = button, container = floating and row or button }
+				local entry = { button = button }
 				buttons[index] = entry
 				scope:Connect(button.Activated, function()
 					local option = entry.id and library.Options[entry.id]
 					if not option or window.modal or not option.Frame.Parent then
 						return
 					end
-					if floating then
-						option:SetValue(not option.Value)
-						window.RefreshShortcuts()
-					else
-						window:Reveal({ section = option.Section, row = option.Frame })
-					end
+					window:Reveal({ section = option.Section, row = option.Frame })
 				end)
-				if floating then
-					local remove = X.round(
-						X.make("TextButton", {
-							Name = "Unpin" .. index,
-							Text = "×",
-							TextSize = 19,
-							Position = UDim2.new(1, -44, 0, 0),
-							Size = UDim2.fromOffset(44, 44),
-							Theme = { BackgroundColor3 = "Element", TextColor3 = "DimText" },
-						}, row),
-						7
-					)
-					X.ripple(scope, remove)
-					window:Tooltip(remove, "Unpin without changing the feature")
-					scope:Connect(remove.Activated, function()
-						if not entry.id or window.modal then
-							return
-						end
-						local selected = table.clone(pinned.Value)
-						selected[entry.id] = nil
-						pinned:SetValue(selected)
-						window.RefreshShortcuts()
-					end)
-				end
 			end
 			return buttons
 		end
-		local pinButtons = makeButtons(pins, MAX_PINS, true)
-		local favoriteButtons = makeButtons(favoriteList, MAX_FAVORITES, false)
-		local function fill(buttons, selected, ids, floating)
+		local favoriteButtons = makeButtons(favoriteList, MAX_FAVORITES)
+		local function fill(buttons, selected, ids)
 			local count = 0
 			for _, id in ipairs(ids) do
 				local option = library.Options[id]
@@ -9024,10 +8949,8 @@ do
 					count += 1
 					local entry = buttons[count]
 					entry.id = id
-					local prefix = floating and (option.Value == true and "●  " or "○  ") or "★  "
-					entry.button.Text = prefix .. option.Title
+					entry.button.Text = "★  " .. option.Title
 					entry.button.Visible = true
-					entry.container.Visible = true
 					X.bind(entry.button, "TextColor3", option.Value == true and "Accent" or "Text")
 					if count == #buttons then
 						break
@@ -9037,36 +8960,11 @@ do
 			for index = count + 1, #buttons do
 				buttons[index].id = nil
 				buttons[index].button.Visible = false
-				buttons[index].container.Visible = false
 			end
 			return count
 		end
 		local function refresh()
-			local on, hotkeys = {}, {}
-			if window.toggleKey then
-				table.insert(hotkeys, { name = "Menu", bind = window.toggleKey.Name })
-			end
-			for _, option in ipairs(X.activeActions(library)) do
-				if #on < MAX_LINES then
-					table.insert(on, { name = option.Title })
-				end
-			end
-			for _, id in ipairs(library.order) do
-				local option = library.Options[id]
-				if
-					option.Type == "Keybind"
-					and id ~= "MenuKey"
-					and option.Value ~= "None"
-					and #hotkeys < MAX_LINES
-				then
-					table.insert(hotkeys, { name = option.Title, bind = tostring(option.Value) })
-				end
-			end
-			drawRows(running, on, false)
-			drawRows(bound, hotkeys, true)
-			active.Visible, keys.Visible = showActive.Value == true, showKeys.Value == true
-			rail.Visible = active.Visible or keys.Visible
-			local count = fill(favoriteButtons, starred.Value, favoriteIds, false)
+			local count = fill(favoriteButtons, starred.Value, favoriteIds)
 			local target = window:TouchTarget()
 			local favoriteHeight = target or 34
 			for _, entry in ipairs(favoriteButtons) do
@@ -9074,17 +8972,6 @@ do
 			end
 			favoriteList.Size = UDim2.new(1, 0, 0, count > 0 and count * (favoriteHeight + 4) - 4 or 24)
 			empty.Visible = count == 0
-			local pinCount = fill(pinButtons, pinned.Value, pinIds, true)
-			pins.Visible = pinCount > 0
-			pinRail.Visible = pins.Visible
-			local view = window:Viewport()
-			local width = math.clamp(math.floor((view.X - 32) / 2), 96, 192)
-			local railHeight = math.floor(view.Y * (target and 0.25 or 0.46))
-			local pinHeight = math.min(pinCount * 48 + 12, math.floor(view.Y * (target and 0.25 or 0.62)))
-			rail.Size = UDim2.fromOffset(width, railHeight)
-			pinRail.Size = UDim2.fromOffset(width, pinHeight)
-			window.shortcutReserve =
-				math.max(rail.Visible and railHeight + 16 or 0, pins.Visible and pinHeight + 12 or 0)
 		end
 		local nextUpdate = 0
 		scope:Connect(X.RunService.Heartbeat, function()
@@ -9348,17 +9235,51 @@ do
 			Position = UDim2.fromOffset(LEFT, 0),
 			Size = UDim2.new(1, -140, 1, 0),
 		})
-		-- one still dot: the accent while something runs, the connection's health while idle
+		-- the run light: grey while nothing runs, the theme's accent while something does.
+		-- On a change it crossfades and pops once; while something runs a glow breathes behind it.
 		local indicator = X.make("Frame", {
 			Name = "IslandIndicator",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Size = UDim2.fromOffset(6, 16),
 		}, head)
-		local signal = dotAt(indicator, 6, {
+		-- the glow behind the light (made first, so it sits under): three soft rings that fade
+		-- outward, scaled by a UIScale so the breath moves in sub-pixel steps, not whole pixels
+		local glow = X.make("Frame", {
+			Name = "IslandRunGlow",
+			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(22, 22),
+		}, indicator)
+		local glowScale = X.make("UIScale", {}, glow)
+		-- size and how strong each ring is at the brightest point of the breath
+		local GLOW_RINGS = { { 22, 0.88 }, { 16, 0.78 }, { 11, 0.62 } }
+		local rings = {}
+		for index, spec in ipairs(GLOW_RINGS) do
+			rings[index] = dotAt(glow, spec[1], {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				BackgroundTransparency = 1,
+			})
+		end
+		local signal = dotAt(indicator, 6, {
+			Name = "IslandRunLight",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Theme = { BackgroundColor3 = "DimText" },
 		})
+		local signalPop = X.make("UIScale", {}, signal)
+		local signalSlot = "DimText"
+		local function runLight(running)
+			local slot = running and "Accent" or "DimText"
+			if slot == signalSlot then
+				return
+			end
+			signalSlot = slot
+			X.fade(signal, "BackgroundColor3", slot, 0.35)
+			X.pop(signalPop, 1.8, 1, 0.45)
+		end
 		-- the time or ping, as plain quiet text
 		local side = text(head, {
 			Name = "IslandSide",
@@ -9484,6 +9405,73 @@ do
 					Theme = { TextColor3 = "DimText" },
 				}),
 			}
+		end
+
+		-- pinned toggles (Settings -> Quick access -> Pin toggles): a tap switches the feature
+		local MAX_PINS = 4
+		local pinBlock = block("IslandPins", 3, 0)
+		pinBlock.Visible = false
+		local pinCards = {}
+		for index = 1, MAX_PINS do
+			local button = X.make("TextButton", { Name = "IslandPin" .. index, Visible = false }, pinBlock)
+			card(button)
+			local pinDot = dotAt(button, 6, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0, DOT_X, 0.5, 0),
+			})
+			local caption = text(button, {
+				Weight = Enum.FontWeight.Medium,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, WORDS_X, 0.5, 0),
+				Size = UDim2.new(1, -WORDS_X - 8, 0, 16),
+			})
+			local entry = { button = button, dot = pinDot, caption = caption }
+			pinCards[index] = entry
+			scope:Connect(button.Activated, function()
+				local option = entry.id and library.Options[entry.id]
+				if self.open and option and not window.modal then
+					option:SetValue(not option.Value)
+					self.Refresh()
+				end
+			end)
+		end
+		local function drawPins(touch)
+			local picked = library.Options.ExorionPins
+			local chosen = picked and type(picked.Value) == "table" and picked.Value or {}
+			local count = 0
+			for _, id in ipairs(library.order) do
+				local option = library.Options[id]
+				if
+					count < MAX_PINS
+					and chosen[id]
+					and option
+					and option.Type == "Toggle"
+					and option.Frame.Parent
+				then
+					count += 1
+					local entry = pinCards[count]
+					entry.id = id
+					entry.caption.Text = option.Title
+					local on = option.Value == true
+					tone(entry.dot, "BackgroundColor3", on and "Accent" or "Outline")
+					tone(entry.caption, "TextColor3", on and "Text" or "DimText")
+				end
+			end
+			-- two to a row, a 6 px gap between them
+			local height = math.max(32, touch or 0)
+			for index, entry in ipairs(pinCards) do
+				local shown = index <= count
+				entry.button.Visible = shown
+				if not shown then
+					entry.id = nil
+				else
+					local column, line = (index - 1) % 2, (index - 1) // 2
+					entry.button.Position = UDim2.new(column / 2, column * 3, 0, line * (height + 6))
+					entry.button.Size = UDim2.new(0.5, -3, 0, height)
+				end
+			end
+			pinBlock.Visible = count > 0
+			pinBlock.Size = UDim2.new(1, -20, 0, count > 0 and math.ceil(count / 2) * (height + 6) - 6 or 0)
 		end
 
 		local sectionRow = block("IslandSection", 4, 16)
@@ -10039,7 +10027,7 @@ do
 					blocks += 1
 				end
 			end
-			for _, child in ipairs({ hero, stats, sectionRow, noteRow, vitals, footer }) do
+			for _, child in ipairs({ hero, stats, pinBlock, sectionRow, noteRow, vitals, footer }) do
 				add(child)
 			end
 			for _, entry in ipairs(rows) do
@@ -10107,7 +10095,7 @@ do
 			else
 				side.Text = ping and (ping .. " ms") or "Idle"
 			end
-			tone(signal, "BackgroundColor3", live and "Accent" or pingSlot(ping))
+			runLight(live)
 
 			local view = window:Viewport()
 			local scale = window.scale or 1
@@ -10137,6 +10125,7 @@ do
 				width = OPEN_WIDTH
 				drawHero(actions, info, summary, elapsed)
 				drawStats(info)
+				drawPins(touch)
 				drawRows(actions, now, touch)
 				drawVitals()
 				drawActions(actions, touch)
@@ -10276,7 +10265,18 @@ do
 				return
 			end
 			settleBody()
-			-- nothing loops: the only motion left is a row settling into place
+			-- the run light breathes while something runs; it is the only loop on the island,
+			-- and it holds still under Reduce UI motion and Performance saver
+			-- one slow breath about every 2.6 s: it swells and brightens together, then settles
+			local strength = 0
+			if live and not (X.instant or window.saver) then
+				local wave = 0.5 - 0.5 * math.cos(now * 2.4)
+				glowScale.Scale = 0.7 + 0.35 * wave
+				strength = 0.35 + 0.65 * wave
+			end
+			for index, ring in ipairs(rings) do
+				ring.BackgroundTransparency = 1 - (1 - GLOW_RINGS[index][2]) * strength
+			end
 			if self.open then
 				for _, entry in ipairs(rows) do
 					slide(entry, now)
@@ -10750,7 +10750,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.24"
+	Exorion.Version = "2.9.25"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

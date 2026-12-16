@@ -261,7 +261,6 @@ assert(board.Position.X.Offset + board.Size.X.Offset <= screen.X, "compact board
 assert(grip.Size.X.Offset == 44, "compact resize target is too small")
 window.TouchTarget = function() return 44 end
 screen = Vector2.new(780, 245)
-window.shortcutReserve = 77
 tick(537)
 window.scope:Destroy()
 return true

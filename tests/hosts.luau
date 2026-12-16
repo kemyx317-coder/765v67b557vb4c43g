@@ -117,7 +117,7 @@ local function priorityButton(win, title)
 	end
 	error("Missing priority button: " .. title)
 end
-assert(window.SettingsTab and #window.SettingsTab.sections == 6, "full Settings tab missing")
+assert(window.SettingsTab and #window.SettingsTab.sections == 8, "full Settings tab missing")
 assert(table.concat(seen.order, ",") == "craft,gather,deliver", "default priority was not sent to host")
 local taskPicker = options.ExorionTaskPriority
 taskPicker:SetValue("gather")

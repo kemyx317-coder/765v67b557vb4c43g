@@ -266,7 +266,11 @@ do
 					not state.glassOn
 					or not (object:IsA("Frame") or object:IsA("TextButton") or object:IsA("TextBox"))
 					or object.BackgroundTransparency > 0.5
-					or X.slotOf(object, "BackgroundColor3") ~= "Element"
+					-- a button under the pointer is still an Element control, only hovered
+					or (
+						X.slotOf(object, "BackgroundColor3") ~= "Element"
+						and X.slotOf(object, "BackgroundColor3") ~= "Hover"
+					)
 				then
 					return
 				end
@@ -580,16 +584,25 @@ do
 			}, window.noticeLayer),
 			8
 		)
-		X.pad(mark, 10, 6)
 		X.stroke(mark, "Outline", 0.35)
-		X.list(mark, 6)
+		-- Liquid Glass sits on the pill; the readings live in an inner frame, so the list
+		-- layout never picks up the glass layers
+		state.addGlass(mark, 8, 0.1)
+		local inner = X.make("Frame", {
+			Name = "WatermarkBody",
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.XY,
+			Size = UDim2.fromOffset(0, 0),
+		}, mark)
+		X.pad(inner, 10, 6)
+		X.list(inner, 6)
 		local row = X.make("Frame", {
 			Name = "WatermarkRow",
 			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, 16),
 			LayoutOrder = 1,
-		}, mark)
+		}, inner)
 		X.list(row, 8, {
 			FillDirection = Enum.FillDirection.Horizontal,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -625,7 +638,7 @@ do
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.new(1, 0, 0, 0),
 			LayoutOrder = 2,
-		}, mark)
+		}, inner)
 		X.list(details, 2)
 		local lines = {}
 		for index, caption in ipairs({ "Players", "Session", "Server age", "Memory" }) do
@@ -654,13 +667,26 @@ do
 			}
 		end
 		state.watermarkOpen = false
-		scope:Connect(mark.Activated, function()
-			state.watermarkOpen = not state.watermarkOpen
+		-- the open card closes by itself after a few seconds, so it never sits on the player list
+		local WATERMARK_OPEN_TIME, opening = 6, 0
+		function state.setWatermarkOpen(open)
+			state.watermarkOpen = open == true
 			details.Visible = state.watermarkOpen
 			X.tween(chevron, 0.2, { Rotation = state.watermarkOpen and 180 or 0 })
-			if state.watermarkOpen then
-				state.drawWatermarkDetails()
+			if not state.watermarkOpen then
+				return
 			end
+			state.drawWatermarkDetails()
+			opening += 1
+			local this = opening
+			task.delay(WATERMARK_OPEN_TIME, function()
+				if this == opening and state.watermarkOpen and not window.scope.dead then
+					state.setWatermarkOpen(false)
+				end
+			end)
+		end
+		scope:Connect(mark.Activated, function()
+			state.setWatermarkOpen(not state.watermarkOpen)
 		end)
 
 		-- a reading stays in the text colour until it is poor (same limits as the island)

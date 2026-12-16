@@ -209,17 +209,51 @@ do
 			Position = UDim2.fromOffset(LEFT, 0),
 			Size = UDim2.new(1, -140, 1, 0),
 		})
-		-- one still dot: the accent while something runs, the connection's health while idle
+		-- the run light: grey while nothing runs, the theme's accent while something does.
+		-- On a change it crossfades and pops once; while something runs a glow breathes behind it.
 		local indicator = X.make("Frame", {
 			Name = "IslandIndicator",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Size = UDim2.fromOffset(6, 16),
 		}, head)
-		local signal = dotAt(indicator, 6, {
+		-- the glow behind the light (made first, so it sits under): three soft rings that fade
+		-- outward, scaled by a UIScale so the breath moves in sub-pixel steps, not whole pixels
+		local glow = X.make("Frame", {
+			Name = "IslandRunGlow",
+			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(22, 22),
+		}, indicator)
+		local glowScale = X.make("UIScale", {}, glow)
+		-- size and how strong each ring is at the brightest point of the breath
+		local GLOW_RINGS = { { 22, 0.88 }, { 16, 0.78 }, { 11, 0.62 } }
+		local rings = {}
+		for index, spec in ipairs(GLOW_RINGS) do
+			rings[index] = dotAt(glow, spec[1], {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				BackgroundTransparency = 1,
+			})
+		end
+		local signal = dotAt(indicator, 6, {
+			Name = "IslandRunLight",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Theme = { BackgroundColor3 = "DimText" },
 		})
+		local signalPop = X.make("UIScale", {}, signal)
+		local signalSlot = "DimText"
+		local function runLight(running)
+			local slot = running and "Accent" or "DimText"
+			if slot == signalSlot then
+				return
+			end
+			signalSlot = slot
+			X.fade(signal, "BackgroundColor3", slot, 0.35)
+			X.pop(signalPop, 1.8, 1, 0.45)
+		end
 		-- the time or ping, as plain quiet text
 		local side = text(head, {
 			Name = "IslandSide",
@@ -345,6 +379,73 @@ do
 					Theme = { TextColor3 = "DimText" },
 				}),
 			}
+		end
+
+		-- pinned toggles (Settings -> Quick access -> Pin toggles): a tap switches the feature
+		local MAX_PINS = 4
+		local pinBlock = block("IslandPins", 3, 0)
+		pinBlock.Visible = false
+		local pinCards = {}
+		for index = 1, MAX_PINS do
+			local button = X.make("TextButton", { Name = "IslandPin" .. index, Visible = false }, pinBlock)
+			card(button)
+			local pinDot = dotAt(button, 6, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0, DOT_X, 0.5, 0),
+			})
+			local caption = text(button, {
+				Weight = Enum.FontWeight.Medium,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, WORDS_X, 0.5, 0),
+				Size = UDim2.new(1, -WORDS_X - 8, 0, 16),
+			})
+			local entry = { button = button, dot = pinDot, caption = caption }
+			pinCards[index] = entry
+			scope:Connect(button.Activated, function()
+				local option = entry.id and library.Options[entry.id]
+				if self.open and option and not window.modal then
+					option:SetValue(not option.Value)
+					self.Refresh()
+				end
+			end)
+		end
+		local function drawPins(touch)
+			local picked = library.Options.ExorionPins
+			local chosen = picked and type(picked.Value) == "table" and picked.Value or {}
+			local count = 0
+			for _, id in ipairs(library.order) do
+				local option = library.Options[id]
+				if
+					count < MAX_PINS
+					and chosen[id]
+					and option
+					and option.Type == "Toggle"
+					and option.Frame.Parent
+				then
+					count += 1
+					local entry = pinCards[count]
+					entry.id = id
+					entry.caption.Text = option.Title
+					local on = option.Value == true
+					tone(entry.dot, "BackgroundColor3", on and "Accent" or "Outline")
+					tone(entry.caption, "TextColor3", on and "Text" or "DimText")
+				end
+			end
+			-- two to a row, a 6 px gap between them
+			local height = math.max(32, touch or 0)
+			for index, entry in ipairs(pinCards) do
+				local shown = index <= count
+				entry.button.Visible = shown
+				if not shown then
+					entry.id = nil
+				else
+					local column, line = (index - 1) % 2, (index - 1) // 2
+					entry.button.Position = UDim2.new(column / 2, column * 3, 0, line * (height + 6))
+					entry.button.Size = UDim2.new(0.5, -3, 0, height)
+				end
+			end
+			pinBlock.Visible = count > 0
+			pinBlock.Size = UDim2.new(1, -20, 0, count > 0 and math.ceil(count / 2) * (height + 6) - 6 or 0)
 		end
 
 		local sectionRow = block("IslandSection", 4, 16)
@@ -900,7 +1001,7 @@ do
 					blocks += 1
 				end
 			end
-			for _, child in ipairs({ hero, stats, sectionRow, noteRow, vitals, footer }) do
+			for _, child in ipairs({ hero, stats, pinBlock, sectionRow, noteRow, vitals, footer }) do
 				add(child)
 			end
 			for _, entry in ipairs(rows) do
@@ -968,7 +1069,7 @@ do
 			else
 				side.Text = ping and (ping .. " ms") or "Idle"
 			end
-			tone(signal, "BackgroundColor3", live and "Accent" or pingSlot(ping))
+			runLight(live)
 
 			local view = window:Viewport()
 			local scale = window.scale or 1
@@ -998,6 +1099,7 @@ do
 				width = OPEN_WIDTH
 				drawHero(actions, info, summary, elapsed)
 				drawStats(info)
+				drawPins(touch)
 				drawRows(actions, now, touch)
 				drawVitals()
 				drawActions(actions, touch)
@@ -1137,7 +1239,18 @@ do
 				return
 			end
 			settleBody()
-			-- nothing loops: the only motion left is a row settling into place
+			-- the run light breathes while something runs; it is the only loop on the island,
+			-- and it holds still under Reduce UI motion and Performance saver
+			-- one slow breath about every 2.6 s: it swells and brightens together, then settles
+			local strength = 0
+			if live and not (X.instant or window.saver) then
+				local wave = 0.5 - 0.5 * math.cos(now * 2.4)
+				glowScale.Scale = 0.7 + 0.35 * wave
+				strength = 0.35 + 0.65 * wave
+			end
+			for index, ring in ipairs(rings) do
+				ring.BackgroundTransparency = 1 - (1 - GLOW_RINGS[index][2]) * strength
+			end
 			if self.open then
 				for _, entry in ipairs(rows) do
 					slide(entry, now)

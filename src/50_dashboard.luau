@@ -129,9 +129,12 @@ do
 			Size = UDim2.new(1, 0, 0, 52),
 			BackgroundTransparency = 1, -- a fill here would square off the panel's corners
 		}, panel)
-		X.make("Frame", {
-			Position = UDim2.new(0, 0, 1, -1),
-			Size = UDim2.new(1, 0, 0, 1),
+		-- a hairline under the header, inset like the cards; hidden while collapsed, where it
+		-- would sit on the panel's own bottom edge and cut across its rounded corners
+		local divider = X.make("Frame", {
+			Name = "HeaderDivider",
+			Position = UDim2.new(0, 12, 1, -1),
+			Size = UDim2.new(1, -24, 0, 1),
 			BackgroundTransparency = 0.45,
 			Theme = { BackgroundColor3 = "Outline" },
 		}, header)
@@ -817,8 +820,7 @@ do
 			local cap = math.max(52, screen.Y - 80)
 			local boardY = compact and math.max(8, window.islandReserve or 0) or 60
 			if compact then
-				local reserve = window.shortcutReserve or 0
-				cap = math.min(cap, math.max(52, screen.Y - reserve - boardY - 8))
+				cap = math.min(cap, math.max(52, screen.Y - boardY - 8))
 			end
 			local maxWidth = math.max(1, screen.X - 16)
 			if resizeAt and not compact then
@@ -892,6 +894,7 @@ do
 			local before = holder.Size
 			folding = nil
 			self.collapsed = not self.collapsed
+			divider.Visible = not self.collapsed
 			-- the cards stay while the box closes over them, and are filled in before it opens
 			body.Visible = true
 			foldIcon.Image = X.iconId(self.collapsed and "chevron-down" or "chevron-up")

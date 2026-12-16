@@ -222,6 +222,23 @@ do
 		scope:Connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
 			tabList.CanvasSize = UDim2.fromOffset(0, tabLayout.AbsoluteContentSize.Y / self.scale + 6)
 		end)
+		-- one accent bar for the selected tab: it glides from tab to tab, and follows the list
+		-- while groups fold or it scrolls (it sits beside the list, which would lay it out as a row)
+		self.tabIndicator = X.round(
+			X.make("Frame", {
+				Name = "TabIndicator",
+				Visible = false,
+				Size = UDim2.fromOffset(3, 18),
+				ZIndex = 2,
+				Theme = { BackgroundColor3 = "Accent" },
+			}, sidebar),
+			2
+		)
+		scope:Connect(X.RunService.Heartbeat, function()
+			if self.root.Visible then
+				self:_placeIndicator(false)
+			end
+		end)
 		X.make("Frame", {
 			Size = UDim2.new(1, -24, 0, 1),
 			Position = UDim2.new(0, 12, 1, -62),
@@ -274,9 +291,10 @@ do
 			Theme = { TextColor3 = "DimText" },
 		}, self.profileText)
 		scope:Add(X.paint(function()
+			-- the value reads in the text colour; the accent stays for state
 			detail.Text = ('%s <font color="#%s">%s</font>'):format(
 				footer.Label or "Plan:",
-				X.colors.Accent:ToHex(),
+				X.colors.Text:ToHex(),
 				footer.Value or "Free"
 			)
 		end))
@@ -944,6 +962,18 @@ do
 			if self.scope.dead then
 				return nil
 			end
+			local duration = config.Duration or 4
+			-- the same message again, while its card is still up, counts on that card
+			local key = tostring(config.Title or self.title) .. "\0" .. tostring(config.Content or "")
+			for _, open in ipairs(live) do
+				if open.key == key then
+					open.count += 1
+					open.countLabel.Text = "x" .. open.count
+					open.countLabel.Visible = true
+					open.closeAt = os.clock() + duration
+					return open
+				end
+			end
 			order += 1
 			local card = X.round(
 				X.make("TextButton", {
@@ -959,16 +989,27 @@ do
 			self.effects.glassSurface(card, 0.25)
 			X.pad(card, 14, 10)
 			X.list(card, 3)
-			X.make("TextLabel", {
+			local heading = X.make("TextLabel", {
 				Text = tostring(config.Title or self.title),
 				Weight = Enum.FontWeight.SemiBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextWrapped = true,
 				AutomaticSize = Enum.AutomaticSize.Y,
-				Size = UDim2.new(1, 0, 0, 16),
+				Size = UDim2.new(1, -28, 0, 16),
 				LayoutOrder = 1,
 				Theme = { TextColor3 = "Text" },
 			}, card)
+			-- how many times this message came in, as quiet text at the heading's end
+			local countLabel = X.make("TextLabel", {
+				Name = "NoticeCount",
+				Visible = false,
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 28, 0, 0),
+				Size = UDim2.fromOffset(28, 16),
+				Theme = { TextColor3 = "DimText" },
+			}, heading)
 			X.make("TextLabel", {
 				Text = tostring(config.Content or ""),
 				TextSize = 12,
@@ -986,7 +1027,7 @@ do
 				card.BackgroundTransparency = 1
 				X.tween(card, 0.22, { BackgroundTransparency = arrival })
 			end
-			local notice = {}
+			local notice = { key = key, count = 1, countLabel = countLabel, closeAt = os.clock() + duration }
 			function notice:Close()
 				local index = table.find(live, notice)
 				if index then
@@ -1001,9 +1042,16 @@ do
 			card.Activated:Connect(function()
 				notice:Close()
 			end)
-			task.delay(config.Duration or 4, function()
-				notice:Close()
-			end)
+			-- a repeat pushes closeAt back, so the card stays while the message keeps coming
+			local function expire()
+				local left = notice.closeAt - os.clock()
+				if left > 0.05 then
+					task.delay(left, expire)
+				else
+					notice:Close()
+				end
+			end
+			task.delay(duration, expire)
 			return notice
 		end
 	end
@@ -1116,7 +1164,9 @@ do
 		local full = tab.fullHeight or 32
 		if tab.slide then
 			for _, running in ipairs(tab.slide) do
-				running:Cancel()
+				if running.Cancel then
+					running:Cancel()
+				end
 			end
 			tab.slide = nil
 		end
@@ -1128,8 +1178,8 @@ do
 			tab.label.TextTransparency = 0
 			return
 		end
-		-- a small cascade: opening runs top to bottom, closing runs bottom to top
-		local wait = (shown and step - 1 or count - step) * 0.03
+		-- a light cascade: opening runs top to bottom, closing runs bottom to top
+		local wait = (shown and step - 1 or count - step) * 0.02
 		if shown then
 			button.Size = UDim2.new(1, -4, 0, 0)
 			button.Visible = true
@@ -1143,31 +1193,31 @@ do
 				goal
 			)
 		end
-		-- the height eases in and out; the icon and name fade a little ahead of it, so the
-		-- text is never squashed while the button is almost shut
+		-- the height folds with an ease-out (quick start, soft stop); the icon and name fade a
+		-- little after it opens and quickly as it closes, so text is never squashed
 		local slide = {
 			tween(
 				button,
-				0.36,
-				Enum.EasingStyle.Quart,
-				Enum.EasingDirection.InOut,
+				0.3,
+				Enum.EasingStyle.Quint,
+				Enum.EasingDirection.Out,
 				wait,
 				{ Size = UDim2.new(1, -4, 0, shown and full or 0) }
 			),
 			tween(
 				tab.icon,
-				0.22,
+				shown and 0.2 or 0.12,
 				Enum.EasingStyle.Sine,
 				Enum.EasingDirection.Out,
-				shown and wait + 0.1 or wait,
+				shown and wait + 0.06 or wait,
 				{ ImageTransparency = shown and 0 or 1 }
 			),
 			tween(
 				tab.label,
-				0.22,
+				shown and 0.2 or 0.12,
 				Enum.EasingStyle.Sine,
 				Enum.EasingDirection.Out,
-				shown and wait + 0.1 or wait,
+				shown and wait + 0.06 or wait,
 				{ TextTransparency = shown and 0 or 1 }
 			),
 		}
@@ -1193,9 +1243,13 @@ do
 		for step, tab in ipairs(group.tabs) do
 			showTabButton(tab, not tab.hidden and (icons or group.open), animate, step, #group.tabs)
 		end
-		group.chevron.Image = X.iconId(group.open and "chevron-down" or "chevron-right")
-		if animate then
-			X.spin(group.chevron, group.open and -90 or 90)
+		-- one arrow that simply turns: down while open, right while closed
+		local turn = group.open and 0 or -90
+		if animate and not X.instant then
+			X.tween(group.chevron, 0.25, { Rotation = turn }, Enum.EasingStyle.Quint)
+		else
+			X.stopMotion(group.chevron)
+			group.chevron.Rotation = turn
 		end
 	end
 
@@ -1274,22 +1328,12 @@ do
 			}, self.tabList),
 			8
 		)
-		tab.marker = X.round(
-			X.make("Frame", {
-				Visible = false,
-				Size = UDim2.fromOffset(3, 18),
-				Position = UDim2.fromOffset(0, 7),
-				Theme = { BackgroundColor3 = "Accent" },
-			}, tab.button),
-			2
-		)
 		tab.icon =
 			X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 8) })
 		self:TrackTouch(tab.button, function(touch)
 			local height = touch or 32
 			tab.fullHeight = height
 			tab.button.Size = UDim2.new(1, -4, 0, height)
-			tab.marker.Position = UDim2.fromOffset(0, (height - 18) / 2)
 			tab.icon.Position = UDim2.fromOffset(13, (height - 16) / 2)
 		end)
 		tab.label = X.make("TextLabel", {
@@ -1340,11 +1384,17 @@ do
 			-- only the open page stays in the window. A page that is hidden but still inside would be
 			-- recalculated on every move, resize and show, which is what made dragging slow.
 			other.page.Parent = on and self.pages or nil
-			other.marker.Visible = on
-			X.stopMotion(other.button)
-			other.button.BackgroundTransparency = on and 0.2 or 1
-			X.bind(other.label, "TextColor3", on and "Text" or "DimText")
-			X.bind(other.icon, "ImageColor3", on and "Accent" or "DimText")
+			-- the highlight and the colours crossfade; nothing bounces or overshoots
+			if instant or X.instant then
+				X.stopMotion(other.button)
+				other.button.BackgroundTransparency = on and 0.2 or 1
+				X.bind(other.label, "TextColor3", on and "Text" or "DimText")
+				X.bind(other.icon, "ImageColor3", on and "Accent" or "DimText")
+			else
+				X.tween(other.button, 0.2, { BackgroundTransparency = on and 0.2 or 1 })
+				X.fade(other.label, "TextColor3", on and "Text" or "DimText", 0.2)
+				X.fade(other.icon, "ImageColor3", on and "Accent" or "DimText", 0.2)
+			end
 		end
 		if not tab.group.open then
 			tab.group.open = true
@@ -1357,19 +1407,52 @@ do
 		tab.page.Position = UDim2.fromOffset(0, 0)
 		tab:_arrange()
 		if previous ~= tab and not instant then
-			tab.marker.Size = UDim2.fromOffset(3, 0)
-			X.tween(tab.marker, 0.35, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Quint)
-			-- the icon of the tab you just opened gives a small springy bounce, and its name
-			-- slides into place with it
-			local bounce = tab.icon:FindFirstChildOfClass("UIScale") or X.make("UIScale", {}, tab.icon)
-			X.pop(bounce, 0.7, 1, 0.4, Enum.EasingStyle.Back)
-			if not X.instant then
-				tab.label.Position = UDim2.fromOffset(47, 0)
-				X.tween(tab.label, 0.4, { Position = UDim2.fromOffset(38, 0) }, Enum.EasingStyle.Back)
-			end
+			-- the accent bar glides from the old tab to this one
+			self:_placeIndicator(true)
 			tab:_enter()
+		else
+			self:_placeIndicator(false)
 		end
 		return true
+	end
+
+	-- where the accent bar belongs: beside the selected tab, in the sidebar's own units
+	-- (the window's UIScale is taken out). Nil when that tab is folded away or scrolled off.
+	function Window:_indicatorAt()
+		local tab = self.selected
+		local button = tab and tab.button
+		local scale = self.uiScale.Scale
+		if not button or not button.Visible or scale <= 0 then
+			return nil
+		end
+		local size, at = button.AbsoluteSize, button.AbsolutePosition
+		if size.Y < 12 * scale then
+			return nil
+		end
+		local middle = at.Y + size.Y / 2
+		local list = self.tabList
+		if middle < list.AbsolutePosition.Y or middle > list.AbsolutePosition.Y + list.AbsoluteSize.Y then
+			return nil
+		end
+		local origin = self.sidebar.AbsolutePosition
+		return UDim2.fromOffset((at.X - origin.X) / scale, (middle - origin.Y) / scale - 9)
+	end
+
+	-- glide: tween there (a tab change); otherwise follow at once, unless a glide is still running
+	function Window:_placeIndicator(glide)
+		local bar = self.tabIndicator
+		local at = self:_indicatorAt()
+		if not at then
+			bar.Visible = false
+			return
+		end
+		if glide and bar.Visible and not X.instant then
+			self.indicatorUntil = os.clock() + 0.32
+			X.tween(bar, 0.3, { Position = at }, Enum.EasingStyle.Quint)
+		elseif os.clock() >= (self.indicatorUntil or 0) and bar.Position ~= at then
+			bar.Position = at
+		end
+		bar.Visible = true
 	end
 
 	-- ---- search ----

@@ -463,43 +463,22 @@ do
 		set("ExorionPins", {})
 	end
 	window:ClosePopups()
-	set("ExorionShowActive", true)
-	set("ExorionShowKeys", true)
 	set("ExorionPins", { DemoRun = true })
 	set("ExorionFavorites", { DemoAmount = true })
 	window.RefreshShortcuts()
-	local pins = named("PinnedButtons")
-	check(
-		pins.Visible and named("ActiveFeatures").Visible and named("KeybindList").Visible,
-		"quick access overlays missing"
-	)
-	for _, name in ipairs({ "ActiveFeatures", "KeybindList", "PinnedButtons" }) do
-		local edges = {}
-		for _, object in ipairs(named(name):GetChildren()) do
-			if object._class == "UIStroke" then
-				table.insert(edges, object)
-			end
-		end
+	-- no floating overlays any more: pins live in the island, running features too
+	for _, object in ipairs(window.noticeLayer:GetDescendants()) do
 		check(
-			#edges == 1 and edges[1].BorderStrokePosition == roblox.Enum.BorderStrokePosition.Inner,
-			"overlay border can be clipped or doubled: " .. name
+			object.Name ~= "PinRail"
+				and object.Name ~= "PinnedButtons"
+				and object.Name ~= "QuickAccessOverlays",
+			"a removed floating overlay is back: " .. object.Name
 		)
 	end
-	local button = named("PinRow1"):FindFirstChild("Shortcut1")
-	button.Activated:Fire()
-	check(value("DemoRun") == true, "pin did not use original control")
-	named("Unpin1").Activated:Fire()
 	check(
-		not pins.Visible and value("DemoRun") == true,
-		"unpin changed the original control or stayed visible"
+		library.Options.ExorionShowActive == nil and library.Options.ExorionShowKeys == nil,
+		"the removed Running/Keybinds overlay switches are back"
 	)
-	set("ExorionPins", { DemoRun = true })
-	window.RefreshShortcuts()
-	library.ReadOnly = true
-	set("DemoRun", false)
-	button.Activated:Fire()
-	check(value("DemoRun") == false, "pin bypassed read-only")
-	library.ReadOnly = false
 	window:SelectTab(window.HomeTab, true)
 	for _, section in ipairs(window.HomeTab.sections) do
 		if section.title == "Favorites" then
@@ -527,7 +506,6 @@ do
 		pinField.Size.Y.Offset * window.scale >= 44 and settingsTab.button.Size.Y.Offset * window.scale >= 44,
 		"compact controls too small"
 	)
-	check(window.shortcutReserve >= named("PinRail").Size.Y.Offset + 12, "pin rail did not reserve space")
 	window:SelectTab(settingsTab, true)
 	pinField.AbsoluteSize = roblox.Vector2.new(240, 44)
 	pinField.AbsolutePosition = roblox.Vector2.new(100, 670)
@@ -558,12 +536,9 @@ do
 		#window.popups == 0 and not window:TouchTarget(),
 		"resize did not close popup or restore desktop controls"
 	)
-	set("ExorionShowActive", false)
-	set("ExorionShowKeys", false)
 	set("ExorionPins", {})
 	set("ExorionFavorites", {})
 	window.RefreshShortcuts()
-	check(not pins.Visible, "empty pin overlay stayed visible")
 	check(not window.ShowWhatsNew, "release notes API is still exposed")
 end
 check(window.SettingsTab == settingsTab, "shared Settings missing")
@@ -1017,7 +992,18 @@ do
 	-- a switch that is off when glass comes on, then turned on, must look like any other on switch
 	local switchWas = value("DemoRun")
 	set("DemoRun", false)
+	-- a button under the pointer when glass comes on must be frosted like the others
+	local hovered
+	for _, object in ipairs(window.SettingsTab.page:GetDescendants()) do
+		if object._class == "TextButton" and object.Text == "Reset card layout" then
+			hovered = object
+		end
+	end
+	check(hovered ~= nil, "test needs the Reset card layout button")
+	hovered.MouseEnter:Fire()
 	set("LiquidGlass", true)
+	check(hovered.BackgroundTransparency == 0.8, "a hovered button was skipped by the glass frost")
+	hovered.MouseLeave:Fire()
 	local switchBox
 	for _, object in ipairs(library.Options.DemoRun.Frame:GetDescendants()) do
 		if object.Name == "SwitchBox" then
@@ -1406,6 +1392,20 @@ check(
 	"theme code did not import"
 )
 
+-- a sidebar group's arrow turns (no image swap): right while closed, down while open
+do
+	local group = window.tabs[1].group
+	local arrow = group.chevron
+	local image = arrow.Image
+	group.header.Activated:Fire()
+	check(
+		not group.open and arrow.Rotation == -90 and arrow.Image == image,
+		"closed group arrow did not turn"
+	)
+	group.header.Activated:Fire()
+	check(group.open and arrow.Rotation == 0 and arrow.Image == image, "opened group arrow did not turn back")
+end
+
 -- the watermark opens into a card of readings when pressed, and closes again
 set("Watermark", true)
 do
@@ -1421,6 +1421,74 @@ do
 	check(details.Visible, "pressing the watermark did not open its details")
 	mark.Activated:Fire()
 	check(not details.Visible, "pressing the watermark again did not close it")
+	-- left open, it closes by itself so it does not sit on the player list
+	mark.Activated:Fire()
+	task.wait(6.4)
+	check(not details.Visible, "the opened watermark did not close by itself")
+end
+
+-- the same notification twice counts on one card instead of stacking copies
+do
+	local function notices()
+		local found = {}
+		for _, object in ipairs(window.noticeLayer:GetDescendants()) do
+			if object.Name == "Notice" then
+				table.insert(found, object)
+			end
+		end
+		return found
+	end
+	local before = #notices()
+	window:Notify({ Title = "Fruit", Content = "Fruit spawned" })
+	window:Notify({ Title = "Fruit", Content = "Fruit spawned" })
+	local after = notices()
+	check(#after == before + 1, "a repeated notification stacked a second card")
+	local count
+	for _, object in ipairs(after[#after]:GetDescendants()) do
+		if object.Name == "NoticeCount" then
+			count = object
+		end
+	end
+	check(count and count.Visible and count.Text == "x2", "a repeated notification was not counted")
+end
+
+-- pinned toggles show in the open island, and a tap switches the feature
+do
+	local island = window.island
+	set("ExorionIsland", true)
+	set("ExorionPins", { DemoRun = true })
+	local was = value("DemoRun")
+	island:SetOpen(true)
+	local pin
+	for _, object in ipairs(window.noticeLayer:GetDescendants()) do
+		if object.Name == "IslandPin1" then
+			pin = object
+		end
+	end
+	check(pin and pin.Visible, "a pinned toggle is missing from the island")
+	pin.Activated:Fire()
+	check(value("DemoRun") ~= was, "tapping a pinned toggle in the island did nothing")
+	set("DemoRun", was)
+	set("ExorionPins", {})
+	island.Refresh()
+	check(not pin.Visible, "an unpinned toggle stayed in the island")
+	island:SetOpen(false)
+
+	-- the run light: grey with nothing running, the theme's accent while something runs
+	local light
+	for _, object in ipairs(window.noticeLayer:GetDescendants()) do
+		if object.Name == "IslandRunLight" then
+			light = object
+		end
+	end
+	library:PauseAll()
+	island.Refresh()
+	check(light and light.BackgroundColor3 == value("Color_DimText"), "run light is not grey while idle")
+	set("DemoRun", true)
+	island.Refresh()
+	check(light.BackgroundColor3 == value("Color_Accent"), "run light did not take the accent while running")
+	set("DemoRun", was)
+	island.Refresh()
 end
 
 -- unload saves preferences and releases everything
