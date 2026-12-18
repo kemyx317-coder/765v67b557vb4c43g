@@ -1544,14 +1544,9 @@ do
 	local section = window.tabs[1]:AddSection({ Title = "Banner test", Column = 1 })
 	local wide = section:AddBanner({ Title = "Fishing bot", Subtitle = "Sea of Fish", Image = 123 })
 	check(wide.Image.Image == "rbxassetid://123", "banner image id not resolved")
-	-- the picture is 96 tall with the name on a line under it, never on the picture
-	check(
-		wide.Frame.Size.Y.Offset == 120 and wide.Image.Size.Y.Offset == 96,
-		"wide banner has the wrong height"
-	)
-	check(#wide.Image:GetChildren() <= 2, "words or a fade were drawn on the picture")
-	local bare = section:AddBanner({ Image = 5 })
-	check(bare.Frame.Size.Y.Offset == 96, "a banner with no words kept an empty name line")
+	check(wide.Frame.Size.Y.Offset == 104, "wide banner has the wrong height")
+	local titleOnImage = wide.Image:FindFirstChild("BannerTitle")
+	check(titleOnImage and titleOnImage.Text == "Fishing bot", "wide banner title is not on the picture")
 	local small =
 		section:AddBanner({ Title = "Boss", Style = "Compact", Image = "rbxthumb://type=Asset&id=1" })
 	check(small.Frame.Size.Y.Offset == 56, "compact banner has the wrong height")

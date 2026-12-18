@@ -112,7 +112,7 @@ do
 	assert(banner and banner.Size.X.Scale == 1, "Community has no wide Discord banner")
 	assert(banner.ImageColor3 == library:GetPalette().Accent, "the Discord banner does not take the accent")
 	local words = {}
-	for _, object in ipairs(banner.Parent:GetChildren()) do
+	for _, object in ipairs(banner:GetChildren()) do
 		if object:IsA("TextLabel") then
 			table.insert(words, object.Text)
 		end

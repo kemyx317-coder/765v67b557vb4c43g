@@ -1324,8 +1324,7 @@ do
 	end
 
 	-- an image with a title, at the top of a card or between its controls.
-	-- Style "Wide": the picture fills the width; its name sits on a line under it, with an
-	-- optional short fact (Subtitle) dimmed at the right of that line.
+	-- Style "Wide": the image fills the row and the words sit bottom-left on a dark fade.
 	-- Style "Compact": a small square image with the words beside it.
 	-- Image: an asset id, rbxassetid://, rbxthumb:// or a direct PNG/JPG link.
 	-- Tint: a theme slot (e.g. "Accent") multiplied into the image, so one grayscale picture
@@ -1333,64 +1332,85 @@ do
 	function Section:AddBanner(config)
 		config = config or {}
 		local compact = config.Style == "Compact"
-		local picture = config.Height or 96
-		local LINE = 24 -- the name line under a wide picture, gap included
-		local frame = row(self, compact and 56 or picture + LINE, config.Title)
+		local frame = row(self, config.Height or (compact and 56 or 104), config.Title)
 		local image = X.round(
 			X.make("ImageLabel", {
 				Name = "BannerImage",
 				BackgroundTransparency = 0,
 				ScaleType = Enum.ScaleType.Crop,
-				Size = compact and UDim2.fromOffset(48, 48) or UDim2.new(1, 0, 0, picture),
+				Size = compact and UDim2.fromOffset(48, 48) or UDim2.fromScale(1, 1),
 				Position = compact and UDim2.fromOffset(0, 4) or UDim2.new(),
 				Theme = { BackgroundColor3 = "Element", ImageColor3 = config.Tint },
 			}, frame),
 			8
 		)
-		local title, subtitle
+		local title, subtitle, shade
 		if compact then
 			title = label(frame, "", {
+				Name = "BannerTitle",
 				Weight = Enum.FontWeight.Medium,
 				Display = true,
 				Position = UDim2.fromOffset(60, 10),
 				Size = UDim2.new(1, -60, 0, 18),
 			})
 			subtitle = label(frame, "", {
+				Name = "BannerSubtitle",
 				TextSize = 12,
 				Position = UDim2.fromOffset(60, 29),
 				Size = UDim2.new(1, -60, 0, 16),
 				Theme = { TextColor3 = "DimText" },
 			})
 		else
-			title = label(frame, "", {
+			-- a dark fade under the words keeps them readable on any picture
+			shade = X.round(
+				X.make("Frame", {
+					BackgroundColor3 = Color3.new(0, 0, 0),
+					Size = UDim2.fromScale(1, 1),
+				}, image),
+				8
+			)
+			X.make("UIGradient", {
+				Rotation = 90,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.4, 1),
+					NumberSequenceKeypoint.new(1, 0.3),
+				}),
+			}, shade)
+			local white = Color3.new(1, 1, 1)
+			title = label(image, "", {
 				Name = "BannerTitle",
 				Weight = Enum.FontWeight.Medium,
 				Display = true,
-				Position = UDim2.fromOffset(0, picture + 6),
-				Size = UDim2.new(1, 0, 0, 18),
+				TextColor3 = white,
+				Theme = {},
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -26),
+				Size = UDim2.new(1, -24, 0, 18),
 			})
-			subtitle = label(frame, "", {
+			subtitle = label(image, "", {
 				Name = "BannerSubtitle",
 				TextSize = 12,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, 0, 0, picture + 7),
-				Size = UDim2.new(0.45, 0, 0, 16),
-				Theme = { TextColor3 = "DimText" },
+				TextColor3 = white,
+				TextTransparency = 0.25,
+				Theme = {},
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -10),
+				Size = UDim2.new(1, -24, 0, 16),
 			})
 		end
 		local handle = { Type = "Banner", Frame = frame, Root = frame, Image = image }
+		-- without a subtitle the title drops to where the subtitle would be
 		local function place()
 			local shown = subtitle.Text ~= ""
 			subtitle.Visible = shown
 			if compact then
-				-- without a subtitle the title sits in the middle beside the image
 				title.Position = UDim2.fromOffset(60, shown and 10 or 19)
 			else
-				-- the name makes room for the fact at the right; with no words the line goes
-				title.Size = UDim2.new(shown and 0.55 or 1, shown and -8 or 0, 0, 18)
-				local words = title.Text ~= "" or shown
-				frame.Size = UDim2.new(1, 0, 0, words and picture + LINE or picture)
+				title.Position = UDim2.new(0, 12, 1, shown and -26 or -10)
+				if shade then
+					shade.Visible = title.Text ~= "" or shown
+				end
 			end
 		end
 		function handle:SetTitle(text)
