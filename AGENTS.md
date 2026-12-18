@@ -114,6 +114,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 - Format first if the check fails: `stylua src tests`.
 - Add a test in `tests/smoke.luau` (or the matching test file) for every behaviour you change.
 - Anything new that has a visible surface joins Liquid Glass: `window.effects.addGlass(frame, radius, see)` for panels and popups, `window.effects.addGlassTile(frame)` for tiles. Put list layouts in an inner frame, since glass adds child frames.
+- Titles (window name, card titles, banner titles) use the display font: pass `Display = true` to `X.make` for any new title. Interactive controls call `X.playSound(window, "click")` (buttons, switches) or `"tick"` (tabs, slider steps, list choices).
 - Motion stays calm: Quint or Sine easing, no bounce or overshoot, no looping motion except a live status light. Respect `X.instant` (Reduce UI motion) and `window.saver` (Performance saver).
 - Bump `Exorion.Version` in `src/80_library.luau` for every published change, and update `docs/` and this file when the API changes.
 
@@ -125,6 +126,8 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/20_cards.luau` | Tabs' pages and sections (cards). |
 | `src/30_controls.luau` | Every element, banners included. |
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
+| `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
+| `src/45_sounds.luau` | UI sounds (`X.playSound(window, "click" or "tick")`), downloaded from `assets/sounds/`. |
 | `src/48_*`, `49_*`, `50_dashboard.luau`, `69_dashboard_editor.luau` | Dashboard. |
 | `src/60_configs.luau` | Saving and configs. |
 | `src/69_task_priority.luau` | Optional Priority card. |

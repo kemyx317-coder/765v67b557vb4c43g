@@ -55,25 +55,45 @@ do
 	-- ---- Element glow (Settings → Theme) ----
 	-- a soft accent light behind the parts that show a value (switch, slider fill and knob),
 	-- and an accent edge on fields and buttons. Off by default; X.refreshElementGlow applies it.
-	local function glowHalo(window, parent, properties, active)
-		local halo = X.make("ImageLabel", {
+	-- The light is a few rounded layers just outside the part, each a step wider and fainter,
+	-- with the part's own corner radius grown by the same step: it follows the shape exactly
+	-- (a pill stays a pill, a knob stays round). properties place it over the part.
+	local GLOW_RINGS = { { 1.5, 0.72 }, { 3, 0.84 }, { 5, 0.93 } }
+	local function glowHalo(window, parent, properties, active, radius)
+		local halo = X.make("Frame", {
 			Name = "ElementGlow",
 			BackgroundTransparency = 1,
-			Image = "rbxassetid://8992230677",
-			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Rect.new(99, 99, 99, 99),
-			SliceScale = 0.07,
-			ImageTransparency = 0.5,
 			ZIndex = 0,
-			Theme = { ImageColor3 = "Accent" },
 		}, parent)
 		for key, value in pairs(properties) do
 			halo[key] = value
+		end
+		for _, ring in ipairs(GLOW_RINGS) do
+			X.round(
+				X.make("Frame", {
+					Name = "GlowRing",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.new(1, ring[1] * 2, 1, ring[1] * 2),
+					BackgroundTransparency = ring[2],
+					ZIndex = 0,
+					Theme = { BackgroundColor3 = "Accent" },
+				}, halo),
+				radius + ring[1]
+			)
 		end
 		window.elementGlows = window.elementGlows or {}
 		table.insert(window.elementGlows, { halo = halo, active = active })
 		halo.Visible = window.cardGlow == true and (active == nil or active())
 		return halo
+	end
+	-- fades the layers in from nothing, for a part that just lit up
+	local function glowFade(halo)
+		for index, ring in ipairs(halo:GetChildren()) do
+			local goal = GLOW_RINGS[index] and GLOW_RINGS[index][2] or 1
+			ring.BackgroundTransparency = 1
+			X.tween(ring, 0.3, { BackgroundTransparency = goal })
+		end
 	end
 	local function glowEdge(window, object)
 		local edge = object:FindFirstChildOfClass("UIStroke") or X.stroke(object, "Accent", 1)
@@ -226,6 +246,7 @@ do
 			object.Text = text
 		end
 		section.window.scope:Connect(object.Activated, function()
+			X.playSound(section.window, "click")
 			X.confirm(object, "BackgroundColor3")
 			handle:Fire()
 		end)
@@ -280,11 +301,11 @@ do
 		local lit = false
 		local light = glowHalo(window, hit, {
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, -5, 0.5, 0),
-			Size = UDim2.fromOffset(42, 27),
+			Position = UDim2.new(0, 0, 0.5, 0),
+			Size = UDim2.fromOffset(32, 17),
 		}, function()
 			return lit
-		end)
+		end, 9)
 		local thumb = X.round(
 			X.make("Frame", {
 				Name = "SwitchThumb",
@@ -335,14 +356,14 @@ do
 			lit = value
 			light.Visible = window.cardGlow == true and value
 			if light.Visible and initialized and previous ~= value and not X.instant then
-				light.ImageTransparency = 1
-				X.tween(light, 0.3, { ImageTransparency = 0.5 })
+				glowFade(light)
 			end
 			initialized, previous = true, value
 		end)
 		-- the switch dips while pressed and springs back, like a physical key
 		X.pressable(window.scope, hit, X.make("UIScale", { Name = "PressMotion", Scale = 1 }, box), 0.93)
 		window.scope:Connect(hit.Activated, function()
+			X.playSound(window, "click")
 			self2:SetValue(not self2.Value)
 		end)
 		local gear
@@ -388,6 +409,8 @@ do
 					self2:SetValue(not self2.Value)
 				end
 				bind = sub:AddKeybind(keyId, merged)
+				-- the keybind list shows the toggle's name and whether it is on
+				bind.Toggle = self2
 			end)
 			return bind
 		end
@@ -449,15 +472,15 @@ do
 		-- Element glow: light along the filled part (under the track) and around the knob
 		local filled = 0
 		local fillLight = glowHalo(window, hit, {
-			Position = UDim2.fromOffset(-5, 2),
-			Size = UDim2.new(0, 10, 0, 15),
+			Position = UDim2.fromOffset(0, 7),
+			Size = UDim2.new(0, 0, 0, 5),
 		}, function()
 			return filled > 0
-		end)
+		end, 3)
 		local knobLight = glowHalo(window, track, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(22, 22),
-		})
+			Size = UDim2.fromOffset(12, 12),
+		}, nil, 6)
 		glowEdge(window, valueBox)
 		local grow = X.make("UIScale", { Name = "KnobGrow", Scale = 1 }, knob)
 		-- a thin neutral ring while hovered or dragged, not an accent glow
@@ -491,13 +514,16 @@ do
 			-- a range of one value shows as full
 			local ratio = maximum > minimum and (value - minimum) / (maximum - minimum) or 1
 			local size, position = UDim2.fromScale(ratio, 1), UDim2.new(ratio, 0, 0.5, 0)
-			local lightSize = UDim2.new(ratio, 10, 0, 15)
+			local lightSize = UDim2.new(ratio, 0, 0, 5)
 			filled = ratio
 			fillLight.Visible = window.cardGlow == true and ratio > 0
 			if lastRatio == nil then
 				fill.Size, knob.Position = size, position
 				fillLight.Size, knobLight.Position = lightSize, position
 			elseif lastRatio ~= ratio then
+				if dragging then
+					X.playSound(window, "tick")
+				end
 				local seconds = dragging and 0.09 or 0.28
 				X.tween(fill, seconds, { Size = size })
 				X.tween(knob, seconds, { Position = position })
@@ -708,6 +734,7 @@ do
 						X.icon(item, "check", 13, "Accent", { Position = UDim2.new(1, -21, 0.5, -6) })
 					end
 					item.Activated:Connect(function()
+						X.playSound(window, "tick")
 						if self2.Multi then
 							local nextValue = table.clone(self2.Value)
 							nextValue[name] = not nextValue[name] and true or nil
@@ -751,6 +778,7 @@ do
 			end
 		end)
 		window.scope:Connect(box.Activated, function()
+			X.playSound(window, "tick")
 			if window:IsOpen(popup) then
 				window:ClosePopup(popup)
 				return
@@ -861,19 +889,86 @@ do
 	function Section:AddKeybind(id, config)
 		local window = self.window
 		local frame = row(self, 24, config.Title, config.Description)
+		local listening = false
 		label(
 			frame,
 			config.Title or "Keybind",
 			{ Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, -104, 0, 18) }
 		)
-		local key = field(frame, {
+		-- the key is drawn as a keycap: a raised cap as wide as its name, on a darker 2 px lip
+		local keycap = X.make("Frame", {
+			Name = "Keycap",
+			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromOffset(96, 24),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 24),
+		}, frame)
+		X.round(
+			X.make("Frame", {
+				Name = "KeyLip",
+				Position = UDim2.fromOffset(0, 2),
+				Size = UDim2.new(1, 0, 1, -2),
+				ZIndex = 0,
+				Theme = { BackgroundColor3 = "Background" },
+			}, keycap),
+			6
+		)
+		local key = field(keycap, {
+			Name = "Key",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 22),
 			TextSize = 12,
-			Theme = { BackgroundColor3 = "Element", TextColor3 = "DimText" },
+			Weight = Enum.FontWeight.Medium,
+			Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" },
 		})
+		X.pad(key, 9, 0, 9, 0)
+		X.make("UISizeConstraint", { MinSize = Vector2.new(26, 0), MaxSize = Vector2.new(120, 22) }, key)
 		glowEdge(window, key)
+		-- a press pushes the cap down onto its lip, like a real key
+		local function sink(down)
+			X.tween(key, 0.08, { Position = UDim2.fromOffset(0, down and 2 or 0) })
+		end
+		window.scope:Connect(key.InputBegan, function(input)
+			if X.isPress(input) then
+				sink(true)
+			end
+		end)
+		window.scope:Connect(key.InputEnded, function(input)
+			if X.isPress(input) then
+				sink(false)
+			end
+		end)
+		window.scope:Connect(key.MouseLeave, function()
+			sink(false)
+		end)
+		-- a small cross beside a bound key clears it; the keycap steps left to make room
+		local clear = X.make("TextButton", {
+			Name = "Unbind",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.fromOffset(18, 22),
+			Visible = false,
+		}, frame)
+		local cross = X.icon(clear, "x", 12, "DimText", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+		})
+		window.scope:Connect(clear.MouseEnter, function()
+			X.fade(cross, "ImageColor3", "Text", 0.15)
+		end)
+		window.scope:Connect(clear.MouseLeave, function()
+			X.fade(cross, "ImageColor3", "DimText", 0.2)
+		end)
+		window:Tooltip(clear, "Unbind")
+		local function paintKey(text)
+			key.Text = text
+			X.bind(key, "TextColor3", (text == "None" or listening) and "DimText" or "Text")
+			local bound = text ~= "None" and not listening
+			clear.Visible = bound
+			keycap.Position = UDim2.new(1, bound and -20 or 0, 0, 0)
+		end
 		local self2 = option(self, id, "Keybind", config, frame, function(value)
 			if typeof(value) == "EnumItem" then
 				value = value.Name
@@ -883,17 +978,21 @@ do
 			end
 			return type(value) == "string" and #value <= 32, value
 		end, function(value)
-			key.Text = value
+			paintKey(value)
 		end)
-		local listening = false
 		local function stop()
 			listening = false
 			window.capturing = false
-			key.Text = self2.Value
+			paintKey(self2.Value)
 		end
 		window.scope:Connect(key.Activated, function()
+			X.playSound(window, "click")
 			listening, window.capturing = true, true
-			key.Text = "press a key..."
+			paintKey("press a key")
+		end)
+		window.scope:Connect(clear.Activated, function()
+			X.playSound(window, "tick")
+			self2:SetValue("None")
 		end)
 		window.scope:Connect(X.Input.InputBegan, function(input, processed)
 			local name = inputName(input)
@@ -1249,6 +1348,7 @@ do
 		if compact then
 			title = label(frame, "", {
 				Weight = Enum.FontWeight.Medium,
+				Display = true,
 				Position = UDim2.fromOffset(60, 10),
 				Size = UDim2.new(1, -60, 0, 18),
 			})
@@ -1278,6 +1378,7 @@ do
 			local white = Color3.new(1, 1, 1)
 			title = label(image, "", {
 				Weight = Enum.FontWeight.Medium,
+				Display = true,
 				TextColor3 = white,
 				Theme = {},
 				AnchorPoint = Vector2.new(0, 1),

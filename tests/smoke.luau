@@ -1447,6 +1447,92 @@ do
 	section.Root:Destroy()
 end
 
+-- titles start in the body font; a display font (each at its own size) can replace it
+do
+	local cardTitle
+	for _, object in ipairs(window.sections[1].Root:GetDescendants()) do
+		if object:IsA("TextLabel") and object.Text == window.sections[1].title then
+			cardTitle = object
+		end
+	end
+	check(
+		cardTitle
+			and library.Options.TitleFont.Value == "Same as text"
+			and not cardTitle.FontFace.Family:find("Michroma", 1, true),
+		"titles do not start in the body font"
+	)
+	local size = cardTitle.TextSize
+	library.Options.TitleFont:SetValue("Michroma")
+	check(
+		cardTitle.FontFace.Family:find("Michroma", 1, true) and cardTitle.TextSize < size,
+		"Michroma did not reach the titles at its smaller size"
+	)
+	library.Options.TitleFont:SetValue("Oswald")
+	check(cardTitle.FontFace.Family:find("Oswald", 1, true), "another title font did not apply")
+	library.Options.TitleFont:SetValue("Same as text")
+	check(cardTitle.TextSize == size, "Same as text did not bring titles back at full size")
+end
+
+-- the selected tab is marked by one thin accent bar (no corner brackets)
+check(
+	window.tabIndicator.Size == roblox.UDim2.fromOffset(3, 18) and #window.tabIndicator:GetChildren() == 1,
+	"the selected-tab accent bar changed"
+)
+
+-- the keybind list: every bound key (not the library's own), a toggle's name and state on its dot
+do
+	local section = window.tabs[1]:AddSection({ Title = "Keylist test", Column = 1 })
+	local farm = section:AddToggle("KeylistFarm", { Title = "Keylist farm", Default = true, Save = false })
+	farm:AddKeybind("KeylistFarmKey", { Title = "Hotkey", Default = "F", Save = false })
+	section:AddKeybind("KeylistLoose", { Title = "Keylist loose", Default = "G", Save = false })
+	section:AddKeybind("KeylistNone", { Title = "Keylist none", Default = "None", Save = false })
+	library.Options.KeybindList:SetValue(true)
+	local panel = window.noticeLayer:FindFirstChild("KeybindList")
+	local shown = {}
+	for _, object in ipairs(panel:GetDescendants()) do
+		if object:IsA("TextLabel") and object.Parent.Visible and object.Text ~= "" then
+			table.insert(shown, object.Text)
+		end
+	end
+	local text = table.concat(shown, " ")
+	check(panel.Visible, "the keybind list did not show")
+	check(
+		text:find("Keylist farm F", 1, true) ~= nil,
+		"a toggle's key is not listed under the toggle's name: " .. text
+	)
+	check(text:find("Keylist loose G", 1, true) ~= nil, "a plain keybind is not listed")
+	check(not text:find("Keylist none", 1, true), "an unbound key is listed")
+	check(not text:find("Toggle menu", 1, true), "the library's own menu key is listed")
+	library.Options.KeybindList:SetValue(false)
+	check(not panel.Visible, "the keybind list stayed after it was switched off")
+	for _, id in ipairs({ "KeylistFarmKey", "KeylistLoose", "KeylistNone", "KeylistFarm" }) do
+		library.Options[id]:Destroy()
+	end
+	section.Root:Destroy()
+end
+
+-- UI sounds: a press plays a click; switched off, nothing plays
+do
+	local played = 0
+	local fake = {
+		Play = function()
+			played += 1
+		end,
+	}
+	window.sounds.objects.click = fake
+	local section = window.tabs[1]:AddSection({ Title = "Sound test", Column = 1 })
+	local pressed = section:AddButton({ Title = "Sound test button" })
+	pressed.Button.Activated:Fire()
+	check(played == 1 and fake.Volume == 0.25, "a button press did not play the click at half volume")
+	library.Options.UISounds:SetValue(false)
+	task.wait(0.05)
+	pressed.Button.Activated:Fire()
+	check(played == 1, "the click played with UI sounds off")
+	library.Options.UISounds:SetValue(true)
+	window.sounds.objects.click = nil
+	section.Root:Destroy()
+end
+
 -- banners: a wide picture with words on it, or a compact row; the title drops without a subtitle
 do
 	local section = window.tabs[1]:AddSection({ Title = "Banner test", Column = 1 })

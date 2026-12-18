@@ -382,6 +382,40 @@ do
 			Default = "Roboto",
 			Callback = X.setFont,
 		})
+		localOnly(menu:AddToggle("KeybindList", {
+			Title = "Keybind list",
+			Description = "A small list over the game of every bound key. Drag it by its title.",
+			Default = false,
+			Callback = function(value)
+				window.keyList:SetEnabled(value)
+			end,
+		}))
+		localOnly(menu:AddToggle("UISounds", {
+			Title = "UI sounds",
+			Description = "A soft click on buttons and switches, a tick on tabs and sliders.",
+			Default = true,
+			Callback = function(value)
+				window.sounds.enabled = value
+			end,
+		}))
+		localOnly(menu:AddSlider("UISoundVolume", {
+			Title = "Sound volume",
+			Min = 0,
+			Max = 100,
+			Default = 50,
+			Suffix = "%",
+			Callback = function(value)
+				window.sounds.volume = value / 100
+			end,
+		}))
+		menu:AddDropdown("TitleFont", {
+			Title = "Title font",
+			Description = "Window name, card titles and banner titles.",
+			Values = X.DISPLAY_FONT_NAMES,
+			Default = "Same as text",
+			Searchable = true,
+			Callback = X.setDisplayFont,
+		})
 		button(menu, "Unload", function()
 			library:Destroy()
 		end, true)

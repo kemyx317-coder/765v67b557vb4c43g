@@ -194,6 +194,7 @@ do
 			Text = self.title,
 			TextSize = 15,
 			Weight = Enum.FontWeight.SemiBold,
+			Display = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Size = UDim2.new(1, 0, 0, 18),
@@ -518,6 +519,9 @@ do
 		end
 		if self.island then
 			self.island.Refresh()
+		end
+		if self.keyList then
+			self.keyList.Refresh()
 		end
 	end
 
@@ -1426,6 +1430,7 @@ do
 		tab.page.Position = UDim2.fromOffset(0, 0)
 		tab:_arrange()
 		if previous ~= tab and not instant then
+			X.playSound(self, "tick")
 			-- the accent bar glides from the old tab to this one
 			self:_placeIndicator(true)
 			tab:_enter()

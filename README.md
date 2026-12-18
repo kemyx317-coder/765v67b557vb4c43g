@@ -169,7 +169,7 @@ Saving is automatic. Users get named configs, autoload, autosave, share codes an
 
 ### Themes
 
-Sixteen built-in presets (**Black** is the default), try-before-you-apply, custom themes and optional Liquid Glass. Make your own content follow the theme with `Exorion:BindTheme(object, property, slot)` and `Exorion:OnThemeChanged(fn)`. See [Themes](docs/themes.md).
+Seventeen built-in presets (**Exorion**, the house theme, is the default), try-before-you-apply, custom themes and optional Liquid Glass. Make your own content follow the theme with `Exorion:BindTheme(object, property, slot)` and `Exorion:OnThemeChanged(fn)`. See [Themes](docs/themes.md).
 
 ### Optional: Session tab (recap and webhook)
 
@@ -229,6 +229,7 @@ A script using every element: [`examples/quickstart.luau`](examples/quickstart.l
 | Saving between sessions | `readfile`, `writefile`, `isfile`, `makefolder`, `isfolder`, `listfiles` (`delfile` to delete) | settings last for the session |
 | Copy buttons | `setclipboard` | a notice says it is unavailable |
 | Webhook (only if you add the tabs) | `request` or `http_request` | the status says it cannot send |
+| UI sounds, Discord banner, image links | `writefile`, `getcustomasset` | silent, plain banner |
 
 Phone and tablet layouts are covered by automated tests but have had little testing on real devices.
 
@@ -242,7 +243,7 @@ Phone and tablet layouts are covered by automated tests but have had little test
 | `AGENTS.md` | One-page guide for AI assistants: the API, the rules, common mistakes and how to change the library. |
 | `examples/` | `quickstart.luau` and the demo panel `demo.luau`. |
 | `tests/` | Offline tests, run by the build with [Lune](https://github.com/lune-org/lune). `readme.luau` runs the code samples from this README, so they cannot go stale. |
-| `assets/` | The logo, the 16 Aperture logo PNGs that are bundled at build time (`render_aperture.py` regenerates them with Pillow), and the grayscale Discord banner that Home downloads and tints (`render_discord_banner.py`). |
+| `assets/` | The logo, the 17 Aperture logo PNGs that are bundled at build time (`render_aperture.py` regenerates them with Pillow), the grayscale Discord banner that Home downloads and tints (`render_discord_banner.py`), and the UI sounds in `sounds/` (`render_sounds.py`). |
 | `build.ps1`, `check.luau`, `selene.toml`, `stylua.toml` | The build and its checks. |
 
 ## Building

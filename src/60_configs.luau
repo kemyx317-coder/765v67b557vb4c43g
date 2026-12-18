@@ -543,6 +543,7 @@ do
 					themes = self.themes,
 					seenVersion = self.seenVersion,
 					homeLayout = X.HOME_LAYOUT,
+					keyList = window.keyList and window.keyList:GetPosition(),
 					dashboardLayout = window.dashboard:GetLayout(),
 					taskPriority = window.GetTaskPriority and window:GetTaskPriority(),
 				})
@@ -596,6 +597,9 @@ do
 				return
 			end
 			window.dashboard:SetLayout(document.dashboardLayout, true)
+			if window.keyList then
+				window.keyList:SetPosition(document.keyList)
+			end
 			if window.RestoreTaskPriority then
 				local legacy = type(document.prefs) == "table" and document.prefs.ExorionTaskPriority
 				window:RestoreTaskPriority(document.taskPriority or legacy)

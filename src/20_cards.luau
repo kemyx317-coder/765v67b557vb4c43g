@@ -235,6 +235,7 @@ do
 		X.make("TextLabel", {
 			Text = title,
 			Weight = Enum.FontWeight.SemiBold,
+			Display = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Position = UDim2.fromOffset(34, 0),

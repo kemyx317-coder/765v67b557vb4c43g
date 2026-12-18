@@ -103,6 +103,20 @@ do
 	end
 	--                  Background Panel     Element   Hover     Outline   Accent    Accent2   Text      DimText   Risky
 	X.PRESETS = {
+		-- the house theme: near-black with a faint blue tint, the logo's bright blue as the
+		-- accent fading into its deep blue
+		Exorion = theme({
+			"080B10",
+			"0D1219",
+			"151C26",
+			"1E2734",
+			"293544",
+			"4C9BF0",
+			"1F5F99",
+			"EAF0F8",
+			"8592A6",
+			"FF6450",
+		}),
 		Aurora = theme({
 			"0A1020",
 			"111B2E",
@@ -297,6 +311,7 @@ do
 		}),
 	}
 	X.PRESET_NAMES = {
+		"Exorion",
 		"Aurora",
 		"Afterglow",
 		"Paper",
@@ -316,11 +331,12 @@ do
 	}
 
 	-- the look a panel starts with until the user picks another theme
-	X.DEFAULT_THEME = "Black"
+	X.DEFAULT_THEME = "Exorion"
 	X.colors = table.clone(X.PRESETS[X.DEFAULT_THEME])
 	X.logoTheme = X.DEFAULT_THEME
 	local bound = {} -- instance -> { property -> slot }
 	local texts = {} -- instance -> weight
+	local displays = {} -- title instance -> its text size in the body font
 	local painters = {}
 	local watched = {}
 	-- running tweens, by instance; declared here so a repaint can see them
@@ -331,7 +347,7 @@ do
 			return
 		end
 		watched[object] = object.Destroying:Connect(function()
-			bound[object], texts[object], watched[object] = nil, nil, nil
+			bound[object], texts[object], displays[object], watched[object] = nil, nil, nil, nil
 			X.stopMotion(object)
 		end)
 	end
@@ -407,6 +423,40 @@ do
 	}
 	X.FONT_NAMES = { "Roboto", "Gotham", "Builder Sans", "Source Sans", "Ubuntu", "Mono", "Game" }
 	X.fontFamily = X.FONTS.Roboto
+	-- titles (window name, card titles, banner titles) can use a display face of their own.
+	-- Each has a size factor so a wide face takes about the same room as the body font.
+	local function display(file, scale)
+		return { family = "rbxasset://fonts/families/" .. file .. ".json", scale = scale }
+	end
+	X.DISPLAY_FONTS = {
+		Michroma = display("Michroma", 0.88),
+		Montserrat = display("Montserrat", 0.95),
+		Oswald = display("Oswald", 1.05),
+		["Titillium Web"] = display("TitilliumWeb", 1),
+		Sarpanch = display("Sarpanch", 0.95),
+		Jura = display("Jura", 1),
+		Zekton = display("Zekton", 1),
+		["Builder Extended"] = display("BuilderExtended", 0.9),
+		["Denk One"] = display("DenkOne", 0.95),
+		["Fredoka One"] = display("FredokaOne", 0.95),
+		["Press Start 2P"] = display("PressStart2P", 0.7),
+	}
+	X.DISPLAY_FONT_NAMES = {
+		"Same as text",
+		"Michroma",
+		"Montserrat",
+		"Oswald",
+		"Titillium Web",
+		"Sarpanch",
+		"Jura",
+		"Zekton",
+		"Builder Extended",
+		"Denk One",
+		"Fredoka One",
+		"Press Start 2P",
+	}
+	-- nil: titles use the body font (the default)
+	X.displayFamily, X.displayScale = nil, 1
 
 	-- The family most of the game's own on-screen text uses, or nil if it can't be read.
 	function X.gameFont()
@@ -452,7 +502,17 @@ do
 		end
 		X.fontFamily = family or X.FONTS.Roboto
 		for object, weight in pairs(texts) do
-			object.FontFace = Font.new(X.fontFamily, weight)
+			object.FontFace = Font.new(displays[object] and X.displayFamily or X.fontFamily, weight)
+		end
+	end
+
+	-- name: one of X.DISPLAY_FONT_NAMES; "Same as text" puts titles back in the body font
+	function X.setDisplayFont(name)
+		local face = X.DISPLAY_FONTS[name]
+		X.displayFamily, X.displayScale = face and face.family, face and face.scale or 1
+		for object, size in pairs(displays) do
+			object.FontFace = Font.new(X.displayFamily or X.fontFamily, texts[object])
+			object.TextSize = math.floor(size * X.displayScale + 0.5)
 		end
 	end
 
@@ -481,18 +541,21 @@ do
 	}
 	local TEXTUAL = { TextLabel = true, TextButton = true, TextBox = true }
 
-	-- properties.Theme = { BackgroundColor3 = "Panel" }; properties.Weight picks the font weight
+	-- properties.Theme = { BackgroundColor3 = "Panel" }; properties.Weight picks the font weight;
+	-- properties.Display = true makes it a title in the display font
 	function X.make(class, properties, parent)
 		local object = Instance.new(class)
 		for key, value in pairs(DEFAULTS[class] or {}) do
 			object[key] = value
 		end
-		local slots, weight = nil, Enum.FontWeight.Regular
+		local slots, weight, display = nil, Enum.FontWeight.Regular, false
 		for key, value in pairs(properties or {}) do
 			if key == "Theme" then
 				slots = value
 			elseif key == "Weight" then
 				weight = value
+			elseif key == "Display" then
+				display = value == true
 			else
 				object[key] = value
 			end
@@ -503,6 +566,11 @@ do
 			watch(object)
 			texts[object] = weight
 			object.FontFace = Font.new(X.fontFamily, weight)
+			if display then
+				displays[object] = object.TextSize
+				object.FontFace = Font.new(X.displayFamily or X.fontFamily, weight)
+				object.TextSize = math.floor(object.TextSize * X.displayScale + 0.5)
+			end
 			-- Roblox's Text Size setting would push text out of its card: cap it at the
 			-- design size. The window's UI scale can enlarge it where the screen has room;
 			-- narrow screens, the dashboard and notifications stay at the design size.

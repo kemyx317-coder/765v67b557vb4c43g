@@ -706,7 +706,7 @@ do
 			footer.Size = UDim2.new(1, -20, 0, lead + tall)
 		end
 
-		local known, activeSince, flashText, flashUntil = nil, nil, nil, 0
+		local known, activeSince, flashText, flashUntil, flashGrow = nil, nil, nil, 0, false
 		local since, recent = {}, {}
 		local function forget(id)
 			for index = #recent, 1, -1 do
@@ -741,7 +741,9 @@ do
 					end
 				end
 				if message then
+					-- a feature that starts gets a moment: the pill widens and its name lights up
 					flashText, flashUntil = message, now + 1.8
+					flashGrow = message:sub(-3) == " on"
 				end
 			end
 			known = current
@@ -1053,6 +1055,8 @@ do
 				heading = flashText
 			end
 			title.Text = heading
+			local moment = now < flashUntil and flashGrow and not self.open
+			tone(title, "TextColor3", moment and "Accent" or "Text")
 			if heading ~= lastHeading then
 				if lastHeading and not X.instant then
 					title.Position = UDim2.fromOffset(LEFT, 3)
@@ -1092,6 +1096,9 @@ do
 			-- rounded up in steps so a ticking timer does not make the pill twitch
 			local fitted = math.ceil((LEFT + titleWidth(heading) + 12 + mark + 8 + reading + RIGHT) / 8) * 8
 			local width = math.clamp(fitted, MIN_WIDTH, MAX_WIDTH)
+			if moment then
+				width = math.min(MAX_WIDTH, width + 40)
+			end
 			local height = pillHeight
 			if self.open then
 				body.Visible = true
@@ -1119,10 +1126,10 @@ do
 			if entering or width ~= lastWidth or height ~= lastHeight or x ~= lastX or y ~= lastY then
 				lastWidth, lastHeight, lastX, lastY = width, height, x, y
 				-- one tween for both: a second tween on the same frame would cancel the drop-in
-				X.tween(holder, self.open and 0.42 or 0.3, {
+				X.tween(holder, self.open and 0.42 or 0.32, {
 					Position = UDim2.new(0.5, x, 0, y),
 					Size = UDim2.fromOffset(width, height),
-				})
+				}, Enum.EasingStyle.Quint)
 			end
 			settleBody()
 		end
@@ -1149,6 +1156,7 @@ do
 		end
 
 		scope:Connect(head.Activated, function()
+			X.playSound(window, "tick")
 			self:SetOpen(not self.open)
 		end)
 		scope:Connect(menuTool.button.Activated, function()

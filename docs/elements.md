@@ -86,7 +86,7 @@ section:AddInput("Name", { Title = "Name", Placeholder = "type here", MaxLength 
 section:AddKeybind("Boost", { Title = "Boost key", Default = "G", Pressed = function(key) end })
 ```
 
-`Callback` runs when the bound key changes; `Pressed` runs when it is pressed. Backspace clears, Escape cancels.
+It shows as a keycap that fits the key's name, with a small cross beside a bound key that unbinds it. Bound keys also appear in the optional keybind list (Settings → Menu); a key added with `toggle:AddKeybind` is listed under the toggle's name, with a dot that lights while the toggle is on. `Callback` runs when the bound key changes; `Pressed` runs when it is pressed. Backspace clears, Escape cancels.
 
 ## Color picker
 

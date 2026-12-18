@@ -71,10 +71,31 @@ local window = library:CreateWindow({ Title = "Home Panel", Folder = "HomePanel"
 window:AddTab({ Title = "Main", Group = "Main" }):AddSection("Farm")
 window:Start()
 
+-- no start-up animation: the window is there as soon as Start returns
+assert(window.root.Visible and not window.gui:FindFirstChild("ExorionIntro"), "the window is not shown right after Start")
+
+-- keybinds are keycaps: a cap as wide as its name on a darker lip; an empty key is dimmed
+do
+	local section = window.tabs[1].sections[1]
+	local bind = section:AddKeybind("HomeKeycapTest", { Title = "Key", Default = "G" })
+	local cap = bind.Frame:FindFirstChild("Keycap")
+	local key = cap and cap:FindFirstChild("Key")
+	assert(key and cap:FindFirstChild("KeyLip") and key.Text == "G", "the keybind is not a keycap")
+	assert(key.AutomaticSize == Enum.AutomaticSize.X, "the keycap does not fit its name")
+	local bright = key.TextColor3
+	-- the cross beside a bound key clears it, and hides once there is nothing to clear
+	local clear = bind.Frame:FindFirstChild("Unbind")
+	assert(clear and clear.Visible, "a bound key has no unbind cross")
+	clear.Activated:Fire()
+	assert(bind.Value == "None" and not clear.Visible, "the cross did not unbind the key")
+	assert(key.TextColor3 ~= bright, "an empty keycap is not dimmed")
+	bind:Destroy()
+end
+
 local home = window.HomeTab
 assert(home and #home.sections == 6, "Home should have welcome, game, status, community, server and tip")
 assert(window.HomeBanner and window.HomeBanner.Type == "Banner", "Home game banner missing")
-assert(library.Options.ThemeColor.Value == "Black", "a fresh panel does not start on the Black theme")
+assert(library.Options.ThemeColor.Value == "Exorion", "a fresh panel does not start on the Exorion theme")
 -- Community shows the Discord server as a wide banner tinted by the theme's accent; offline
 -- it keeps its plain words
 do
