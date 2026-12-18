@@ -4538,7 +4538,8 @@ do
 	end
 
 	-- an image with a title, at the top of a card or between its controls.
-	-- Style "Wide": the image fills the row and the words sit bottom-left on a dark fade.
+	-- Style "Wide": the picture fills the width; its name sits on a line under it, with an
+	-- optional short fact (Subtitle) dimmed at the right of that line.
 	-- Style "Compact": a small square image with the words beside it.
 	-- Image: an asset id, rbxassetid://, rbxthumb:// or a direct PNG/JPG link.
 	-- Tint: a theme slot (e.g. "Accent") multiplied into the image, so one grayscale picture
@@ -4546,13 +4547,15 @@ do
 	function Section:AddBanner(config)
 		config = config or {}
 		local compact = config.Style == "Compact"
-		local frame = row(self, config.Height or (compact and 56 or 104), config.Title)
+		local picture = config.Height or 96
+		local LINE = 24 -- the name line under a wide picture, gap included
+		local frame = row(self, compact and 56 or picture + LINE, config.Title)
 		local image = X.round(
 			X.make("ImageLabel", {
 				Name = "BannerImage",
 				BackgroundTransparency = 0,
 				ScaleType = Enum.ScaleType.Crop,
-				Size = compact and UDim2.fromOffset(48, 48) or UDim2.fromScale(1, 1),
+				Size = compact and UDim2.fromOffset(48, 48) or UDim2.new(1, 0, 0, picture),
 				Position = compact and UDim2.fromOffset(0, 4) or UDim2.new(),
 				Theme = { BackgroundColor3 = "Element", ImageColor3 = config.Tint },
 			}, frame),
@@ -4573,55 +4576,40 @@ do
 				Theme = { TextColor3 = "DimText" },
 			})
 		else
-			-- a dark fade under the words keeps them readable on any picture
-			local shade = X.round(
-				X.make("Frame", {
-					BackgroundColor3 = Color3.new(0, 0, 0),
-					Size = UDim2.fromScale(1, 1),
-				}, image),
-				8
-			)
-			X.make("UIGradient", {
-				Rotation = 90,
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 1),
-					NumberSequenceKeypoint.new(0.4, 1),
-					NumberSequenceKeypoint.new(1, 0.3),
-				}),
-			}, shade)
-			local white = Color3.new(1, 1, 1)
-			title = label(image, "", {
+			title = label(frame, "", {
+				Name = "BannerTitle",
 				Weight = Enum.FontWeight.Medium,
 				Display = true,
-				TextColor3 = white,
-				Theme = {},
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 12, 1, -26),
-				Size = UDim2.new(1, -24, 0, 18),
+				Position = UDim2.fromOffset(0, picture + 6),
+				Size = UDim2.new(1, 0, 0, 18),
 			})
-			subtitle = label(image, "", {
+			subtitle = label(frame, "", {
+				Name = "BannerSubtitle",
 				TextSize = 12,
-				TextColor3 = white,
-				TextTransparency = 0.25,
-				Theme = {},
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 12, 1, -10),
-				Size = UDim2.new(1, -24, 0, 16),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 0, 0, picture + 7),
+				Size = UDim2.new(0.45, 0, 0, 16),
+				Theme = { TextColor3 = "DimText" },
 			})
 		end
 		local handle = { Type = "Banner", Frame = frame, Root = frame, Image = image }
-		-- without a subtitle the title drops to where the subtitle would be
 		local function place()
 			local shown = subtitle.Text ~= ""
 			subtitle.Visible = shown
 			if compact then
+				-- without a subtitle the title sits in the middle beside the image
 				title.Position = UDim2.fromOffset(60, shown and 10 or 19)
 			else
-				title.Position = UDim2.new(0, 12, 1, shown and -26 or -10)
+				-- the name makes room for the fact at the right; with no words the line goes
+				title.Size = UDim2.new(shown and 0.55 or 1, shown and -8 or 0, 0, 18)
+				local words = title.Text ~= "" or shown
+				frame.Size = UDim2.new(1, 0, 0, words and picture + LINE or picture)
 			end
 		end
 		function handle:SetTitle(text)
 			title.Text = tostring(text or "")
+			place()
 		end
 		function handle:SetSubtitle(text)
 			subtitle.Text = tostring(text or "")
@@ -4674,6 +4662,29 @@ do
 		end
 	end
 
+	-- turns a saved file into a content id. A file published earlier in this session that
+	-- Roblox is still showing cannot be published again ("Failed to publish asset file", seen
+	-- after re-running a panel), so a copy under a spare name is published instead.
+	function X.registerAsset(file)
+		local register = getcustomasset or getsynasset
+		if type(register) ~= "function" then
+			return nil
+		end
+		local ok, asset = pcall(register, file)
+		if ok and type(asset) == "string" and asset:find("^rbxasset") then
+			return asset
+		end
+		if type(readfile) ~= "function" or type(writefile) ~= "function" then
+			return nil
+		end
+		local spare = file:gsub("(%.%w+)$", "-b%1")
+		ok, asset = pcall(function()
+			writefile(spare, readfile(file))
+			return register(spare)
+		end)
+		return ok and type(asset) == "string" and asset:find("^rbxasset") and asset or nil
+	end
+
 	local function resolveImage(source)
 		source = tostring(source or ""):match("^%s*(.-)%s*$")
 		if source == "" then
@@ -4708,10 +4719,9 @@ do
 		if type(isfile) == "function" then
 			for _, extension in ipairs({ "png", "jpg" }) do
 				local file = base .. "." .. extension
-				local found, asset = pcall(function()
-					return isfile(file) and register(file) or nil
-				end)
-				if found and asset then
+				local found, saved = pcall(isfile, file)
+				local asset = found and saved and X.registerAsset(file)
+				if asset then
 					return asset
 				end
 			end
@@ -4732,7 +4742,7 @@ do
 			X.makeFolders(X.assetDir() .. "/images")
 			local file = base .. "." .. extension
 			writefile(file, bytes)
-			return register(file)
+			return assert(X.registerAsset(file))
 		end)
 		if not saved then
 			return nil, "could not open the downloaded image"
@@ -5539,8 +5549,7 @@ do
 	local GAP = { click = 0.03, tick = 0.045 } -- the shortest time between two of the same
 
 	local function fetch(name)
-		local register = getcustomasset or getsynasset
-		if type(register) ~= "function" or type(writefile) ~= "function" then
+		if type(getcustomasset or getsynasset) ~= "function" or type(writefile) ~= "function" then
 			return nil
 		end
 		local ok, asset = pcall(function()
@@ -5553,7 +5562,7 @@ do
 				assert(type(bytes) == "string" and bytes:sub(1, 4) == "RIFF", "not a sound file")
 				writefile(file, bytes)
 			end
-			return register(file)
+			return X.registerAsset(file)
 		end)
 		return ok and asset or nil
 	end
@@ -5703,8 +5712,9 @@ do
 			return row
 		end
 
-		-- every key the panel has bound, in the order the controls were made; the library's
-		-- own keys (the menu key) are left out
+		-- every key the panel has bound, in the order the controls were made. The library's
+		-- own keys (the menu key) are Local and left out; a panel's keys saved with the
+		-- interface (Interface) are listed like any other
 		local function bound()
 			local list = {}
 			for _, id in ipairs(library.order) do
@@ -5713,7 +5723,6 @@ do
 					option
 					and option.Type == "Keybind"
 					and not option.Local
-					and not option.Interface
 					and option.Value ~= nil
 					and option.Value ~= "None"
 				then
@@ -11441,7 +11450,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.30"
+	Exorion.Version = "2.9.31"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

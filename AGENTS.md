@@ -17,7 +17,7 @@ local window = Exorion:CreateWindow({ Title = "My Panel", Version = "v1.0", Fold
 local tab = window:AddTab({ Title = "Farm", Icon = "sprout", Group = "Main" })
 local section = tab:AddSection({ Title = "Fishing", Icon = "target", Column = 1 })
 
-section:AddBanner({ Title = "Fishing bot", Subtitle = "Catches fish for you", Image = 1234567890 })
+section:AddBanner({ Title = "Fishing", Image = 1234567890 })
 section:AddToggle("AutoFish", { Title = "Auto fish", Action = true, Callback = function(on) end })
 section:AddSlider("CastDelay", { Title = "Cast delay", Min = 0, Max = 5, Default = 1, Rounding = 1, Suffix = "s" })
 
@@ -70,7 +70,7 @@ Value elements share `Title`, `Description` (tooltip), `Default`, `Callback(valu
 
 ### Banners
 
-- `Style = "Wide"` (default): the image fills a 104 px row and the title and subtitle sit bottom-left on a dark fade. Use it at the top of a feature card, like a cover.
+- `Style = "Wide"` (default): the picture fills the width (96 px) and its name sits on a line under it. Use it at the top of a feature card, like a cover. The title is a short name ("Boss farm"), never a description; `Subtitle` is only for a short live fact.
 - `Style = "Compact"`: a 48 px square image with the words beside it. Use it for a status line such as a boss timer.
 - `Image` takes an asset id, `rbxassetid://`, `rbxthumb://` or a direct PNG/JPG link (downloaded once into `ExorionHub/assets/images/` and reused; change `?v=` in the link to replace it). The game's own pictures: `rbxthumb://type=GameThumbnail&id=<game.PlaceId>&w=768&h=432` (wide) and `rbxthumb://type=GameIcon&id=<game.GameId>&w=150&h=150` (square).
 - `Tint = "Accent"` multiplies a theme colour into the image: use a grayscale picture and it matches every theme and follows theme changes. The Community card's Discord banner works this way (`assets/discord-banner.png`, rendered by `assets/render_discord_banner.py`).

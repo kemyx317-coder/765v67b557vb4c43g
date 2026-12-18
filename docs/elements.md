@@ -121,12 +121,11 @@ A picture with a title, at the top of a card or between its controls. Banners on
 
 ```lua
 local banner = section:AddBanner({
-	Title = "Fishing bot",
-	Subtitle = "Catches fish for you",
+	Title = "Fishing",
 	Image = 1234567890, -- asset id, "rbxassetid://…", "rbxthumb://…" or a direct PNG/JPG link
 })
-banner:SetTitle("Fishing bot")
-banner:SetSubtitle("Sea of Fish") -- "" hides the line and the title moves down
+banner:SetTitle("Fishing")
+banner:SetSubtitle("12 caught") -- a short live fact, dimmed at the right; "" hides it
 banner:SetImage("rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=150&h=150")
 
 section:AddBanner({ Title = "Boss timer", Subtitle = "Next spawn in 4 min", Style = "Compact", Image = 1234567890 })
@@ -134,10 +133,10 @@ section:AddBanner({ Title = "Boss timer", Subtitle = "Next spawn in 4 min", Styl
 
 | Option | Meaning |
 |---|---|
-| `Style` | `"Wide"` (default): the image fills a 104 px row and the words sit bottom-left on a dark fade. `"Compact"`: a 48 px square image with the words beside it (56 px row). |
-| `Title`, `Subtitle` | The words. `Description` also works for `Subtitle`. |
+| `Style` | `"Wide"` (default): the picture fills the width (96 px tall) and its name sits on a line under it, never on the picture. `"Compact"`: a 48 px square image with the words beside it (56 px row). |
+| `Title`, `Subtitle` | The words. Keep the title a short name ("Boss farm"). `Subtitle` is for a short live fact (it sits dimmed at the right of the name line), not a description. `Description` also works for `Subtitle`. |
 | `Image` | Optional. Without it the row shows the element colour. A link is downloaded once into `ExorionHub/assets/images/` (or the panel's own `Hub` folder) and reused on later starts; add `?v=2` to the link when the picture changes. Needs `writefile` and `getcustomasset`. |
-| `Height` | Optional row height in pixels. |
+| `Height` | Optional picture height for `"Wide"`, in pixels (default 96). |
 | `Tint` | Optional theme slot, e.g. `"Accent"`, multiplied into the image. Give it a grayscale picture and it takes on every theme's colour, and follows theme changes. |
 
 Useful images: `rbxthumb://type=GameThumbnail&id=<PlaceId>&w=768&h=432` (the wide game picture) and `rbxthumb://type=GameIcon&id=<GameId>&w=150&h=150` (the square game icon). The Home tab already shows a game banner; see `HomeBanner` in [Windows](windows.md).

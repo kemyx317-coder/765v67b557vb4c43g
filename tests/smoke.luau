@@ -1486,6 +1486,9 @@ do
 	farm:AddKeybind("KeylistFarmKey", { Title = "Hotkey", Default = "F", Save = false })
 	section:AddKeybind("KeylistLoose", { Title = "Keylist loose", Default = "G", Save = false })
 	section:AddKeybind("KeylistNone", { Title = "Keylist none", Default = "None", Save = false })
+	-- a panel key saved with the interface (like a Hotkeys tab) is still the panel's key
+	local saved = section:AddKeybind("KeylistSaved", { Title = "Keylist saved", Default = "H", Save = false })
+	saved.Interface = true
 	library.Options.KeybindList:SetValue(true)
 	local panel = window.noticeLayer:FindFirstChild("KeybindList")
 	local shown = {}
@@ -1502,10 +1505,11 @@ do
 	)
 	check(text:find("Keylist loose G", 1, true) ~= nil, "a plain keybind is not listed")
 	check(not text:find("Keylist none", 1, true), "an unbound key is listed")
+	check(text:find("Keylist saved H", 1, true) ~= nil, "a key saved with the interface is not listed")
 	check(not text:find("Toggle menu", 1, true), "the library's own menu key is listed")
 	library.Options.KeybindList:SetValue(false)
 	check(not panel.Visible, "the keybind list stayed after it was switched off")
-	for _, id in ipairs({ "KeylistFarmKey", "KeylistLoose", "KeylistNone", "KeylistFarm" }) do
+	for _, id in ipairs({ "KeylistFarmKey", "KeylistLoose", "KeylistNone", "KeylistSaved", "KeylistFarm" }) do
 		library.Options[id]:Destroy()
 	end
 	section.Root:Destroy()
@@ -1538,7 +1542,14 @@ do
 	local section = window.tabs[1]:AddSection({ Title = "Banner test", Column = 1 })
 	local wide = section:AddBanner({ Title = "Fishing bot", Subtitle = "Sea of Fish", Image = 123 })
 	check(wide.Image.Image == "rbxassetid://123", "banner image id not resolved")
-	check(wide.Frame.Size.Y.Offset == 104, "wide banner has the wrong height")
+	-- the picture is 96 tall with the name on a line under it, never on the picture
+	check(
+		wide.Frame.Size.Y.Offset == 120 and wide.Image.Size.Y.Offset == 96,
+		"wide banner has the wrong height"
+	)
+	check(#wide.Image:GetChildren() <= 2, "words or a fade were drawn on the picture")
+	local bare = section:AddBanner({ Image = 5 })
+	check(bare.Frame.Size.Y.Offset == 96, "a banner with no words kept an empty name line")
 	local small =
 		section:AddBanner({ Title = "Boss", Style = "Compact", Image = "rbxthumb://type=Asset&id=1" })
 	check(small.Frame.Size.Y.Offset == 56, "compact banner has the wrong height")

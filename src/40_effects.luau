@@ -20,6 +20,29 @@ do
 		end
 	end
 
+	-- turns a saved file into a content id. A file published earlier in this session that
+	-- Roblox is still showing cannot be published again ("Failed to publish asset file", seen
+	-- after re-running a panel), so a copy under a spare name is published instead.
+	function X.registerAsset(file)
+		local register = getcustomasset or getsynasset
+		if type(register) ~= "function" then
+			return nil
+		end
+		local ok, asset = pcall(register, file)
+		if ok and type(asset) == "string" and asset:find("^rbxasset") then
+			return asset
+		end
+		if type(readfile) ~= "function" or type(writefile) ~= "function" then
+			return nil
+		end
+		local spare = file:gsub("(%.%w+)$", "-b%1")
+		ok, asset = pcall(function()
+			writefile(spare, readfile(file))
+			return register(spare)
+		end)
+		return ok and type(asset) == "string" and asset:find("^rbxasset") and asset or nil
+	end
+
 	local function resolveImage(source)
 		source = tostring(source or ""):match("^%s*(.-)%s*$")
 		if source == "" then
@@ -54,10 +77,9 @@ do
 		if type(isfile) == "function" then
 			for _, extension in ipairs({ "png", "jpg" }) do
 				local file = base .. "." .. extension
-				local found, asset = pcall(function()
-					return isfile(file) and register(file) or nil
-				end)
-				if found and asset then
+				local found, saved = pcall(isfile, file)
+				local asset = found and saved and X.registerAsset(file)
+				if asset then
 					return asset
 				end
 			end
@@ -78,7 +100,7 @@ do
 			X.makeFolders(X.assetDir() .. "/images")
 			local file = base .. "." .. extension
 			writefile(file, bytes)
-			return register(file)
+			return assert(X.registerAsset(file))
 		end)
 		if not saved then
 			return nil, "could not open the downloaded image"

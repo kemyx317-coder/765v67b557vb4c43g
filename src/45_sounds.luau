@@ -8,8 +8,7 @@ do
 	local GAP = { click = 0.03, tick = 0.045 } -- the shortest time between two of the same
 
 	local function fetch(name)
-		local register = getcustomasset or getsynasset
-		if type(register) ~= "function" or type(writefile) ~= "function" then
+		if type(getcustomasset or getsynasset) ~= "function" or type(writefile) ~= "function" then
 			return nil
 		end
 		local ok, asset = pcall(function()
@@ -22,7 +21,7 @@ do
 				assert(type(bytes) == "string" and bytes:sub(1, 4) == "RIFF", "not a sound file")
 				writefile(file, bytes)
 			end
-			return register(file)
+			return X.registerAsset(file)
 		end)
 		return ok and asset or nil
 	end

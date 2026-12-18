@@ -106,8 +106,9 @@ do
 			return row
 		end
 
-		-- every key the panel has bound, in the order the controls were made; the library's
-		-- own keys (the menu key) are left out
+		-- every key the panel has bound, in the order the controls were made. The library's
+		-- own keys (the menu key) are Local and left out; a panel's keys saved with the
+		-- interface (Interface) are listed like any other
 		local function bound()
 			local list = {}
 			for _, id in ipairs(library.order) do
@@ -116,7 +117,6 @@ do
 					option
 					and option.Type == "Keybind"
 					and not option.Local
-					and not option.Interface
 					and option.Value ~= nil
 					and option.Value ~= "None"
 				then
