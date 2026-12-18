@@ -141,34 +141,33 @@ do
 		-- the logo stands on its own, no tile behind it
 		local tile = X.make("Frame", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(12, 10),
-			Size = UDim2.fromOffset(32, 32),
+			Position = UDim2.fromOffset(8, 4),
+			Size = UDim2.fromOffset(44, 44),
 		}, header)
 		local logo = X.make("ImageLabel", {
 			Name = "DashboardLogo",
 			BackgroundTransparency = 1,
 			ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.new(1, -6, 1, -6),
-			Position = UDim2.fromOffset(3, 3),
+			Size = UDim2.fromScale(1, 1),
 		}, tile)
-		local fallback = X.icon(tile, "gauge", 18, "Accent", { Position = UDim2.fromOffset(7, 7) })
+		local fallback = X.icon(tile, "gauge", 20, "Accent", { Position = UDim2.fromOffset(12, 12) })
 		window:BindLogo(logo, fallback)
 		local mode = text(header, {
 			TextSize = 14,
 			Weight = Enum.FontWeight.SemiBold,
-			Position = UDim2.fromOffset(54, 9),
-			Size = UDim2.new(1, -112, 0, 18),
+			Position = UDim2.fromOffset(60, 9),
+			Size = UDim2.new(1, -118, 0, 18),
 		})
 		local dot = X.round(
 			X.make("Frame", {
-				Position = UDim2.fromOffset(54, 34),
+				Position = UDim2.fromOffset(60, 34),
 				Size = UDim2.fromOffset(6, 6),
 				Theme = { BackgroundColor3 = "Accent" },
 			}, header),
 			3
 		)
 		local status =
-			dimmed(header, { Position = UDim2.fromOffset(66, 28), Size = UDim2.new(1, -122, 0, 17) })
+			dimmed(header, { Position = UDim2.fromOffset(72, 28), Size = UDim2.new(1, -128, 0, 17) })
 		-- a plain arrow; the 44 px hit area stays so it is easy to tap
 		local fold = X.make("TextButton", {
 			Name = "Collapse",

@@ -171,6 +171,11 @@ assert(label(board, "-10") and label(board, "-7,200/h"), "signed average per hou
 assert(D.short(5617609.74) == "5.6M" and D.short(46397.2) == "46.4K" and D.short(999999) == "1M", "large numbers were not rounded")
 assert(D.short(1071.7) == "1,072" and D.short(0.25) == "0.3", "small numbers were not rounded")
 assert(find(board, "DashboardHeader", true)[1].BackgroundTransparency == 1, "header covers the rounded corners")
+do
+	local logo = find(board, "DashboardLogo")[1]
+	assert(logo.Size == UDim2.fromScale(1, 1), "dashboard logo is inset inside its tile")
+	assert(logo.Parent.Size == UDim2.fromOffset(44, 44), "dashboard logo is not 44 px")
+end
 assert(stats[2].Size.Y.Offset == 62, "tracked tile did not stay compact")
 assert(published.stats[2].delta == nil and published.stats[2].rate == nil, "host snapshot mutated")
 
