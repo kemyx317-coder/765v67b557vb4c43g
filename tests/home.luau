@@ -56,7 +56,7 @@ do
 	old:Destroy()
 end
 -- a layout saved for this Home is kept, moves included
-seed = '{"homeLayout":2,"layout":{"Home/Community":{"column":2,"order":30}}}'
+seed = '{"homeLayout":3,"layout":{"Home/Community":{"column":2,"order":30}}}'
 do
 	local current = build()
 	local currentWindow = current:CreateWindow({ Title = "New Home", Folder = "NewHome", Storage = storage })
@@ -93,8 +93,8 @@ do
 end
 
 local home = window.HomeTab
-assert(home and #home.sections == 6, "Home should have welcome, game, status, community, server and tip")
-assert(window.HomeBanner and window.HomeBanner.Type == "Banner", "Home game banner missing")
+assert(home and #home.sections == 5, "Home should have welcome, status, community, server and tip")
+assert(window.HomeBanner == nil, "Home should omit the game banner by default")
 assert(library.Options.ThemeColor.Value == "Exorion", "a fresh panel does not start on the Exorion theme")
 -- Community shows the Discord server as a wide banner tinted by the theme's accent; offline
 -- it keeps its plain words

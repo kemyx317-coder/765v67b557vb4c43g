@@ -147,12 +147,11 @@ do
 		local badge = X.make("Frame", {
 			Name = "Logo",
 			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(32, 32),
-			Position = UDim2.fromOffset(14, 11),
+			Size = UDim2.fromOffset(40, 40),
+			Position = UDim2.fromOffset(10, 7),
 		}, brand)
 		self.brandImage = X.make("ImageLabel", {
-			Size = UDim2.new(1, -4, 1, -4),
-			Position = UDim2.fromOffset(2, 2),
+			Size = UDim2.fromScale(1, 1),
 			ScaleType = Enum.ScaleType.Fit,
 		}, badge)
 		local letter = X.make("TextLabel", {
@@ -187,8 +186,8 @@ do
 		end))
 		self.brandText = X.make("Frame", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(56, 10),
-			Size = UDim2.new(1, -62, 0, 34),
+			Position = UDim2.fromOffset(58, 10),
+			Size = UDim2.new(1, -64, 0, 34),
 		}, brand)
 		X.make("TextLabel", {
 			Text = self.title,

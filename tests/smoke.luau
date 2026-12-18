@@ -420,7 +420,7 @@ set("ExorionHideOverlays", false)
 -- controls
 local settingsTab = window.tabs[4]
 check(
-	window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 6,
+	window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 5,
 	"shared Home missing or has extra cards"
 )
 do
@@ -492,8 +492,8 @@ do
 		"the removed favorites are back"
 	)
 	check(
-		table.concat(columns[1], ",") == "Welcome,Community,Server"
-			and table.concat(columns[2], ",") == "Game,Status,Tip",
+		table.concat(columns[1], ",") == "Welcome,Community,Tip"
+			and table.concat(columns[2], ",") == "Status,Server",
 		"Home layout changed: " .. table.concat(columns[1], ",") .. " | " .. table.concat(columns[2], ",")
 	)
 	window:SetPosition(roblox.Vector2.new(-900, 9999))
@@ -834,7 +834,7 @@ do
 	set("DemoRun", true)
 	check(pill.Visible and not part("IslandBody").Visible, "island pill missing or already open")
 	island.Refresh()
-	check(pill.Size.X.Offset >= 120 and pill.Size.X.Offset <= 280, "closed island does not fit its words")
+	check(pill.Size.X.Offset >= 140 and pill.Size.X.Offset <= 320, "closed island does not fit its words")
 	check(
 		pill.Size.X.Offset <= idleWidth + 24,
 		("toggling an action bloated the island pill from %d to %d"):format(idleWidth, pill.Size.X.Offset)
@@ -842,7 +842,7 @@ do
 	part("IslandHeader").Activated:Fire()
 	check(island.open and part("IslandRow1").Visible, "island did not open with the running action")
 	local height = pill.Size.Y.Offset
-	check(height > 38, "island did not grow")
+	check(height > 42, "island did not grow")
 	part("IslandStop1").Activated:Fire()
 	check(value("DemoRun") == false, "island stop did not use the original control")
 	set("DemoRun", true)
@@ -861,6 +861,16 @@ do
 	for _, name in ipairs({ "IslandRejoin", "IslandHop" }) do
 		part(name).Activated:Fire()
 		check(window.modal ~= nil, name .. " left without asking")
+		if name == "IslandHop" then
+			local low
+			for _, object in ipairs(window.modal:GetDescendants()) do
+				if object.Name == "Low player" then
+					low = object
+					break
+				end
+			end
+			check(low ~= nil, "IslandHop dialog missing Low player option")
+		end
 		for _, object in ipairs(window.modal:GetDescendants()) do
 			if object.Name == "Cancel" then
 				object.Activated:Fire()
@@ -875,7 +885,7 @@ do
 	check(window.visible ~= shown, "island menu button did nothing")
 	part("IslandMenu").Activated:Fire()
 	part("IslandHeader").Activated:Fire()
-	check(not island.open and pill.Size.Y.Offset == 38, "island did not shrink back")
+	check(not island.open and pill.Size.Y.Offset == 42, "island did not shrink back")
 	local body, arrow = part("IslandBody"), part("IslandChevron")
 	-- The normal mock finishes tweens immediately; hold the shell in flight to exercise reversals.
 	local tweenService = service("TweenService")
@@ -896,7 +906,7 @@ do
 	end
 	island:SetOpen(true)
 	finish()
-	check(body.Position.Y.Offset == 38 and arrow.Rotation == 180, "open content moved into the header")
+	check(body.Position.Y.Offset == 42 and arrow.Rotation == 180, "open content moved into the header")
 	island:SetOpen(false)
 	check(
 		body.Visible and not body.ScrollingEnabled and arrow.Rotation == 0,
@@ -908,7 +918,7 @@ do
 	island:SetOpen(false)
 	finish()
 	service("RunService").Heartbeat:Fire(0.03)
-	check(not body.Visible and pill.Size.Y.Offset == 38, "collapse did not settle")
+	check(not body.Visible and pill.Size.Y.Offset == 42, "collapse did not settle")
 	tweenService._props.Create = create
 
 	-- rows slide in one after another each time the island opens
@@ -1203,7 +1213,7 @@ do
 	set("ExorionIsland", true)
 	bar(1920)
 	local top = pill.Position.Y.Offset
-	check(top < 0 and top + 38 * window.scale <= 0.01, "island is not level with the top bar")
+	check(top < 0 and top + 42 * window.scale <= 0.01, "island is not level with the top bar")
 	bar(60)
 	check(pill.Position.Y.Offset == 8, "island did not step below a crowded top bar")
 	gui._props.TopbarInset = nil
@@ -1627,7 +1637,7 @@ do
 		section:AddBanner({ Title = "Boss", Style = "Compact", Image = "rbxthumb://type=Asset&id=1" })
 	check(small.Frame.Size.Y.Offset == 56, "compact banner has the wrong height")
 	check(small.Image.Image == "rbxthumb://type=Asset&id=1", "rbxthumb source changed")
-	check(window.HomeBanner ~= nil, "Home has no game banner")
+	check(window.HomeBanner == nil, "Home should omit the game banner by default")
 	-- a saved image whose path is too long for an executor's ExtraContent limit still loads
 	-- through a short temporary staging copy that is removed right after publishing
 	local longPath = "ExorionHub/assets/images/discord-banner-1e851b.png"

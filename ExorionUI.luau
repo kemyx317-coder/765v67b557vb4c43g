@@ -1358,12 +1358,11 @@ do
 		local badge = X.make("Frame", {
 			Name = "Logo",
 			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(32, 32),
-			Position = UDim2.fromOffset(14, 11),
+			Size = UDim2.fromOffset(40, 40),
+			Position = UDim2.fromOffset(10, 7),
 		}, brand)
 		self.brandImage = X.make("ImageLabel", {
-			Size = UDim2.new(1, -4, 1, -4),
-			Position = UDim2.fromOffset(2, 2),
+			Size = UDim2.fromScale(1, 1),
 			ScaleType = Enum.ScaleType.Fit,
 		}, badge)
 		local letter = X.make("TextLabel", {
@@ -1398,8 +1397,8 @@ do
 		end))
 		self.brandText = X.make("Frame", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(56, 10),
-			Size = UDim2.new(1, -62, 0, 34),
+			Position = UDim2.fromOffset(58, 10),
+			Size = UDim2.new(1, -64, 0, 34),
 		}, brand)
 		X.make("TextLabel", {
 			Text = self.title,
@@ -9458,7 +9457,7 @@ end
 -- Shared Home tab for every Exorion window.
 do
 	-- raise it whenever the cards' default places change, so saved places from before are dropped
-	X.HOME_LAYOUT = 2
+	X.HOME_LAYOUT = 3
 	-- rendered by assets/render_discord_banner.py; downloaded when Home is built
 	X.DISCORD_BANNER =
 		"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/discord-banner.png?v=2"
@@ -9468,10 +9467,9 @@ do
 		-- HomeName or window.HomeWelcome:SetName(...) shows a name from the host (e.g. Discord)
 		window.HomeWelcome =
 			welcome:AddWelcome({ Name = options.HomeName, Detail = options.HomeDetail or window.version })
-		-- the game you are in: its thumbnail and name. HomeBanner = false leaves it out, a table
-		-- replaces any of Title, Subtitle, Image and Style; window.HomeBanner changes it later
-		if options.HomeBanner ~= false then
-			local custom = type(options.HomeBanner) == "table" and options.HomeBanner or {}
+		-- optional game card: only shown when a panel explicitly supplies a HomeBanner table
+		if type(options.HomeBanner) == "table" then
+			local custom = options.HomeBanner
 			local compact = custom.Style == "Compact"
 			local game_ = tab:AddSection({ Title = "Game", Icon = "gamepad", Column = 2 })
 			local banner = game_:AddBanner({
@@ -9554,7 +9552,7 @@ do
 		})
 
 		-- ---- server: see it, copy it, join another by Job ID ----
-		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 1 })
+		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 2 })
 		local serverNote = server:AddParagraph({ Title = "This server", Content = "" })
 		local function copyOut(text, done)
 			if library.Streamer then
@@ -9645,7 +9643,7 @@ do
 			end)
 		end)
 
-		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 2 })
+		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 1 })
 		tip:AddParagraph({
 			Content = "Search finds controls across every tab. Pin toggles to the island in Settings → Quick access.",
 		})
@@ -9758,15 +9756,15 @@ end
 -- Exorion Island: a pill at the top of the screen that shows what is running.
 -- Press it to open the running actions; it reads the same feed as the dashboard.
 do
-	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 38, 118, 248, 252, 5
+	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 42, 148, 296, 320, 5
 	-- left edge of the title (after the round logo), right edge (the chevron), and room after the time
-	local LEFT, RIGHT, CHIP_PAD = 40, 26, 4
+	local LEFT, RIGHT, CHIP_PAD = 44, 28, 6
 	local MAX_RECENT = 3
 	-- how far a row slides in, how long it takes, and the wait between two rows
 	local SLIDE, SLIDE_TIME, STAGGER = 12, 0.3, 0.06
 	local WARN = Color3.fromRGB(235, 148, 28)
 	-- one height for a row of readings, and the step between two rows of them
-	local VITAL, VITAL_STEP = 34, 39
+	local VITAL, VITAL_STEP = 42, 48
 
 	-- the readings the open island can show; Settings picks which
 	local TILES = {
@@ -9798,22 +9796,34 @@ do
 		end
 	end
 
-	-- used when the panel brings no server hop of its own
-	local function hop(window)
-		say(window, "Looking for another server…")
+	-- used when the panel brings no server hop of its own (or when picking the smallest server)
+	local function hop(window, lowest)
+		say(window, lowest and "Looking for a low-player server…" or "Looking for another server…")
 		task.spawn(function()
 			local ok, found = pcall(function()
-				local address =
-					"https://games.roblox.com/v1/games/%d/servers/Public?excludeFullGames=true&limit=100"
+				local address = "https://games.roblox.com/v1/games/%d/servers/Public?excludeFullGames=true&limit=100"
+					.. (lowest and "&sortOrder=Asc" or "")
 				-- selene: allow(incorrect_standard_library_use)
 				local reply = X.HttpService:JSONDecode(game:HttpGet(address:format(game.PlaceId)))
 				local open = {}
-				for _, server in ipairs(reply.data) do
-					if server.id ~= game.JobId and (server.playing or 0) < (server.maxPlayers or 0) then
-						table.insert(open, server.id)
+				for _, server in ipairs(reply.data or {}) do
+					local playing = tonumber(server.playing) or 0
+					local maxPlayers = tonumber(server.maxPlayers) or 0
+					if server.id ~= game.JobId and playing < maxPlayers then
+						table.insert(open, { id = server.id, playing = playing })
 					end
 				end
-				return #open > 0 and open[math.random(#open)] or nil
+				if #open == 0 then
+					return nil
+				end
+				if lowest then
+					table.sort(open, function(a, b)
+						return a.playing < b.playing
+					end)
+					local pool = math.min(#open, 3)
+					return open[math.random(pool)].id
+				end
+				return open[math.random(#open)].id
 			end)
 			if window.scope.dead then
 				return
@@ -9923,8 +9933,8 @@ do
 				return math.ceil((utf8.len(value) or #value) * size * 0.55)
 			end
 		end
-		local titleWidth = ruler(13, Enum.FontWeight.SemiBold)
-		local sideWidth = ruler(12, Enum.FontWeight.Medium)
+		local titleWidth = ruler(14, Enum.FontWeight.SemiBold)
+		local sideWidth = ruler(13, Enum.FontWeight.Medium)
 
 		-- ---- the pill ----
 		local head = X.make("TextButton", {
@@ -9937,12 +9947,12 @@ do
 				Name = "IslandBadge",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, 7, 0.5, 0),
-				Size = UDim2.fromOffset(26, 26),
+				Size = UDim2.fromOffset(30, 30),
 				-- no disc or ring of its own: the logo already has a ring, and a second one
 				-- behind it made the emblem look sunken
 				BackgroundTransparency = 1,
 			}, head),
-			13
+			15
 		)
 		local logo = X.make("ImageLabel", {
 			Name = "IslandLogo",
@@ -9952,7 +9962,7 @@ do
 		}, badge)
 		local fallback = text(badge, {
 			Text = window.title:sub(1, 1):upper(),
-			TextSize = 14,
+			TextSize = 15,
 			Weight = Enum.FontWeight.SemiBold,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.fromScale(1, 1),
@@ -9962,7 +9972,7 @@ do
 		local title = text(head, {
 			Name = "IslandTitle",
 			Weight = Enum.FontWeight.SemiBold,
-			TextSize = 13,
+			TextSize = 14,
 			Position = UDim2.fromOffset(LEFT, 0),
 			Size = UDim2.new(1, -140, 1, 0),
 		})
@@ -10015,17 +10025,18 @@ do
 		local side = text(head, {
 			Name = "IslandSide",
 			Weight = Enum.FontWeight.Medium,
+			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			TextTruncate = Enum.TextTruncate.None,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -RIGHT, 0.5, 0),
-			Size = UDim2.fromOffset(68, 24),
+			Size = UDim2.fromOffset(74, 24),
 			Theme = { TextColor3 = "DimText" },
 		})
-		local chevron = X.icon(head, "chevron-down", 13, "DimText", {
+		local chevron = X.icon(head, "chevron-down", 14, "DimText", {
 			Name = "IslandChevron",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -13, 0.5, 0),
+			Position = UDim2.new(1, -14, 0.5, 0),
 		})
 
 		-- ---- the open island ----
@@ -10039,7 +10050,7 @@ do
 			ScrollBarThickness = 2,
 			Theme = { ScrollBarImageColor3 = "Outline" },
 		}, holder)
-		X.list(body, 5, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
+		X.list(body, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 		local function block(name, order, height)
 			return X.make("Frame", {
 				Name = name,
@@ -10061,46 +10072,46 @@ do
 
 		-- what is happening right now: the words and the session time
 		-- (the time is the one big figure and the one accent on the island)
-		local hero = block("IslandHero", 1, 36)
+		local hero = block("IslandHero", 1, 40)
 		-- dots and words start in the same two columns as the words inside the cards below
-		local DOT_X, WORDS_X, CLOCK_WIDTH = 8, 18, 66
+		local DOT_X, WORDS_X, CLOCK_WIDTH = 10, 22, 74
 		-- the inset of a figure inside a small card, and of the button inside a row card
-		local INSET, ROW_INSET = 8, 5
-		local liveDot = dotAt(hero, 6, {
+		local INSET, ROW_INSET = 10, 6
+		local liveDot = dotAt(hero, 7, {
 			Name = "IslandLiveDot",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(DOT_X, 11),
+			Position = UDim2.fromOffset(DOT_X, 12),
 		})
 		local status = text(hero, {
 			Name = "IslandStatus",
 			Weight = Enum.FontWeight.SemiBold,
-			TextSize = 13,
+			TextSize = 14,
 			Position = UDim2.fromOffset(WORDS_X, 2),
-			Size = UDim2.new(1, -WORDS_X, 0, 17),
+			Size = UDim2.new(1, -WORDS_X, 0, 20),
 		})
 		local clock = text(hero, {
 			Name = "IslandClock",
 			Weight = Enum.FontWeight.Medium,
-			TextSize = 19,
+			TextSize = 20,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -6, 0, 2),
-			Size = UDim2.fromOffset(CLOCK_WIDTH, 30),
+			Size = UDim2.fromOffset(CLOCK_WIDTH, 32),
 			Theme = { TextColor3 = "Accent" },
 		})
 		local subject = text(hero, {
 			Name = "IslandSubject",
-			TextSize = 11,
-			Position = UDim2.fromOffset(WORDS_X, 19),
-			Size = UDim2.new(1, -WORDS_X, 0, 14),
+			TextSize = 12,
+			Position = UDim2.fromOffset(WORDS_X, 22),
+			Size = UDim2.new(1, -WORDS_X, 0, 16),
 			Theme = { TextColor3 = "DimText" },
 		})
 		local progress = X.round(
 			X.make("Frame", {
 				Name = "IslandProgress",
 				Visible = false,
-				Position = UDim2.fromOffset(DOT_X, 37),
-				Size = UDim2.new(1, -DOT_X * 2, 0, 3),
+				Position = UDim2.fromOffset(DOT_X, 42),
+				Size = UDim2.new(1, -DOT_X * 2, 0, 4),
 				Theme = { BackgroundColor3 = "Element" },
 			}, hero),
 			2
@@ -10115,7 +10126,7 @@ do
 		)
 
 		-- the panel's own readings
-		local stats = block("IslandStats", 2, 34)
+		local stats = block("IslandStats", 2, 42)
 		local slots = {}
 		for index = 1, D.limits.hud do
 			local tile = X.make("Frame", { Visible = false }, stats)
@@ -10124,14 +10135,14 @@ do
 				tile = tile,
 				value = text(tile, {
 					Weight = Enum.FontWeight.SemiBold,
-					TextSize = 13,
-					Position = UDim2.fromOffset(INSET, 3),
-					Size = UDim2.new(1, -INSET * 2, 0, 16),
+					TextSize = 14,
+					Position = UDim2.fromOffset(INSET, 4),
+					Size = UDim2.new(1, -INSET * 2, 0, 18),
 				}),
 				name = text(tile, {
-					TextSize = 10,
-					Position = UDim2.fromOffset(INSET, 18),
-					Size = UDim2.new(1, -INSET * 2, 0, 13),
+					TextSize = 11,
+					Position = UDim2.fromOffset(INSET, 23),
+					Size = UDim2.new(1, -INSET * 2, 0, 14),
 					Theme = { TextColor3 = "DimText" },
 				}),
 			}
@@ -10324,15 +10335,15 @@ do
 			card(tile)
 			local value = text(tile, {
 				Weight = Enum.FontWeight.SemiBold,
-				TextSize = 14,
-				Position = UDim2.fromOffset(INSET, 3),
-				Size = UDim2.new(1, -INSET * 2, 0, 16),
+				TextSize = 15,
+				Position = UDim2.fromOffset(INSET, 4),
+				Size = UDim2.new(1, -INSET * 2, 0, 18),
 			})
 			text(tile, {
 				Text = spec.caption,
-				TextSize = 10,
-				Position = UDim2.fromOffset(INSET, 18),
-				Size = UDim2.new(1, -INSET * 2, 0, 13),
+				TextSize = 11,
+				Position = UDim2.fromOffset(INSET, 23),
+				Size = UDim2.new(1, -INSET * 2, 0, 14),
 				Theme = { TextColor3 = "DimText" },
 			})
 			meters[index] = { spec = spec, tile = tile, value = value }
@@ -10372,8 +10383,8 @@ do
 		-- neutral until hovered; it only keeps a colour while it offers Resume
 		local pauseState = quiet(footer, "IslandPause", "Stop all")
 		local pause = pauseState.button
-		pause.TextSize = 12
-		local pauseIcon = X.icon(pause, "power", 13, "Text", {
+		pause.TextSize = 13
+		local pauseIcon = X.icon(pause, "power", 14, "Text", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 12, 0.5, 0),
 		})
@@ -10385,17 +10396,17 @@ do
 		local function tool(name, icon, caption)
 			local button = X.make("TextButton", { Name = name }, footer)
 			card(button)
-			local picture = X.icon(button, icon, 14, "DimText", {
+			local picture = X.icon(button, icon, 16, "DimText", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, -6),
+				Position = UDim2.new(0.5, 0, 0.5, -7),
 			})
 			local label = text(button, {
 				Text = caption,
-				TextSize = 10,
+				TextSize = 11,
 				Weight = Enum.FontWeight.Medium,
 				TextXAlignment = Enum.TextXAlignment.Center,
-				Position = UDim2.new(0, 1, 0.5, 4),
-				Size = UDim2.new(1, -2, 0, 13),
+				Position = UDim2.new(0, 2, 0.5, 5),
+				Size = UDim2.new(1, -4, 0, 14),
 				Theme = { TextColor3 = "DimText" },
 			})
 			-- on glass a hover brightens the frost; solid, the card steps up to the hover colour
@@ -10451,7 +10462,7 @@ do
 		end
 
 		local function arrange(touch)
-			local main, tall = touch or 28, math.max(34, touch or 0)
+			local main, tall = touch or 34, math.max(44, touch or 0)
 			-- nothing to stop or bring back: the button makes way
 			local lead = pause.Visible and main + 6 or 0
 			pause.Size = UDim2.new(1, 0, 0, main)
@@ -10622,12 +10633,13 @@ do
 				elseif live then
 					about = "Working"
 				elseif stopped then
-					about = "Press Resume to bring them back"
+					about = "Paused"
 				else
-					about = "Turn a feature on to see it here"
+					about = ""
 				end
 			end
 			subject.Text = about
+			subject.Visible = about ~= ""
 			local ratio
 			if info and info.target then
 				ratio = D.ratio(info.target.health, info.target.maxHealth)
@@ -10636,7 +10648,7 @@ do
 				ratio = info.segments.current / info.segments.total
 			end
 			progress.Visible = ratio ~= nil
-			hero.Size = UDim2.new(1, -16, 0, ratio and 44 or 36)
+			hero.Size = UDim2.new(1, -16, 0, ratio and 50 or (about ~= "" and 40 or 26))
 			if ratio then
 				X.tween(fill, 0.25, { Size = UDim2.fromScale(ratio, 1) })
 			end
@@ -10702,8 +10714,8 @@ do
 			local count = math.min(#listed, MAX_ROWS)
 			sectionRow.Visible = count > 0
 			section.Text = earlier and "Recently on" or "Running"
-			local rowHeight = math.max(30, touch and touch + 6 or 0)
-			local stopWidth = math.max(46, touch or 0)
+			local rowHeight = math.max(34, touch and touch + 6 or 0)
+			local stopWidth = math.max(52, touch or 0)
 			for index, entry in ipairs(rows) do
 				local item = index <= count and listed[index] or nil
 				local id = item and item.option.Id
@@ -10765,7 +10777,7 @@ do
 			for _, entry in ipairs(rows) do
 				add(entry.row)
 			end
-			return content + math.max(0, blocks - 1) * 5 + 8
+			return content + math.max(0, blocks - 1) * 6 + 10
 		end
 
 		local function render()
@@ -10964,13 +10976,33 @@ do
 			end)
 		end)
 		press(hopTool.button, function()
-			leave("Server hop", "Leave this server and join another one?", function()
-				if library.onServerHop then
-					X.call("server hop", library.onServerHop)
-				else
-					hop(window)
-				end
-			end)
+			if library.ReadOnly then
+				say(window, "Audit mode: teleports are switched off.")
+				return
+			end
+			window:Dialog({
+				Title = "Server hop",
+				Content = "Leave this server and join another one?",
+				Buttons = {
+					{ Title = "Cancel" },
+					{
+						Title = "Low player",
+						Callback = function()
+							hop(window, true)
+						end,
+					},
+					{
+						Title = "Server hop",
+						Callback = function()
+							if library.onServerHop then
+								X.call("server hop", library.onServerHop)
+							else
+								hop(window, false)
+							end
+						end,
+					},
+				},
+			})
 		end)
 		press(copyTool.button, function()
 			if library.Streamer then
@@ -11485,7 +11517,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.36"
+	Exorion.Version = "2.9.37"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

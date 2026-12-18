@@ -1,7 +1,7 @@
 -- Shared Home tab for every Exorion window.
 do
 	-- raise it whenever the cards' default places change, so saved places from before are dropped
-	X.HOME_LAYOUT = 2
+	X.HOME_LAYOUT = 3
 	-- rendered by assets/render_discord_banner.py; downloaded when Home is built
 	X.DISCORD_BANNER =
 		"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/discord-banner.png?v=2"
@@ -11,10 +11,9 @@ do
 		-- HomeName or window.HomeWelcome:SetName(...) shows a name from the host (e.g. Discord)
 		window.HomeWelcome =
 			welcome:AddWelcome({ Name = options.HomeName, Detail = options.HomeDetail or window.version })
-		-- the game you are in: its thumbnail and name. HomeBanner = false leaves it out, a table
-		-- replaces any of Title, Subtitle, Image and Style; window.HomeBanner changes it later
-		if options.HomeBanner ~= false then
-			local custom = type(options.HomeBanner) == "table" and options.HomeBanner or {}
+		-- optional game card: only shown when a panel explicitly supplies a HomeBanner table
+		if type(options.HomeBanner) == "table" then
+			local custom = options.HomeBanner
 			local compact = custom.Style == "Compact"
 			local game_ = tab:AddSection({ Title = "Game", Icon = "gamepad", Column = 2 })
 			local banner = game_:AddBanner({
@@ -97,7 +96,7 @@ do
 		})
 
 		-- ---- server: see it, copy it, join another by Job ID ----
-		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 1 })
+		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 2 })
 		local serverNote = server:AddParagraph({ Title = "This server", Content = "" })
 		local function copyOut(text, done)
 			if library.Streamer then
@@ -188,7 +187,7 @@ do
 			end)
 		end)
 
-		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 2 })
+		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 1 })
 		tip:AddParagraph({
 			Content = "Search finds controls across every tab. Pin toggles to the island in Settings → Quick access.",
 		})
