@@ -1146,5 +1146,113 @@ do
 		return row(self, height)
 	end
 
+	-- an image with a title, at the top of a card or between its controls.
+	-- Style "Wide": the image fills the row and the words sit bottom-left on a dark fade.
+	-- Style "Compact": a small square image with the words beside it.
+	-- Image: an asset id, rbxassetid://, rbxthumb:// or a direct PNG/JPG link.
+	function Section:AddBanner(config)
+		config = config or {}
+		local compact = config.Style == "Compact"
+		local frame = row(self, config.Height or (compact and 56 or 104), config.Title)
+		local image = X.round(
+			X.make("ImageLabel", {
+				Name = "BannerImage",
+				BackgroundTransparency = 0,
+				ScaleType = Enum.ScaleType.Crop,
+				Size = compact and UDim2.fromOffset(48, 48) or UDim2.fromScale(1, 1),
+				Position = compact and UDim2.fromOffset(0, 4) or UDim2.new(),
+				Theme = { BackgroundColor3 = "Element" },
+			}, frame),
+			8
+		)
+		local title, subtitle
+		if compact then
+			title = label(frame, "", {
+				Weight = Enum.FontWeight.Medium,
+				Position = UDim2.fromOffset(60, 10),
+				Size = UDim2.new(1, -60, 0, 18),
+			})
+			subtitle = label(frame, "", {
+				TextSize = 12,
+				Position = UDim2.fromOffset(60, 29),
+				Size = UDim2.new(1, -60, 0, 16),
+				Theme = { TextColor3 = "DimText" },
+			})
+		else
+			-- a dark fade under the words keeps them readable on any picture
+			local shade = X.round(
+				X.make("Frame", {
+					BackgroundColor3 = Color3.new(0, 0, 0),
+					Size = UDim2.fromScale(1, 1),
+				}, image),
+				8
+			)
+			X.make("UIGradient", {
+				Rotation = 90,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.4, 1),
+					NumberSequenceKeypoint.new(1, 0.3),
+				}),
+			}, shade)
+			local white = Color3.new(1, 1, 1)
+			title = label(image, "", {
+				Weight = Enum.FontWeight.Medium,
+				TextColor3 = white,
+				Theme = {},
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -26),
+				Size = UDim2.new(1, -24, 0, 18),
+			})
+			subtitle = label(image, "", {
+				TextSize = 12,
+				TextColor3 = white,
+				TextTransparency = 0.25,
+				Theme = {},
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -10),
+				Size = UDim2.new(1, -24, 0, 16),
+			})
+		end
+		local handle = { Type = "Banner", Frame = frame, Root = frame, Image = image }
+		-- without a subtitle the title drops to where the subtitle would be
+		local function place()
+			local shown = subtitle.Text ~= ""
+			subtitle.Visible = shown
+			if compact then
+				title.Position = UDim2.fromOffset(60, shown and 10 or 19)
+			else
+				title.Position = UDim2.new(0, 12, 1, shown and -26 or -10)
+			end
+		end
+		function handle:SetTitle(text)
+			title.Text = tostring(text or "")
+		end
+		function handle:SetSubtitle(text)
+			subtitle.Text = tostring(text or "")
+			place()
+		end
+		handle.SetDesc = handle.SetSubtitle
+		-- links are downloaded once, off the caller's thread; a bad source leaves the fill
+		function handle:SetImage(source)
+			local text = tostring(source or "")
+			handle.source = text
+			if text == "" or text:match("^rbx%a+://") then
+				image.Image = text
+				return
+			end
+			task.spawn(function()
+				local resolved = X.resolveImage(text)
+				if resolved and handle.source == text then
+					image.Image = resolved
+				end
+			end)
+		end
+		handle:SetTitle(config.Title)
+		handle:SetSubtitle(config.Subtitle or config.Description)
+		handle:SetImage(config.Image)
+		return handle
+	end
+
 	Section.AddColorPicker = Section.AddColorpicker
 end

@@ -114,3 +114,29 @@ card:SetName("Discord name") -- streamer mode still hides it
 
 local frame = section:AddPanel(80) -- an empty row for your own content
 ```
+
+## Banner
+
+A picture with a title, at the top of a card or between its controls. Banners only show; they do not react to clicks.
+
+```lua
+local banner = section:AddBanner({
+	Title = "Fishing bot",
+	Subtitle = "Catches fish for you",
+	Image = 1234567890, -- asset id, "rbxassetid://…", "rbxthumb://…" or a direct PNG/JPG link
+})
+banner:SetTitle("Fishing bot")
+banner:SetSubtitle("Sea of Fish") -- "" hides the line and the title moves down
+banner:SetImage("rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=150&h=150")
+
+section:AddBanner({ Title = "Boss timer", Subtitle = "Next spawn in 4 min", Style = "Compact", Image = 1234567890 })
+```
+
+| Option | Meaning |
+|---|---|
+| `Style` | `"Wide"` (default): the image fills a 104 px row and the words sit bottom-left on a dark fade. `"Compact"`: a 48 px square image with the words beside it (56 px row). |
+| `Title`, `Subtitle` | The words. `Description` also works for `Subtitle`. |
+| `Image` | Optional. Without it the row shows the element colour. Links are downloaded once (needs `writefile` and `getcustomasset`). |
+| `Height` | Optional row height in pixels. |
+
+Useful images: `rbxthumb://type=GameThumbnail&id=<PlaceId>&w=768&h=432` (the wide game picture) and `rbxthumb://type=GameIcon&id=<GameId>&w=150&h=150` (the square game icon). The Home tab already shows a game banner; see `HomeBanner` in [Windows](windows.md).

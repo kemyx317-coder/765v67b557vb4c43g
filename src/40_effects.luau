@@ -211,6 +211,10 @@ do
 			})
 			frame.BackgroundTransparency = state.glassOn and (see or 0.16) or 0
 		end
+		for _, frame in ipairs(window.glassQueue or {}) do
+			state.addGlass(frame, 8, 0.1)
+		end
+		window.glassQueue = nil
 		scope:Add(X.paint(function()
 			for _, item in ipairs(extras) do
 				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))

@@ -20,6 +20,7 @@ Every option is optional.
 | `Home` | boolean | `true` | `false` if your panel has its own Home tab. |
 | `HomeDetail` | string | `Version` | Line under the name in the Home card. |
 | `HomeName` | string | masked player name | Name shown in the Home card. Change it later with `window.HomeWelcome:SetName("name")`, for example after a key system returns the Discord name. Streamer mode hides it. |
+| `HomeBanner` | `false` or table | game banner | The "Game" card on Home: the current game's thumbnail, name and creator. `false` removes it. A table `{ Title, Subtitle, Image, Style }` replaces any part. Change it later through `window.HomeBanner` (a [banner](elements.md#banner)). |
 | `Settings` | boolean | `true` | `false` removes Settings (and the optional Session tab). |
 
 State-related options are listed under [Hooks](hooks.md).

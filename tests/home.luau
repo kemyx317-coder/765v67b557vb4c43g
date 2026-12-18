@@ -35,7 +35,8 @@ window:AddTab({ Title = "Main", Group = "Main" }):AddSection("Farm")
 window:Start()
 
 local home = window.HomeTab
-assert(home and #home.sections == 7, "Home should have the server and community sections")
+assert(home and #home.sections == 8, "Home should have the game, server and community sections")
+assert(window.HomeBanner and window.HomeBanner.Type == "Banner", "Home game banner missing")
 local input = library.Options.ExorionJoinJobId
 assert(input and input.Type == "Input", "join-by-Job-ID input missing")
 assert(input.Save == false, "the join box must never be saved in configs")

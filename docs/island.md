@@ -1,8 +1,9 @@
 # Exorion Island
 
-A small pill in Roblox's top bar, level with the Roblox buttons (just below the bar when there is no room). Collapsed, it shows your logo, what is running and for how long. Pressed, it opens:
+A small pill in Roblox's top bar, level with the Roblox buttons (just below the bar when there is no room). Collapsed, it shows your logo, what is running and for how long. Its run light is grey while idle and takes the theme's accent while something runs, with a slow glow (still under Reduce UI motion and Performance saver). Pressed, it opens:
 
 - what runs and the session time, progress and up to four dashboard stats
+- up to four **pinned** toggles, a tap switches them (users pick them in **Settings → Quick access → Pin toggles**; toggles with `Risky = true` or `Shortcut = false` cannot be pinned)
 - every running **action** with how long it has been on and its own **Stop**
 - when nothing runs, a **Recently on** list with a one-press **Start**
 - FPS, ping and player count (a figure turns amber or red only when it is poor)

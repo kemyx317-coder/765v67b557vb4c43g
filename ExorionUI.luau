@@ -911,29 +911,6 @@ do
 		end)
 	end
 
-	-- for a rounded shape (the island pill): a spreading circle would be cut off square, so the
-	-- whole shape lights up softly and fades, keeping its own rounded corners
-	function X.ripplePill(scope, button, radius)
-		scope:Connect(button.InputBegan, function(input)
-			if X.instant or not X.isPress(input) then
-				return
-			end
-			local glow = X.round(
-				X.make("Frame", {
-					Name = "Ripple",
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 0.8,
-					Theme = { BackgroundColor3 = "Accent" },
-				}, button),
-				radius
-			)
-			X.tween(glow, 0.45, { BackgroundTransparency = 1 })
-			task.delay(0.5, function()
-				glow:Destroy()
-			end)
-		end)
-	end
-
 	-- toggles that are doing something right now, in the order they were added
 	function X.activeActions(library)
 		local result = {}
@@ -1343,16 +1320,15 @@ do
 		local brand = X.make("TextButton", {
 			Name = "Brand",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 62),
+			Size = UDim2.new(1, 0, 0, 54),
 		}, sidebar)
-		local badge = X.round(
-			X.make("Frame", {
-				Size = UDim2.fromOffset(32, 32),
-				Position = UDim2.fromOffset(14, 15),
-				Theme = { BackgroundColor3 = "Element" },
-			}, brand),
-			10
-		)
+		-- the logo stands on its own, no tile behind it
+		local badge = X.make("Frame", {
+			Name = "Logo",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(32, 32),
+			Position = UDim2.fromOffset(14, 11),
+		}, brand)
 		self.brandImage = X.make("ImageLabel", {
 			Size = UDim2.new(1, -4, 1, -4),
 			Position = UDim2.fromOffset(2, 2),
@@ -1390,7 +1366,7 @@ do
 		end))
 		self.brandText = X.make("Frame", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(56, 14),
+			Position = UDim2.fromOffset(56, 10),
 			Size = UDim2.new(1, -62, 0, 34),
 		}, brand)
 		X.make("TextLabel", {
@@ -1411,10 +1387,17 @@ do
 			Theme = { TextColor3 = "DimText" },
 		}, self.brandText)
 
+		-- a hairline between the name and the groups, inset like the one above the profile
+		X.make("Frame", {
+			Name = "BrandLine",
+			Size = UDim2.new(1, -24, 0, 1),
+			Position = UDim2.fromOffset(12, 54),
+			Theme = { BackgroundColor3 = "Outline" },
+		}, sidebar)
 		local tabList = X.make("ScrollingFrame", {
 			Name = "Tabs",
-			Position = UDim2.fromOffset(8, 66),
-			Size = UDim2.new(1, -12, 1, -134),
+			Position = UDim2.fromOffset(8, 58),
+			Size = UDim2.new(1, -12, 1, -126),
 			CanvasSize = UDim2.fromOffset(0, 0),
 			ScrollBarImageTransparency = 0.5,
 			Theme = { ScrollBarImageColor3 = "Outline" },
@@ -2001,9 +1984,14 @@ do
 		frame.Visible = true
 		self:_place(popup)
 		X.pop(scale, 0.88, self.scale, 0.26)
+		-- fades in to its resting fill: nearly solid glass while Liquid Glass is on
+		local rest = (self.effects and self.effects.glassOn and frame:FindFirstChild("GlassSheen")) and 0.1
+			or 0
 		if not X.instant then
 			frame.BackgroundTransparency = 0.28
-			X.tween(frame, 0.15, { BackgroundTransparency = 0 })
+			X.tween(frame, 0.15, { BackgroundTransparency = rest })
+		else
+			frame.BackgroundTransparency = rest
 		end
 	end
 
@@ -2095,6 +2083,14 @@ do
 			8
 		)
 		X.stroke(frame, "Outline")
+		-- Liquid Glass: kept nearly solid, since a list sits over the controls below it. The
+		-- search popup is made before the effects exist, so it waits in a queue for them.
+		if window.effects then
+			window.effects.addGlass(frame, 8, 0.1)
+		else
+			window.glassQueue = window.glassQueue or {}
+			table.insert(window.glassQueue, frame)
+		end
 		return frame
 	end
 
@@ -4282,6 +4278,114 @@ do
 		return row(self, height)
 	end
 
+	-- an image with a title, at the top of a card or between its controls.
+	-- Style "Wide": the image fills the row and the words sit bottom-left on a dark fade.
+	-- Style "Compact": a small square image with the words beside it.
+	-- Image: an asset id, rbxassetid://, rbxthumb:// or a direct PNG/JPG link.
+	function Section:AddBanner(config)
+		config = config or {}
+		local compact = config.Style == "Compact"
+		local frame = row(self, config.Height or (compact and 56 or 104), config.Title)
+		local image = X.round(
+			X.make("ImageLabel", {
+				Name = "BannerImage",
+				BackgroundTransparency = 0,
+				ScaleType = Enum.ScaleType.Crop,
+				Size = compact and UDim2.fromOffset(48, 48) or UDim2.fromScale(1, 1),
+				Position = compact and UDim2.fromOffset(0, 4) or UDim2.new(),
+				Theme = { BackgroundColor3 = "Element" },
+			}, frame),
+			8
+		)
+		local title, subtitle
+		if compact then
+			title = label(frame, "", {
+				Weight = Enum.FontWeight.Medium,
+				Position = UDim2.fromOffset(60, 10),
+				Size = UDim2.new(1, -60, 0, 18),
+			})
+			subtitle = label(frame, "", {
+				TextSize = 12,
+				Position = UDim2.fromOffset(60, 29),
+				Size = UDim2.new(1, -60, 0, 16),
+				Theme = { TextColor3 = "DimText" },
+			})
+		else
+			-- a dark fade under the words keeps them readable on any picture
+			local shade = X.round(
+				X.make("Frame", {
+					BackgroundColor3 = Color3.new(0, 0, 0),
+					Size = UDim2.fromScale(1, 1),
+				}, image),
+				8
+			)
+			X.make("UIGradient", {
+				Rotation = 90,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.4, 1),
+					NumberSequenceKeypoint.new(1, 0.3),
+				}),
+			}, shade)
+			local white = Color3.new(1, 1, 1)
+			title = label(image, "", {
+				Weight = Enum.FontWeight.Medium,
+				TextColor3 = white,
+				Theme = {},
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -26),
+				Size = UDim2.new(1, -24, 0, 18),
+			})
+			subtitle = label(image, "", {
+				TextSize = 12,
+				TextColor3 = white,
+				TextTransparency = 0.25,
+				Theme = {},
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, 12, 1, -10),
+				Size = UDim2.new(1, -24, 0, 16),
+			})
+		end
+		local handle = { Type = "Banner", Frame = frame, Root = frame, Image = image }
+		-- without a subtitle the title drops to where the subtitle would be
+		local function place()
+			local shown = subtitle.Text ~= ""
+			subtitle.Visible = shown
+			if compact then
+				title.Position = UDim2.fromOffset(60, shown and 10 or 19)
+			else
+				title.Position = UDim2.new(0, 12, 1, shown and -26 or -10)
+			end
+		end
+		function handle:SetTitle(text)
+			title.Text = tostring(text or "")
+		end
+		function handle:SetSubtitle(text)
+			subtitle.Text = tostring(text or "")
+			place()
+		end
+		handle.SetDesc = handle.SetSubtitle
+		-- links are downloaded once, off the caller's thread; a bad source leaves the fill
+		function handle:SetImage(source)
+			local text = tostring(source or "")
+			handle.source = text
+			if text == "" or text:match("^rbx%a+://") then
+				image.Image = text
+				return
+			end
+			task.spawn(function()
+				local resolved = X.resolveImage(text)
+				if resolved and handle.source == text then
+					image.Image = resolved
+				end
+			end)
+		end
+		handle:SetTitle(config.Title)
+		handle:SetSubtitle(config.Subtitle or config.Description)
+		handle:SetImage(config.Image)
+		return handle
+	end
+
 	Section.AddColorPicker = Section.AddColorpicker
 end
 -- ==== 40_effects.luau ====
@@ -4498,6 +4602,10 @@ do
 			})
 			frame.BackgroundTransparency = state.glassOn and (see or 0.16) or 0
 		end
+		for _, frame in ipairs(window.glassQueue or {}) do
+			state.addGlass(frame, 8, 0.1)
+		end
+		window.glassQueue = nil
 		scope:Add(X.paint(function()
 			for _, item in ipairs(extras) do
 				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))
@@ -8682,6 +8790,39 @@ do
 		-- HomeName or window.HomeWelcome:SetName(...) shows a name from the host (e.g. Discord)
 		window.HomeWelcome =
 			welcome:AddWelcome({ Name = options.HomeName, Detail = options.HomeDetail or window.version })
+		-- the game you are in: its thumbnail and name. HomeBanner = false leaves it out, a table
+		-- replaces any of Title, Subtitle, Image and Style; window.HomeBanner changes it later
+		if options.HomeBanner ~= false then
+			local custom = type(options.HomeBanner) == "table" and options.HomeBanner or {}
+			local compact = custom.Style == "Compact"
+			local game_ = tab:AddSection({ Title = "Game", Icon = "gamepad", Column = 2 })
+			local banner = game_:AddBanner({
+				Style = custom.Style,
+				Title = custom.Title or "",
+				Subtitle = custom.Subtitle,
+				Image = custom.Image or (compact and ("rbxthumb://type=GameIcon&id=%s&w=150&h=150"):format(
+					tostring(game.GameId)
+				) or ("rbxthumb://type=GameThumbnail&id=%s&w=768&h=432"):format(tostring(game.PlaceId))),
+			})
+			window.HomeBanner = banner
+			if not (custom.Title and custom.Subtitle) then
+				task.spawn(function()
+					local ok, info = pcall(function()
+						return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+					end)
+					if not ok or type(info) ~= "table" or library.Unloaded then
+						return
+					end
+					if not custom.Title then
+						banner:SetTitle(info.Name or "")
+					end
+					local creator = type(info.Creator) == "table" and info.Creator.Name
+					if not custom.Subtitle and creator then
+						banner:SetSubtitle("by " .. creator)
+					end
+				end)
+			end
+		end
 		local status = tab:AddSection({ Title = "Status", Icon = "activity", Column = 2 })
 		local tiles = status:AddStats({ "session", "features on", "fps", "ping", "players" }, 3)
 		local quick = tab:AddSection({ Title = "Quick actions", Icon = "target", Column = 1 })
@@ -10750,7 +10891,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.25"
+	Exorion.Version = "2.9.26"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

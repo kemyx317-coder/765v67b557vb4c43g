@@ -113,6 +113,7 @@ section:AddDropdown("Mode", { Title = "Mode", Values = { "Nearest", "Lowest" }, 
 | Keybind | `AddKeybind(id, { Title, Default, Pressed })` |
 | Color picker | `AddColorpicker(id, { Title, Default })` |
 | Display | `AddParagraph`, `AddProgress`, `AddStats`, `AddDivider`, `AddWelcome`, `AddPanel` |
+| Banner | `AddBanner({ Title, Subtitle, Image, Style = "Wide" or "Compact" })` |
 
 Every element that holds a value takes a unique **id** first. Details and options: [Elements](docs/elements.md), [Tabs and sections](docs/tabs-and-sections.md) (with the list of icon names).
 
@@ -216,6 +217,8 @@ Exorion understands the Rayfield calls (`CreateWindow({ Name })`, `CreateTab`, `
 11. [Library reference](docs/reference.md)
 12. [Rayfield-style API](docs/rayfield.md)
 
+Using an AI assistant to write or change a panel? Give it [`AGENTS.md`](AGENTS.md): the whole API, the rules and the common mistakes on one page.
+
 A script using every element: [`examples/quickstart.luau`](examples/quickstart.luau). A full demo panel: [`examples/demo.luau`](examples/demo.luau).
 
 ## What needs executor support
@@ -236,6 +239,7 @@ Phone and tablet layouts are covered by automated tests but have had little test
 | `ExorionUI.luau` | The built library. This is the file the load link serves. **Generated: do not edit it by hand.** |
 | `src/` | The library source, in load order (`00_core` ... `85_rayfield`). |
 | `docs/` | The guides linked above. |
+| `AGENTS.md` | One-page guide for AI assistants: the API, the rules, common mistakes and how to change the library. |
 | `examples/` | `quickstart.luau` and the demo panel `demo.luau`. |
 | `tests/` | Offline tests, run by the build with [Lune](https://github.com/lune-org/lune). `readme.luau` runs the code samples from this README, so they cannot go stale. |
 | `assets/` | The logo, and the 16 Aperture logo PNGs that are bundled at build time (`render_aperture.py` regenerates them with Pillow). |

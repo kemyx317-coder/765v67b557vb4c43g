@@ -141,16 +141,15 @@ do
 		local brand = X.make("TextButton", {
 			Name = "Brand",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 62),
+			Size = UDim2.new(1, 0, 0, 54),
 		}, sidebar)
-		local badge = X.round(
-			X.make("Frame", {
-				Size = UDim2.fromOffset(32, 32),
-				Position = UDim2.fromOffset(14, 15),
-				Theme = { BackgroundColor3 = "Element" },
-			}, brand),
-			10
-		)
+		-- the logo stands on its own, no tile behind it
+		local badge = X.make("Frame", {
+			Name = "Logo",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(32, 32),
+			Position = UDim2.fromOffset(14, 11),
+		}, brand)
 		self.brandImage = X.make("ImageLabel", {
 			Size = UDim2.new(1, -4, 1, -4),
 			Position = UDim2.fromOffset(2, 2),
@@ -188,7 +187,7 @@ do
 		end))
 		self.brandText = X.make("Frame", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(56, 14),
+			Position = UDim2.fromOffset(56, 10),
 			Size = UDim2.new(1, -62, 0, 34),
 		}, brand)
 		X.make("TextLabel", {
@@ -209,10 +208,17 @@ do
 			Theme = { TextColor3 = "DimText" },
 		}, self.brandText)
 
+		-- a hairline between the name and the groups, inset like the one above the profile
+		X.make("Frame", {
+			Name = "BrandLine",
+			Size = UDim2.new(1, -24, 0, 1),
+			Position = UDim2.fromOffset(12, 54),
+			Theme = { BackgroundColor3 = "Outline" },
+		}, sidebar)
 		local tabList = X.make("ScrollingFrame", {
 			Name = "Tabs",
-			Position = UDim2.fromOffset(8, 66),
-			Size = UDim2.new(1, -12, 1, -134),
+			Position = UDim2.fromOffset(8, 58),
+			Size = UDim2.new(1, -12, 1, -126),
 			CanvasSize = UDim2.fromOffset(0, 0),
 			ScrollBarImageTransparency = 0.5,
 			Theme = { ScrollBarImageColor3 = "Outline" },
@@ -799,9 +805,14 @@ do
 		frame.Visible = true
 		self:_place(popup)
 		X.pop(scale, 0.88, self.scale, 0.26)
+		-- fades in to its resting fill: nearly solid glass while Liquid Glass is on
+		local rest = (self.effects and self.effects.glassOn and frame:FindFirstChild("GlassSheen")) and 0.1
+			or 0
 		if not X.instant then
 			frame.BackgroundTransparency = 0.28
-			X.tween(frame, 0.15, { BackgroundTransparency = 0 })
+			X.tween(frame, 0.15, { BackgroundTransparency = rest })
+		else
+			frame.BackgroundTransparency = rest
 		end
 	end
 
@@ -893,6 +904,14 @@ do
 			8
 		)
 		X.stroke(frame, "Outline")
+		-- Liquid Glass: kept nearly solid, since a list sits over the controls below it. The
+		-- search popup is made before the effects exist, so it waits in a queue for them.
+		if window.effects then
+			window.effects.addGlass(frame, 8, 0.1)
+		else
+			window.glassQueue = window.glassQueue or {}
+			table.insert(window.glassQueue, frame)
+		end
 		return frame
 	end
 

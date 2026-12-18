@@ -6,6 +6,39 @@ do
 		-- HomeName or window.HomeWelcome:SetName(...) shows a name from the host (e.g. Discord)
 		window.HomeWelcome =
 			welcome:AddWelcome({ Name = options.HomeName, Detail = options.HomeDetail or window.version })
+		-- the game you are in: its thumbnail and name. HomeBanner = false leaves it out, a table
+		-- replaces any of Title, Subtitle, Image and Style; window.HomeBanner changes it later
+		if options.HomeBanner ~= false then
+			local custom = type(options.HomeBanner) == "table" and options.HomeBanner or {}
+			local compact = custom.Style == "Compact"
+			local game_ = tab:AddSection({ Title = "Game", Icon = "gamepad", Column = 2 })
+			local banner = game_:AddBanner({
+				Style = custom.Style,
+				Title = custom.Title or "",
+				Subtitle = custom.Subtitle,
+				Image = custom.Image or (compact and ("rbxthumb://type=GameIcon&id=%s&w=150&h=150"):format(
+					tostring(game.GameId)
+				) or ("rbxthumb://type=GameThumbnail&id=%s&w=768&h=432"):format(tostring(game.PlaceId))),
+			})
+			window.HomeBanner = banner
+			if not (custom.Title and custom.Subtitle) then
+				task.spawn(function()
+					local ok, info = pcall(function()
+						return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+					end)
+					if not ok or type(info) ~= "table" or library.Unloaded then
+						return
+					end
+					if not custom.Title then
+						banner:SetTitle(info.Name or "")
+					end
+					local creator = type(info.Creator) == "table" and info.Creator.Name
+					if not custom.Subtitle and creator then
+						banner:SetSubtitle("by " .. creator)
+					end
+				end)
+			end
+		end
 		local status = tab:AddSection({ Title = "Status", Icon = "activity", Column = 2 })
 		local tiles = status:AddStats({ "session", "features on", "fps", "ping", "players" }, 3)
 		local quick = tab:AddSection({ Title = "Quick actions", Icon = "target", Column = 1 })

@@ -417,7 +417,7 @@ set("ExorionHideOverlays", false)
 
 -- controls
 local settingsTab = window.tabs[4]
-check(window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 7, "shared Home or Favorites missing")
+check(window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 8, "shared Home or Favorites missing")
 do
 	local function named(name)
 		return window.gui:FindFirstChild(name)
@@ -1404,6 +1404,32 @@ do
 	)
 	group.header.Activated:Fire()
 	check(group.open and arrow.Rotation == 0 and arrow.Image == image, "opened group arrow did not turn back")
+end
+
+-- banners: a wide picture with words on it, or a compact row; the title drops without a subtitle
+do
+	local section = window.tabs[1]:AddSection({ Title = "Banner test", Column = 1 })
+	local wide = section:AddBanner({ Title = "Fishing bot", Subtitle = "Sea of Fish", Image = 123 })
+	check(wide.Image.Image == "rbxassetid://123", "banner image id not resolved")
+	check(wide.Frame.Size.Y.Offset == 104, "wide banner has the wrong height")
+	local small =
+		section:AddBanner({ Title = "Boss", Style = "Compact", Image = "rbxthumb://type=Asset&id=1" })
+	check(small.Frame.Size.Y.Offset == 56, "compact banner has the wrong height")
+	check(small.Image.Image == "rbxthumb://type=Asset&id=1", "rbxthumb source changed")
+	check(window.HomeBanner ~= nil, "Home has no game banner")
+	section.Root:Destroy()
+end
+
+-- every popup joins Liquid Glass, the search one too (made before the effects)
+do
+	local plain = 0
+	for _, popup in ipairs(window.popupLayer:GetChildren()) do
+		if popup.Name == "Popup" and not popup:FindFirstChild("GlassSheen") then
+			plain += 1
+		end
+	end
+	check(plain == 0, plain .. " popups have no glass")
+	check(window.sidebar:FindFirstChild("BrandLine") ~= nil, "no line under the brand")
 end
 
 -- the watermark opens into a card of readings when pressed, and closes again
