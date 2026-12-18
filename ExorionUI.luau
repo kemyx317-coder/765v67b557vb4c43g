@@ -9764,15 +9764,15 @@ end
 -- Exorion Island: a pill at the top of the screen that shows what is running.
 -- Press it to open the running actions; it reads the same feed as the dashboard.
 do
-	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 42, 130, 300, 320, 5
+	local PILL, MIN_WIDTH, MAX_WIDTH, OPEN_WIDTH, MAX_ROWS = 38, 118, 248, 252, 5
 	-- left edge of the title (after the round logo), right edge (the chevron), and room after the time
-	local LEFT, RIGHT, CHIP_PAD = 46, 30, 4
+	local LEFT, RIGHT, CHIP_PAD = 40, 26, 4
 	local MAX_RECENT = 3
 	-- how far a row slides in, how long it takes, and the wait between two rows
 	local SLIDE, SLIDE_TIME, STAGGER = 12, 0.3, 0.06
 	local WARN = Color3.fromRGB(235, 148, 28)
 	-- one height for a row of readings, and the step between two rows of them
-	local VITAL, VITAL_STEP = 40, 46
+	local VITAL, VITAL_STEP = 34, 39
 
 	-- the readings the open island can show; Settings picks which
 	local TILES = {
@@ -9943,12 +9943,12 @@ do
 				Name = "IslandBadge",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, 7, 0.5, 0),
-				Size = UDim2.fromOffset(30, 30),
+				Size = UDim2.fromOffset(26, 26),
 				-- no disc or ring of its own: the logo already has a ring, and a second one
 				-- behind it made the emblem look sunken
 				BackgroundTransparency = 1,
 			}, head),
-			15
+			13
 		)
 		local logo = X.make("ImageLabel", {
 			Name = "IslandLogo",
@@ -10031,7 +10031,7 @@ do
 		local chevron = X.icon(head, "chevron-down", 13, "DimText", {
 			Name = "IslandChevron",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -15, 0.5, 0),
+			Position = UDim2.new(1, -13, 0.5, 0),
 		})
 
 		-- ---- the open island ----
@@ -10045,14 +10045,13 @@ do
 			ScrollBarThickness = 2,
 			Theme = { ScrollBarImageColor3 = "Outline" },
 		}, holder)
-		X.list(body, 6, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
-		X.pad(body, 0, 2, 0, 0)
+		X.list(body, 5, { HorizontalAlignment = Enum.HorizontalAlignment.Center })
 		local function block(name, order, height)
 			return X.make("Frame", {
 				Name = name,
 				BackgroundTransparency = 1,
 				LayoutOrder = order,
-				Size = UDim2.new(1, -20, 0, height),
+				Size = UDim2.new(1, -16, 0, height),
 			}, body)
 		end
 		-- a quiet card: the panel colour and a thin neutral outline, never the accent.
@@ -10068,45 +10067,45 @@ do
 
 		-- what is happening right now: the words and the session time
 		-- (the time is the one big figure and the one accent on the island)
-		local hero = block("IslandHero", 1, 48)
+		local hero = block("IslandHero", 1, 36)
 		-- dots and words start in the same two columns as the words inside the cards below
-		local DOT_X, WORDS_X, CLOCK_WIDTH = 12, 24, 84
+		local DOT_X, WORDS_X, CLOCK_WIDTH = 8, 18, 66
 		-- the inset of a figure inside a small card, and of the button inside a row card
-		local INSET, ROW_INSET = 10, 6
+		local INSET, ROW_INSET = 8, 5
 		local liveDot = dotAt(hero, 6, {
 			Name = "IslandLiveDot",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(DOT_X, 15),
+			Position = UDim2.fromOffset(DOT_X, 11),
 		})
 		local status = text(hero, {
 			Name = "IslandStatus",
 			Weight = Enum.FontWeight.SemiBold,
-			TextSize = 14,
-			Position = UDim2.fromOffset(WORDS_X, 6),
-			Size = UDim2.new(1, -WORDS_X, 0, 18),
+			TextSize = 13,
+			Position = UDim2.fromOffset(WORDS_X, 2),
+			Size = UDim2.new(1, -WORDS_X, 0, 17),
 		})
 		local clock = text(hero, {
 			Name = "IslandClock",
 			Weight = Enum.FontWeight.Medium,
-			TextSize = 22,
+			TextSize = 19,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12, 0, 6),
-			Size = UDim2.fromOffset(CLOCK_WIDTH, 36),
+			Position = UDim2.new(1, -6, 0, 2),
+			Size = UDim2.fromOffset(CLOCK_WIDTH, 30),
 			Theme = { TextColor3 = "Accent" },
 		})
 		local subject = text(hero, {
 			Name = "IslandSubject",
 			TextSize = 11,
-			Position = UDim2.fromOffset(WORDS_X, 26),
-			Size = UDim2.new(1, -WORDS_X, 0, 15),
+			Position = UDim2.fromOffset(WORDS_X, 19),
+			Size = UDim2.new(1, -WORDS_X, 0, 14),
 			Theme = { TextColor3 = "DimText" },
 		})
 		local progress = X.round(
 			X.make("Frame", {
 				Name = "IslandProgress",
 				Visible = false,
-				Position = UDim2.fromOffset(DOT_X, 50),
+				Position = UDim2.fromOffset(DOT_X, 37),
 				Size = UDim2.new(1, -DOT_X * 2, 0, 3),
 				Theme = { BackgroundColor3 = "Element" },
 			}, hero),
@@ -10122,7 +10121,7 @@ do
 		)
 
 		-- the panel's own readings
-		local stats = block("IslandStats", 2, 40)
+		local stats = block("IslandStats", 2, 34)
 		local slots = {}
 		for index = 1, D.limits.hud do
 			local tile = X.make("Frame", { Visible = false }, stats)
@@ -10132,12 +10131,12 @@ do
 				value = text(tile, {
 					Weight = Enum.FontWeight.SemiBold,
 					TextSize = 13,
-					Position = UDim2.fromOffset(INSET, 4),
-					Size = UDim2.new(1, -INSET * 2, 0, 17),
+					Position = UDim2.fromOffset(INSET, 3),
+					Size = UDim2.new(1, -INSET * 2, 0, 16),
 				}),
 				name = text(tile, {
 					TextSize = 10,
-					Position = UDim2.fromOffset(INSET, 21),
+					Position = UDim2.fromOffset(INSET, 18),
 					Size = UDim2.new(1, -INSET * 2, 0, 13),
 					Theme = { TextColor3 = "DimText" },
 				}),
@@ -10194,8 +10193,8 @@ do
 					tone(entry.caption, "TextColor3", on and "Text" or "DimText")
 				end
 			end
-			-- two to a row, a 6 px gap between them
-			local height = math.max(32, touch or 0)
+			-- two to a row, a 5 px gap between them
+			local height = math.max(28, touch or 0)
 			for index, entry in ipairs(pinCards) do
 				local shown = index <= count
 				entry.button.Visible = shown
@@ -10203,12 +10202,12 @@ do
 					entry.id = nil
 				else
 					local column, line = (index - 1) % 2, (index - 1) // 2
-					entry.button.Position = UDim2.new(column / 2, column * 3, 0, line * (height + 6))
+					entry.button.Position = UDim2.new(column / 2, column * 3, 0, line * (height + 5))
 					entry.button.Size = UDim2.new(0.5, -3, 0, height)
 				end
 			end
 			pinBlock.Visible = count > 0
-			pinBlock.Size = UDim2.new(1, -20, 0, count > 0 and math.ceil(count / 2) * (height + 6) - 6 or 0)
+			pinBlock.Size = UDim2.new(1, -16, 0, count > 0 and math.ceil(count / 2) * (height + 5) - 5 or 0)
 		end
 
 		local sectionRow = block("IslandSection", 4, 16)
@@ -10270,7 +10269,7 @@ do
 		-- running features, or the ones switched off a moment ago: one quiet card each
 		local rows = {}
 		for index = 1, MAX_ROWS do
-			local row = block("IslandRow" .. index, 4 + index, 36)
+			local row = block("IslandRow" .. index, 4 + index, 30)
 			row.Visible = false
 			-- the list owns the row's place, so the card inside it is what slides
 			local face = X.make("Frame", { Name = "IslandCard", Size = UDim2.fromScale(1, 1) }, row)
@@ -10283,15 +10282,15 @@ do
 				Weight = Enum.FontWeight.Medium,
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, WORDS_X, 0.5, 0),
-				Size = UDim2.new(1, -WORDS_X - 120, 0, 16),
+				Size = UDim2.new(1, -WORDS_X - 102, 0, 16),
 			})
 			-- the time, right-aligned in one column next to the button
 			local detail = text(face, {
 				Name = "IslandRowTime",
 				TextXAlignment = Enum.TextXAlignment.Right,
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -60, 0.5, 0),
-				Size = UDim2.fromOffset(56, 16),
+				Position = UDim2.new(1, -54, 0.5, 0),
+				Size = UDim2.fromOffset(44, 16),
 				Theme = { TextColor3 = "DimText" },
 			})
 			local stop = quiet(face, "IslandStop" .. index, "Stop", "DimText")
@@ -10331,14 +10330,14 @@ do
 			card(tile)
 			local value = text(tile, {
 				Weight = Enum.FontWeight.SemiBold,
-				TextSize = 15,
-				Position = UDim2.fromOffset(INSET, 4),
-				Size = UDim2.new(1, -INSET * 2, 0, 18),
+				TextSize = 14,
+				Position = UDim2.fromOffset(INSET, 3),
+				Size = UDim2.new(1, -INSET * 2, 0, 16),
 			})
 			text(tile, {
 				Text = spec.caption,
 				TextSize = 10,
-				Position = UDim2.fromOffset(INSET, 22),
+				Position = UDim2.fromOffset(INSET, 18),
 				Size = UDim2.new(1, -INSET * 2, 0, 13),
 				Theme = { TextColor3 = "DimText" },
 			})
@@ -10351,7 +10350,7 @@ do
 				local on = chosen[meter.spec.name] == true
 				meter.tile.Visible = on
 				if on then
-					-- three columns with a 6 px gap between them
+					-- three columns with a 5 px gap between them
 					meter.tile.Position =
 						UDim2.new((count % 3) / 3, (count % 3) * 2, 0, (count // 3) * VITAL_STEP)
 					meter.tile.Size = UDim2.new(1 / 3, -4, 0, VITAL)
@@ -10360,7 +10359,7 @@ do
 			end
 			vitals.Visible = count > 0
 			vitals.Size =
-				UDim2.new(1, -20, 0, math.max(0, math.ceil(count / 3) * VITAL_STEP - (VITAL_STEP - VITAL)))
+				UDim2.new(1, -16, 0, math.max(0, math.ceil(count / 3) * VITAL_STEP - (VITAL_STEP - VITAL)))
 		end
 		-- accepts a list of names or the { name = true } map a multi dropdown gives
 		function self:SetTiles(selection)
@@ -10392,16 +10391,16 @@ do
 		local function tool(name, icon, caption)
 			local button = X.make("TextButton", { Name = name }, footer)
 			card(button)
-			local picture = X.icon(button, icon, 16, "DimText", {
+			local picture = X.icon(button, icon, 14, "DimText", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, -7),
+				Position = UDim2.new(0.5, 0, 0.5, -6),
 			})
 			local label = text(button, {
 				Text = caption,
 				TextSize = 10,
 				Weight = Enum.FontWeight.Medium,
 				TextXAlignment = Enum.TextXAlignment.Center,
-				Position = UDim2.new(0, 1, 0.5, 5),
+				Position = UDim2.new(0, 1, 0.5, 4),
 				Size = UDim2.new(1, -2, 0, 13),
 				Theme = { TextColor3 = "DimText" },
 			})
@@ -10458,15 +10457,15 @@ do
 		end
 
 		local function arrange(touch)
-			local main, tall = touch or 32, math.max(40, touch or 0)
+			local main, tall = touch or 28, math.max(34, touch or 0)
 			-- nothing to stop or bring back: the button makes way
-			local lead = pause.Visible and main + 8 or 0
+			local lead = pause.Visible and main + 6 or 0
 			pause.Size = UDim2.new(1, 0, 0, main)
 			for index, entry in ipairs(tools) do
 				entry.button.Position = UDim2.new((index - 1) / #tools, index - 1, 0, lead)
 				entry.button.Size = UDim2.new(1 / #tools, -4, 0, tall)
 			end
-			footer.Size = UDim2.new(1, -20, 0, lead + tall)
+			footer.Size = UDim2.new(1, -16, 0, lead + tall)
 		end
 
 		local known, activeSince, flashText, flashUntil, flashGrow = nil, nil, nil, 0, false
@@ -10643,7 +10642,7 @@ do
 				ratio = info.segments.current / info.segments.total
 			end
 			progress.Visible = ratio ~= nil
-			hero.Size = UDim2.new(1, -20, 0, ratio and 56 or 48)
+			hero.Size = UDim2.new(1, -16, 0, ratio and 44 or 36)
 			if ratio then
 				X.tween(fill, 0.25, { Size = UDim2.fromScale(ratio, 1) })
 			end
@@ -10709,20 +10708,20 @@ do
 			local count = math.min(#listed, MAX_ROWS)
 			sectionRow.Visible = count > 0
 			section.Text = earlier and "Recently on" or "Running"
-			local rowHeight = math.max(36, touch and touch + 8 or 0)
-			local stopWidth = math.max(52, touch or 0)
+			local rowHeight = math.max(30, touch and touch + 6 or 0)
+			local stopWidth = math.max(46, touch or 0)
 			for index, entry in ipairs(rows) do
 				local item = index <= count and listed[index] or nil
 				local id = item and item.option.Id
 				local arrived = id ~= nil and (id ~= entry.id or earlier ~= entry.recent)
 				entry.id, entry.recent = id, earlier
 				entry.row.Visible = item ~= nil
-				entry.row.Size = UDim2.new(1, -20, 0, rowHeight)
-				entry.stop.Size = UDim2.fromOffset(stopWidth, touch or 24)
+				entry.row.Size = UDim2.new(1, -16, 0, rowHeight)
+				entry.stop.Size = UDim2.fromOffset(stopWidth, touch or 22)
 				-- the time column sits just left of the button, the name takes the rest
-				local beside = ROW_INSET + stopWidth + 8
+				local beside = ROW_INSET + stopWidth + 6
 				entry.detail.Position = UDim2.new(1, -beside, 0.5, 0)
-				entry.name.Size = UDim2.new(1, -(WORDS_X + beside + 56 + 8), 0, 16)
+				entry.name.Size = UDim2.new(1, -(WORDS_X + beside + 44 + 6), 0, 16)
 				if item then
 					if self.cascade or arrived then
 						entry.from = now + (self.cascade and 0.08 or 0) + (index - 1) * STAGGER
@@ -10772,7 +10771,7 @@ do
 			for _, entry in ipairs(rows) do
 				add(entry.row)
 			end
-			return content + math.max(0, blocks - 1) * 6 + 12
+			return content + math.max(0, blocks - 1) * 5 + 8
 		end
 
 		local function render()
@@ -10866,7 +10865,7 @@ do
 			if self.open then
 				body.Visible = true
 				body.ScrollingEnabled = true
-				width = OPEN_WIDTH
+				width = touch and math.max(OPEN_WIDTH, math.ceil(#tools * (touch + 4) + 20)) or OPEN_WIDTH
 				drawHero(actions, info, summary, elapsed)
 				drawStats(info)
 				drawPins(touch)
@@ -11495,7 +11494,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.34"
+	Exorion.Version = "2.9.35"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

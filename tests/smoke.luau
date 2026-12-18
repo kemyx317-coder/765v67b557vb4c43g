@@ -839,7 +839,7 @@ do
 	check(window.visible ~= shown, "island menu button did nothing")
 	part("IslandMenu").Activated:Fire()
 	part("IslandHeader").Activated:Fire()
-	check(not island.open and pill.Size.Y.Offset == 42, "island did not shrink back")
+	check(not island.open and pill.Size.Y.Offset == 38, "island did not shrink back")
 	local body, arrow = part("IslandBody"), part("IslandChevron")
 	-- The normal mock finishes tweens immediately; hold the shell in flight to exercise reversals.
 	local tweenService = service("TweenService")
@@ -860,7 +860,7 @@ do
 	end
 	island:SetOpen(true)
 	finish()
-	check(body.Position.Y.Offset == 42 and arrow.Rotation == 180, "open content moved into the header")
+	check(body.Position.Y.Offset == 38 and arrow.Rotation == 180, "open content moved into the header")
 	island:SetOpen(false)
 	check(
 		body.Visible and not body.ScrollingEnabled and arrow.Rotation == 0,
@@ -872,7 +872,7 @@ do
 	island:SetOpen(false)
 	finish()
 	service("RunService").Heartbeat:Fire(0.03)
-	check(not body.Visible and pill.Size.Y.Offset == 42, "collapse did not settle")
+	check(not body.Visible and pill.Size.Y.Offset == 38, "collapse did not settle")
 	tweenService._props.Create = create
 
 	-- rows slide in one after another each time the island opens
