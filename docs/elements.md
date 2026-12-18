@@ -12,7 +12,7 @@ Toggle, slider, dropdown, input, keybind and color picker take an **id** first a
 | `Default` | Starting value. |
 | `Callback(value)` | Runs on change. |
 | `Save = false` | Leave it out of saved files. |
-| `Shortcut = false` | Cannot be pinned or favorited. |
+| `Shortcut = false` | Cannot be pinned to the island. |
 
 Handles have `.Value`, `:SetValue(value, silent)`, `:OnChanged(fn)` and `:Destroy()`.
 
@@ -136,7 +136,8 @@ section:AddBanner({ Title = "Boss timer", Subtitle = "Next spawn in 4 min", Styl
 |---|---|
 | `Style` | `"Wide"` (default): the image fills a 104 px row and the words sit bottom-left on a dark fade. `"Compact"`: a 48 px square image with the words beside it (56 px row). |
 | `Title`, `Subtitle` | The words. `Description` also works for `Subtitle`. |
-| `Image` | Optional. Without it the row shows the element colour. Links are downloaded once (needs `writefile` and `getcustomasset`). |
+| `Image` | Optional. Without it the row shows the element colour. Links are downloaded when set (needs `writefile` and `getcustomasset`). |
 | `Height` | Optional row height in pixels. |
+| `Tint` | Optional theme slot, e.g. `"Accent"`, multiplied into the image. Give it a grayscale picture and it takes on every theme's colour, and follows theme changes. |
 
 Useful images: `rbxthumb://type=GameThumbnail&id=<PlaceId>&w=768&h=432` (the wide game picture) and `rbxthumb://type=GameIcon&id=<GameId>&w=150&h=150` (the square game icon). The Home tab already shows a game banner; see `HomeBanner` in [Windows](windows.md).

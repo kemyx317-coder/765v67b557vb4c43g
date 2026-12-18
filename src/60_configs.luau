@@ -542,6 +542,7 @@ do
 					layout = layout,
 					themes = self.themes,
 					seenVersion = self.seenVersion,
+					homeLayout = X.HOME_LAYOUT,
 					dashboardLayout = window.dashboard:GetLayout(),
 					taskPriority = window.GetTaskPriority and window:GetTaskPriority(),
 				})
@@ -611,11 +612,16 @@ do
 				end)
 			end
 			if type(document.layout) == "table" then
+				-- every card's place is saved, moved or not, so a new Home arrangement would never
+				-- show: places saved for an older Home are dropped once (folded cards stay folded)
+				local homeStale = document.homeLayout ~= X.HOME_LAYOUT
 				for _, tab in ipairs(window.tabs) do
 					local sections = table.clone(tab.sections)
 					for _, section in ipairs(sections) do
 						local saved = document.layout[section.key]
-						if type(saved) == "table" then
+						if type(saved) == "table" and homeStale and tab == window.HomeTab then
+							section:SetCollapsed(saved.collapsed == true)
+						elseif type(saved) == "table" then
 							section.column = saved.column == 2 and 2 or 1
 							section.savedOrder = tonumber(saved.order)
 							section.Root.Parent = tab.columns[section.column]

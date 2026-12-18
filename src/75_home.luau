@@ -1,5 +1,10 @@
 -- Shared Home tab for every Exorion window.
 do
+	-- raise it whenever the cards' default places change, so saved places from before are dropped
+	X.HOME_LAYOUT = 2
+	-- rendered by assets/render_discord_banner.py; downloaded when Home is built
+	X.DISCORD_BANNER =
+		"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/discord-banner.png"
 	function X.home(library, window, options)
 		local tab = window:AddTab({ Title = "Home", Icon = "home", Group = "Main" })
 		local welcome = tab:AddSection({ Title = "Welcome", Icon = "hand", Column = 1 })
@@ -41,29 +46,59 @@ do
 		end
 		local status = tab:AddSection({ Title = "Status", Icon = "activity", Column = 2 })
 		local tiles = status:AddStats({ "session", "features on", "fps", "ping", "players" }, 3)
-		local quick = tab:AddSection({ Title = "Quick actions", Icon = "target", Column = 1 })
-		quick:AddButtonPair({
-			Title = "Dashboard settings",
-			Callback = function()
-				local section = window.DashboardSection
-				if section then
-					window:Reveal({ section = section, row = section.Root })
-				else
-					window:Notify({ Title = window.title, Content = "This panel does not include Settings." })
-				end
-			end,
-		}, {
-			Title = "Pause all",
-			Callback = function()
-				library:PauseAll()
-			end,
-		})
-		-- ---- server: see it, copy it, join another by Job ID ----
-		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 1 })
-		local serverNote = server:AddParagraph({ Title = "This server", Content = "" })
 		local function say(message)
 			window:Notify({ Title = window.title, Content = message })
 		end
+		-- community sits under the profile card
+		local community = tab:AddSection({ Title = "Community", Icon = "users", Column = 1 })
+		-- the Discord server: a grayscale picture of the Aperture mark that the theme's accent
+		-- colours, with the server's name and live member counts read from the invite
+		local discord = community:AddBanner({
+			Title = "Discord",
+			Subtitle = "Updates, support and new panels",
+			Image = X.DISCORD_BANNER,
+			Tint = "Accent",
+		})
+		task.spawn(function()
+			local code = library:GetDiscordLink():match("discord%.gg/([%w%-]+)")
+				or library:GetDiscordLink():match("invite/([%w%-]+)")
+			local ok, invite = pcall(function()
+				-- selene: allow(incorrect_standard_library_use)
+				local body =
+					game:HttpGet("https://discord.com/api/v10/invites/" .. code .. "?with_counts=true")
+				return game:GetService("HttpService"):JSONDecode(body)
+			end)
+			local guild = ok and type(invite) == "table" and invite.guild
+			if type(guild) ~= "table" or library.Unloaded then
+				return
+			end
+			-- 1234 -> "1,234"
+			local function count(value)
+				local text = tostring(math.floor(tonumber(value) or 0))
+				return (text:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+			end
+			if type(guild.name) == "string" and guild.name ~= "" then
+				discord:SetTitle(guild.name)
+			end
+			if invite.approximate_member_count then
+				discord:SetSubtitle(
+					("%s members · %s online"):format(
+						count(invite.approximate_member_count),
+						count(invite.approximate_presence_count)
+					)
+				)
+			end
+		end)
+		community:AddButton({
+			Title = "Copy Discord invite",
+			Callback = function()
+				say(X.copy(library:GetDiscordLink()) and "Discord invite copied." or "Clipboard unavailable.")
+			end,
+		})
+
+		-- ---- server: see it, copy it, join another by Job ID ----
+		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 1 })
+		local serverNote = server:AddParagraph({ Title = "This server", Content = "" })
 		local function copyOut(text, done)
 			if library.Streamer then
 				say("Hidden in streamer mode.")
@@ -153,20 +188,9 @@ do
 			end)
 		end)
 
-		local community = tab:AddSection({ Title = "Community", Icon = "users", Column = 2 })
-		community:AddParagraph({
-			Content = "Updates, support and new panels are announced on Discord.",
-		})
-		community:AddButton({
-			Title = "Copy Discord invite",
-			Callback = function()
-				say(X.copy(library:GetDiscordLink()) and "Discord invite copied." or "Clipboard unavailable.")
-			end,
-		})
-
 		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 2 })
 		tip:AddParagraph({
-			Content = "Search finds controls across every tab. Your pinned and favorite controls are in Settings → Quick access.",
+			Content = "Search finds controls across every tab. Pin toggles to the island in Settings → Quick access.",
 		})
 
 		local started, nextUpdate = os.clock(), 0

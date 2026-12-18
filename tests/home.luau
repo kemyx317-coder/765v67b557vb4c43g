@@ -9,13 +9,18 @@ fixture = fixture:sub(1, boundary - 1)
 
 local exercise = [==[
 local files = {}
+-- a library.json from an earlier run (its card places), served until the panel writes its own
+local seed
+local function seeded(path)
+	return files[path] or (seed and path:sub(-13) == "/library.json" and seed) or nil
+end
 local storage = {
 	persistent = true,
 	exists = function(path)
-		return files[path] ~= nil
+		return seeded(path) ~= nil
 	end,
 	read = function(path)
-		return files[path]
+		return seeded(path)
 	end,
 	write = function(path, text)
 		files[path] = text
@@ -29,14 +34,70 @@ local storage = {
 	folder = function() end,
 }
 
+local function columnOf(window, title)
+	for _, section in ipairs(window.HomeTab.sections) do
+		if section.title == title then
+			return section.column, section.collapsed
+		end
+	end
+end
+
+-- places saved for the old Home (Community on the right, no homeLayout) are dropped once;
+-- folded cards stay folded
+seed = '{"layout":{"Home/Community":{"column":2,"order":30},"Home/Welcome":{"column":1,"order":10,"collapsed":true}}}'
+do
+	local old = build()
+	local oldWindow = old:CreateWindow({ Title = "Old Home", Folder = "OldHome", Storage = storage })
+	oldWindow:Start()
+	local column = columnOf(oldWindow, "Community")
+	local _, folded = columnOf(oldWindow, "Welcome")
+	assert(column == 1, "an old saved layout kept Community on the right")
+	assert(folded == true, "an old saved layout lost a folded card")
+	old:Destroy()
+end
+-- a layout saved for this Home is kept, moves included
+seed = '{"homeLayout":2,"layout":{"Home/Community":{"column":2,"order":30}}}'
+do
+	local current = build()
+	local currentWindow = current:CreateWindow({ Title = "New Home", Folder = "NewHome", Storage = storage })
+	currentWindow:Start()
+	assert(columnOf(currentWindow, "Community") == 2, "a current saved layout was ignored")
+	current:Destroy()
+end
+seed = nil
+
 local library = build()
 local window = library:CreateWindow({ Title = "Home Panel", Folder = "HomePanel", Storage = storage })
 window:AddTab({ Title = "Main", Group = "Main" }):AddSection("Farm")
 window:Start()
 
 local home = window.HomeTab
-assert(home and #home.sections == 8, "Home should have the game, server and community sections")
+assert(home and #home.sections == 6, "Home should have welcome, game, status, community, server and tip")
 assert(window.HomeBanner and window.HomeBanner.Type == "Banner", "Home game banner missing")
+assert(library.Options.ThemeColor.Value == "Black", "a fresh panel does not start on the Black theme")
+-- Community shows the Discord server as a wide banner tinted by the theme's accent; offline
+-- it keeps its plain words
+do
+	local banner
+	for _, section in ipairs(home.sections) do
+		if section.title == "Community" then
+			for _, object in ipairs(section.Container:GetDescendants()) do
+				if object.Name == "BannerImage" then
+					banner = object
+				end
+			end
+		end
+	end
+	assert(banner and banner.Size.X.Scale == 1, "Community has no wide Discord banner")
+	assert(banner.ImageColor3 == library:GetPalette().Accent, "the Discord banner does not take the accent")
+	local words = {}
+	for _, object in ipairs(banner:GetChildren()) do
+		if object:IsA("TextLabel") then
+			table.insert(words, object.Text)
+		end
+	end
+	assert(table.concat(words, " / ") == "Discord / Updates, support and new panels", "Discord banner words changed")
+end
 local input = library.Options.ExorionJoinJobId
 assert(input and input.Type == "Input", "join-by-Job-ID input missing")
 assert(input.Save == false, "the join box must never be saved in configs")

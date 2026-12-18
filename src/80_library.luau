@@ -13,7 +13,7 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.26"
+	Exorion.Version = "2.9.27"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
@@ -119,9 +119,6 @@ do
 			self.configs.ready = true
 			self:SelectTab(selected or 1, true)
 			self:Fit()
-			if self.RefreshShortcuts then
-				self.RefreshShortcuts()
-			end
 			local hide = Exorion.Options.AutoHide
 			if hide and hide.Value then
 				self:SetVisible(false)

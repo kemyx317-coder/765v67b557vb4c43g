@@ -338,8 +338,10 @@ do
 		"Light",
 	}
 
-	X.colors = table.clone(X.PRESETS.Ocean)
-	X.logoTheme = "Ocean"
+	-- the look a panel starts with until the user picks another theme
+	X.DEFAULT_THEME = "Black"
+	X.colors = table.clone(X.PRESETS[X.DEFAULT_THEME])
+	X.logoTheme = X.DEFAULT_THEME
 	local bound = {} -- instance -> { property -> slot }
 	local texts = {} -- instance -> weight
 	local painters = {}
@@ -1148,7 +1150,7 @@ do
 	-- nil when the executor cannot load local files; callers keep the letter.
 	function Logo.asset(theme)
 		local assets = X.apertureAssets
-		local name = assets and assets[theme] and theme or "Ocean"
+		local name = assets and assets[theme] and theme or X.DEFAULT_THEME
 		if Logo.cached[name] ~= nil then
 			return Logo.cached[name] or nil
 		end
@@ -3003,10 +3005,13 @@ do
 		window:TrackTouch(header, function(touch)
 			header.Size = UDim2.new(1, 0, 0, touch or 40)
 		end)
-		-- a plain icon in the dim text colour, lined up with the card's 12 px inset
-		X.icon(header, spec.Icon or "layers", 14, "DimText", {
+		-- a plain icon in the text colour, a step softer than the title so the title leads,
+		-- lined up with the card's 12 px inset
+		X.icon(header, spec.Icon or "layers", 16, "Text", {
+			Name = "CardIcon",
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 12, 0.5, 0),
+			ImageTransparency = 0.2,
 		})
 		X.make("TextLabel", {
 			Text = title,
@@ -3127,6 +3132,8 @@ do
 				glow and "Accent" or (window.effects and window.effects.edgeSlot() or "Outline")
 			)
 		end
+		-- the controls inside glow with their cards
+		X.refreshElementGlow(window)
 	end
 end
 -- ==== 30_controls.luau ====
@@ -3182,6 +3189,47 @@ do
 		section.window.scope:Connect(button.MouseLeave, function()
 			X.fade(button, "BackgroundColor3", rest or "Element", 0.25)
 		end)
+	end
+
+	-- ---- Element glow (Settings → Theme) ----
+	-- a soft accent light behind the parts that show a value (switch, slider fill and knob),
+	-- and an accent edge on fields and buttons. Off by default; X.refreshElementGlow applies it.
+	local function glowHalo(window, parent, properties, active)
+		local halo = X.make("ImageLabel", {
+			Name = "ElementGlow",
+			BackgroundTransparency = 1,
+			Image = "rbxassetid://8992230677",
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(99, 99, 99, 99),
+			SliceScale = 0.07,
+			ImageTransparency = 0.5,
+			ZIndex = 0,
+			Theme = { ImageColor3 = "Accent" },
+		}, parent)
+		for key, value in pairs(properties) do
+			halo[key] = value
+		end
+		window.elementGlows = window.elementGlows or {}
+		table.insert(window.elementGlows, { halo = halo, active = active })
+		halo.Visible = window.cardGlow == true and (active == nil or active())
+		return halo
+	end
+	local function glowEdge(window, object)
+		local edge = object:FindFirstChildOfClass("UIStroke") or X.stroke(object, "Accent", 1)
+		X.bind(edge, "Color", "Accent")
+		edge.Transparency = window.cardGlow and 0.55 or 1
+		window.glowEdges = window.glowEdges or {}
+		table.insert(window.glowEdges, edge)
+		return edge
+	end
+	function X.refreshElementGlow(window)
+		local on = window.cardGlow == true
+		for _, entry in ipairs(window.elementGlows or {}) do
+			entry.halo.Visible = on and (entry.active == nil or entry.active())
+		end
+		for _, edge in ipairs(window.glowEdges or {}) do
+			edge.Transparency = on and 0.55 or 1
+		end
 	end
 
 	-- shared option behaviour
@@ -3293,6 +3341,7 @@ do
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 		X.bind(object, "TextColor3", config.Risky and "Risky" or "Text")
+		glowEdge(section.window, object)
 		hover(section, object)
 		X.ripple(section.window.scope, object)
 		local pressScale = X.make("UIScale", { Name = "PressMotion", Scale = 1 }, object)
@@ -3367,6 +3416,14 @@ do
 			9
 		)
 		local edge = X.stroke(box, "Outline")
+		local lit = false
+		local light = glowHalo(window, hit, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, -5, 0.5, 0),
+			Size = UDim2.fromOffset(42, 27),
+		}, function()
+			return lit
+		end)
 		local thumb = X.round(
 			X.make("Frame", {
 				Name = "SwitchThumb",
@@ -3412,6 +3469,13 @@ do
 			-- on Liquid Glass the box's frost follows the new state
 			if window.effects then
 				window.effects.frost(box)
+			end
+			-- with Element glow on, a switched-on box lights up softly
+			lit = value
+			light.Visible = window.cardGlow == true and value
+			if light.Visible and initialized and previous ~= value and not X.instant then
+				light.ImageTransparency = 1
+				X.tween(light, 0.3, { ImageTransparency = 0.5 })
 			end
 			initialized, previous = true, value
 		end)
@@ -3521,6 +3585,19 @@ do
 			}, track),
 			6
 		)
+		-- Element glow: light along the filled part (under the track) and around the knob
+		local filled = 0
+		local fillLight = glowHalo(window, hit, {
+			Position = UDim2.fromOffset(-5, 2),
+			Size = UDim2.new(0, 10, 0, 15),
+		}, function()
+			return filled > 0
+		end)
+		local knobLight = glowHalo(window, track, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(22, 22),
+		})
+		glowEdge(window, valueBox)
 		local grow = X.make("UIScale", { Name = "KnobGrow", Scale = 1 }, knob)
 		-- a thin neutral ring while hovered or dragged, not an accent glow
 		local halo = X.stroke(knob, "Text", 1, 2)
@@ -3553,12 +3630,18 @@ do
 			-- a range of one value shows as full
 			local ratio = maximum > minimum and (value - minimum) / (maximum - minimum) or 1
 			local size, position = UDim2.fromScale(ratio, 1), UDim2.new(ratio, 0, 0.5, 0)
+			local lightSize = UDim2.new(ratio, 10, 0, 15)
+			filled = ratio
+			fillLight.Visible = window.cardGlow == true and ratio > 0
 			if lastRatio == nil then
 				fill.Size, knob.Position = size, position
+				fillLight.Size, knobLight.Position = lightSize, position
 			elseif lastRatio ~= ratio then
 				local seconds = dragging and 0.09 or 0.28
 				X.tween(fill, seconds, { Size = size })
 				X.tween(knob, seconds, { Position = position })
+				X.tween(fillLight, seconds, { Size = lightSize })
+				X.tween(knobLight, seconds, { Position = position })
 			end
 			lastRatio = ratio
 			valueBox.Text = text(value)
@@ -3637,6 +3720,7 @@ do
 			box.Position = UDim2.new(0, 0, 1, -height)
 			box.Size = UDim2.new(1, 0, 0, height)
 		end)
+		glowEdge(window, box)
 		hover(self, box)
 		local shown = label(box, "--", { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -34, 1, 0) })
 		local chevron = X.icon(box, "chevron-down", 13, "DimText", { Position = UDim2.new(1, -22, 0.5, -6) })
@@ -3866,7 +3950,7 @@ do
 			holder.Position = UDim2.new(0, 0, 1, -height)
 			holder.Size = UDim2.new(1, 0, 0, height)
 		end)
-		local edge = X.stroke(holder, "Accent", 1)
+		local edge = glowEdge(window, holder)
 		local input = X.make("TextBox", {
 			PlaceholderText = config.Placeholder or "",
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -3892,7 +3976,7 @@ do
 			edge.Transparency = 0.4
 		end)
 		window.scope:Connect(input.FocusLost, function()
-			edge.Transparency = 1
+			edge.Transparency = window.cardGlow and 0.55 or 1
 			if input.Text ~= self2.Value and not self2:SetValue(input.Text) then
 				input.Text = self2.Value
 			end
@@ -3928,6 +4012,7 @@ do
 			TextSize = 12,
 			Theme = { BackgroundColor3 = "Element", TextColor3 = "DimText" },
 		})
+		glowEdge(window, key)
 		local self2 = option(self, id, "Keybind", config, frame, function(value)
 			if typeof(value) == "EnumItem" then
 				value = value.Name
@@ -4282,6 +4367,8 @@ do
 	-- Style "Wide": the image fills the row and the words sit bottom-left on a dark fade.
 	-- Style "Compact": a small square image with the words beside it.
 	-- Image: an asset id, rbxassetid://, rbxthumb:// or a direct PNG/JPG link.
+	-- Tint: a theme slot (e.g. "Accent") multiplied into the image, so one grayscale picture
+	-- takes on every theme's colour and follows theme changes.
 	function Section:AddBanner(config)
 		config = config or {}
 		local compact = config.Style == "Compact"
@@ -4293,7 +4380,7 @@ do
 				ScaleType = Enum.ScaleType.Crop,
 				Size = compact and UDim2.fromOffset(48, 48) or UDim2.fromScale(1, 1),
 				Position = compact and UDim2.fromOffset(0, 4) or UDim2.new(),
-				Theme = { BackgroundColor3 = "Element" },
+				Theme = { BackgroundColor3 = "Element", ImageColor3 = config.Tint },
 			}, frame),
 			8
 		)
@@ -7477,6 +7564,7 @@ do
 					layout = layout,
 					themes = self.themes,
 					seenVersion = self.seenVersion,
+					homeLayout = X.HOME_LAYOUT,
 					dashboardLayout = window.dashboard:GetLayout(),
 					taskPriority = window.GetTaskPriority and window:GetTaskPriority(),
 				})
@@ -7546,11 +7634,16 @@ do
 				end)
 			end
 			if type(document.layout) == "table" then
+				-- every card's place is saved, moved or not, so a new Home arrangement would never
+				-- show: places saved for an older Home are dropped once (folded cards stay folded)
+				local homeStale = document.homeLayout ~= X.HOME_LAYOUT
 				for _, tab in ipairs(window.tabs) do
 					local sections = table.clone(tab.sections)
 					for _, section in ipairs(sections) do
 						local saved = document.layout[section.key]
-						if type(saved) == "table" then
+						if type(saved) == "table" and homeStale and tab == window.HomeTab then
+							section:SetCollapsed(saved.collapsed == true)
+						elseif type(saved) == "table" then
 							section.column = saved.column == 2 and 2 or 1
 							section.savedOrder = tonumber(saved.order)
 							section.Root.Parent = tab.columns[section.column]
@@ -8392,7 +8485,7 @@ do
 			if type(custom) ~= "table" then
 				return nil
 			end
-			local result = table.clone(X.PRESETS.Ocean)
+			local result = table.clone(X.PRESETS[X.DEFAULT_THEME])
 			for _, slot in ipairs(X.SLOTS) do
 				local ok, colour = pcall(Color3.fromHex, custom[slot])
 				if ok then
@@ -8429,7 +8522,7 @@ do
 			table.move(custom, 1, #custom, #names + 1, names)
 			return names
 		end
-		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or "Ocean"
+		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
 		preset = theme:AddDropdown("ThemeColor", {
 			Title = "Active theme",
 			Values = themeNames(),
@@ -8728,7 +8821,7 @@ do
 				confirm("Delete theme", "Delete " .. name .. "?", function()
 					configs.themes[name] = nil
 					configs.onThemes()
-					preset:SetValue("Ocean")
+					preset:SetValue(X.DEFAULT_THEME)
 					configs.dirty()
 				end)
 			end
@@ -8784,6 +8877,11 @@ end
 -- ==== 75_home.luau ====
 -- Shared Home tab for every Exorion window.
 do
+	-- raise it whenever the cards' default places change, so saved places from before are dropped
+	X.HOME_LAYOUT = 2
+	-- rendered by assets/render_discord_banner.py; downloaded when Home is built
+	X.DISCORD_BANNER =
+		"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/discord-banner.png"
 	function X.home(library, window, options)
 		local tab = window:AddTab({ Title = "Home", Icon = "home", Group = "Main" })
 		local welcome = tab:AddSection({ Title = "Welcome", Icon = "hand", Column = 1 })
@@ -8825,29 +8923,59 @@ do
 		end
 		local status = tab:AddSection({ Title = "Status", Icon = "activity", Column = 2 })
 		local tiles = status:AddStats({ "session", "features on", "fps", "ping", "players" }, 3)
-		local quick = tab:AddSection({ Title = "Quick actions", Icon = "target", Column = 1 })
-		quick:AddButtonPair({
-			Title = "Dashboard settings",
-			Callback = function()
-				local section = window.DashboardSection
-				if section then
-					window:Reveal({ section = section, row = section.Root })
-				else
-					window:Notify({ Title = window.title, Content = "This panel does not include Settings." })
-				end
-			end,
-		}, {
-			Title = "Pause all",
-			Callback = function()
-				library:PauseAll()
-			end,
-		})
-		-- ---- server: see it, copy it, join another by Job ID ----
-		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 1 })
-		local serverNote = server:AddParagraph({ Title = "This server", Content = "" })
 		local function say(message)
 			window:Notify({ Title = window.title, Content = message })
 		end
+		-- community sits under the profile card
+		local community = tab:AddSection({ Title = "Community", Icon = "users", Column = 1 })
+		-- the Discord server: a grayscale picture of the Aperture mark that the theme's accent
+		-- colours, with the server's name and live member counts read from the invite
+		local discord = community:AddBanner({
+			Title = "Discord",
+			Subtitle = "Updates, support and new panels",
+			Image = X.DISCORD_BANNER,
+			Tint = "Accent",
+		})
+		task.spawn(function()
+			local code = library:GetDiscordLink():match("discord%.gg/([%w%-]+)")
+				or library:GetDiscordLink():match("invite/([%w%-]+)")
+			local ok, invite = pcall(function()
+				-- selene: allow(incorrect_standard_library_use)
+				local body =
+					game:HttpGet("https://discord.com/api/v10/invites/" .. code .. "?with_counts=true")
+				return game:GetService("HttpService"):JSONDecode(body)
+			end)
+			local guild = ok and type(invite) == "table" and invite.guild
+			if type(guild) ~= "table" or library.Unloaded then
+				return
+			end
+			-- 1234 -> "1,234"
+			local function count(value)
+				local text = tostring(math.floor(tonumber(value) or 0))
+				return (text:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+			end
+			if type(guild.name) == "string" and guild.name ~= "" then
+				discord:SetTitle(guild.name)
+			end
+			if invite.approximate_member_count then
+				discord:SetSubtitle(
+					("%s members · %s online"):format(
+						count(invite.approximate_member_count),
+						count(invite.approximate_presence_count)
+					)
+				)
+			end
+		end)
+		community:AddButton({
+			Title = "Copy Discord invite",
+			Callback = function()
+				say(X.copy(library:GetDiscordLink()) and "Discord invite copied." or "Clipboard unavailable.")
+			end,
+		})
+
+		-- ---- server: see it, copy it, join another by Job ID ----
+		local server = tab:AddSection({ Title = "Server", Icon = "server", Column = 1 })
+		local serverNote = server:AddParagraph({ Title = "This server", Content = "" })
 		local function copyOut(text, done)
 			if library.Streamer then
 				say("Hidden in streamer mode.")
@@ -8937,20 +9065,9 @@ do
 			end)
 		end)
 
-		local community = tab:AddSection({ Title = "Community", Icon = "users", Column = 2 })
-		community:AddParagraph({
-			Content = "Updates, support and new panels are announced on Discord.",
-		})
-		community:AddButton({
-			Title = "Copy Discord invite",
-			Callback = function()
-				say(X.copy(library:GetDiscordLink()) and "Discord invite copied." or "Clipboard unavailable.")
-			end,
-		})
-
 		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 2 })
 		tip:AddParagraph({
-			Content = "Search finds controls across every tab. Your pinned and favorite controls are in Settings → Quick access.",
+			Content = "Search finds controls across every tab. Pin toggles to the island in Settings → Quick access.",
 		})
 
 		local started, nextUpdate = os.clock(), 0
@@ -8980,47 +9097,29 @@ do
 	end
 end
 -- ==== 76_shortcuts.luau ====
--- Game-independent tools. Shortcut buttons always use the original option setter.
+-- Settings → Quick access: pinned toggles (shown in the island) and the error log.
 do
-	local MAX_FAVORITES = 12
-
 	function X.shortcuts(library, window)
 		local settings = window.SettingsTab
 		if not settings then
 			return
 		end
-		local scope = window.scope
 		local menu = settings:AddSection({ Title = "Quick access", Icon = "star", Column = 1 })
-		local home = window.HomeTab
-		for _, tab in ipairs(window.tabs) do
-			if not home and tab.title == "Home" then
-				home = tab
-			end
-		end
-		local favorites = home and home:AddSection({ Title = "Favorites", Icon = "star" }) or menu
-		local pinIds, favoriteIds = {}, {}
+		local pinIds = {}
 		for _, id in ipairs(library.order) do
 			local option = library.Options[id]
-			if type(id) == "string" and option.Shortcut and not option.Interface then
-				table.insert(favoriteIds, id)
-				if option.Type == "Toggle" then
-					table.insert(pinIds, id)
-				end
+			if
+				type(id) == "string"
+				and option.Shortcut
+				and not option.Interface
+				and option.Type == "Toggle"
+			then
+				table.insert(pinIds, id)
 			end
 		end
 		local function caption(id)
 			local option = library.Options[id]
 			return option and option.Title or id
-		end
-		local function label(parent, title, size)
-			return X.make("TextLabel", {
-				Text = title,
-				Size = UDim2.new(1, 0, 0, size or 18),
-				TextSize = 12,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Theme = { TextColor3 = "Text" },
-			}, parent)
 		end
 		local function localOption(option)
 			option.Local, option.Interface = true, true
@@ -9036,95 +9135,6 @@ do
 			Searchable = true,
 			SearchPlaceholder = "Search toggles…",
 		}))
-		local starred = localOption(menu:AddDropdown("ExorionFavorites", {
-			Title = "Favorite controls",
-			Description = "Shows the first 12 on Home, if your panel has one.",
-			Values = favoriteIds,
-			Multi = true,
-			Display = caption,
-		}))
-		local favoriteList = favorites:AddPanel(24)
-		X.list(favoriteList, 4)
-		local empty = label(favoriteList, "Choose favorites in Settings → Quick access.", 22)
-		-- favorites on Home: a tap opens the control where it lives
-		local function makeButtons(parent, count)
-			local buttons = {}
-			for index = 1, count do
-				local button = X.round(
-					X.make("TextButton", {
-						Name = "Shortcut" .. index,
-						Size = UDim2.new(1, 0, 0, 34),
-						LayoutOrder = index,
-						Visible = false,
-						TextSize = 12,
-						TextTruncate = Enum.TextTruncate.AtEnd,
-						Theme = { BackgroundColor3 = "Element", TextColor3 = "Text" },
-					}, parent),
-					7
-				)
-				X.ripple(scope, button)
-				scope:Connect(button.MouseEnter, function()
-					X.fade(button, "BackgroundColor3", "Hover", 0.15)
-				end)
-				scope:Connect(button.MouseLeave, function()
-					X.fade(button, "BackgroundColor3", "Element", 0.25)
-				end)
-				local entry = { button = button }
-				buttons[index] = entry
-				scope:Connect(button.Activated, function()
-					local option = entry.id and library.Options[entry.id]
-					if not option or window.modal or not option.Frame.Parent then
-						return
-					end
-					window:Reveal({ section = option.Section, row = option.Frame })
-				end)
-			end
-			return buttons
-		end
-		local favoriteButtons = makeButtons(favoriteList, MAX_FAVORITES)
-		local function fill(buttons, selected, ids)
-			local count = 0
-			for _, id in ipairs(ids) do
-				local option = library.Options[id]
-				if selected[id] and option and option.Frame.Parent then
-					count += 1
-					local entry = buttons[count]
-					entry.id = id
-					entry.button.Text = "★  " .. option.Title
-					entry.button.Visible = true
-					X.bind(entry.button, "TextColor3", option.Value == true and "Accent" or "Text")
-					if count == #buttons then
-						break
-					end
-				end
-			end
-			for index = count + 1, #buttons do
-				buttons[index].id = nil
-				buttons[index].button.Visible = false
-			end
-			return count
-		end
-		local function refresh()
-			local count = fill(favoriteButtons, starred.Value, favoriteIds)
-			local target = window:TouchTarget()
-			local favoriteHeight = target or 34
-			for _, entry in ipairs(favoriteButtons) do
-				entry.button.Size = UDim2.new(1, 0, 0, favoriteHeight)
-			end
-			favoriteList.Size = UDim2.new(1, 0, 0, count > 0 and count * (favoriteHeight + 4) - 4 or 24)
-			empty.Visible = count == 0
-		end
-		local nextUpdate = 0
-		scope:Connect(X.RunService.Heartbeat, function()
-			local now = os.clock()
-			if now >= nextUpdate then
-				nextUpdate = now + 0.25
-				refresh()
-			end
-		end)
-		window.RefreshShortcuts = refresh
-		refresh()
-
 		local logTab, logText
 		local function formatLog()
 			local lines = {}
@@ -10891,7 +10901,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.26"
+	Exorion.Version = "2.9.27"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
@@ -10997,9 +11007,6 @@ do
 			self.configs.ready = true
 			self:SelectTab(selected or 1, true)
 			self:Fit()
-			if self.RefreshShortcuts then
-				self.RefreshShortcuts()
-			end
 			local hide = Exorion.Options.AutoHide
 			if hide and hide.Value then
 				self:SetVisible(false)

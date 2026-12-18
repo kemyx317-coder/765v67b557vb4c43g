@@ -52,6 +52,47 @@ do
 		end)
 	end
 
+	-- ---- Element glow (Settings → Theme) ----
+	-- a soft accent light behind the parts that show a value (switch, slider fill and knob),
+	-- and an accent edge on fields and buttons. Off by default; X.refreshElementGlow applies it.
+	local function glowHalo(window, parent, properties, active)
+		local halo = X.make("ImageLabel", {
+			Name = "ElementGlow",
+			BackgroundTransparency = 1,
+			Image = "rbxassetid://8992230677",
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(99, 99, 99, 99),
+			SliceScale = 0.07,
+			ImageTransparency = 0.5,
+			ZIndex = 0,
+			Theme = { ImageColor3 = "Accent" },
+		}, parent)
+		for key, value in pairs(properties) do
+			halo[key] = value
+		end
+		window.elementGlows = window.elementGlows or {}
+		table.insert(window.elementGlows, { halo = halo, active = active })
+		halo.Visible = window.cardGlow == true and (active == nil or active())
+		return halo
+	end
+	local function glowEdge(window, object)
+		local edge = object:FindFirstChildOfClass("UIStroke") or X.stroke(object, "Accent", 1)
+		X.bind(edge, "Color", "Accent")
+		edge.Transparency = window.cardGlow and 0.55 or 1
+		window.glowEdges = window.glowEdges or {}
+		table.insert(window.glowEdges, edge)
+		return edge
+	end
+	function X.refreshElementGlow(window)
+		local on = window.cardGlow == true
+		for _, entry in ipairs(window.elementGlows or {}) do
+			entry.halo.Visible = on and (entry.active == nil or entry.active())
+		end
+		for _, edge in ipairs(window.glowEdges or {}) do
+			edge.Transparency = on and 0.55 or 1
+		end
+	end
+
 	-- shared option behaviour
 	local function option(section, id, kind, config, frame, normalize, display)
 		local library = section.window.library
@@ -161,6 +202,7 @@ do
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 		X.bind(object, "TextColor3", config.Risky and "Risky" or "Text")
+		glowEdge(section.window, object)
 		hover(section, object)
 		X.ripple(section.window.scope, object)
 		local pressScale = X.make("UIScale", { Name = "PressMotion", Scale = 1 }, object)
@@ -235,6 +277,14 @@ do
 			9
 		)
 		local edge = X.stroke(box, "Outline")
+		local lit = false
+		local light = glowHalo(window, hit, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, -5, 0.5, 0),
+			Size = UDim2.fromOffset(42, 27),
+		}, function()
+			return lit
+		end)
 		local thumb = X.round(
 			X.make("Frame", {
 				Name = "SwitchThumb",
@@ -280,6 +330,13 @@ do
 			-- on Liquid Glass the box's frost follows the new state
 			if window.effects then
 				window.effects.frost(box)
+			end
+			-- with Element glow on, a switched-on box lights up softly
+			lit = value
+			light.Visible = window.cardGlow == true and value
+			if light.Visible and initialized and previous ~= value and not X.instant then
+				light.ImageTransparency = 1
+				X.tween(light, 0.3, { ImageTransparency = 0.5 })
 			end
 			initialized, previous = true, value
 		end)
@@ -389,6 +446,19 @@ do
 			}, track),
 			6
 		)
+		-- Element glow: light along the filled part (under the track) and around the knob
+		local filled = 0
+		local fillLight = glowHalo(window, hit, {
+			Position = UDim2.fromOffset(-5, 2),
+			Size = UDim2.new(0, 10, 0, 15),
+		}, function()
+			return filled > 0
+		end)
+		local knobLight = glowHalo(window, track, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(22, 22),
+		})
+		glowEdge(window, valueBox)
 		local grow = X.make("UIScale", { Name = "KnobGrow", Scale = 1 }, knob)
 		-- a thin neutral ring while hovered or dragged, not an accent glow
 		local halo = X.stroke(knob, "Text", 1, 2)
@@ -421,12 +491,18 @@ do
 			-- a range of one value shows as full
 			local ratio = maximum > minimum and (value - minimum) / (maximum - minimum) or 1
 			local size, position = UDim2.fromScale(ratio, 1), UDim2.new(ratio, 0, 0.5, 0)
+			local lightSize = UDim2.new(ratio, 10, 0, 15)
+			filled = ratio
+			fillLight.Visible = window.cardGlow == true and ratio > 0
 			if lastRatio == nil then
 				fill.Size, knob.Position = size, position
+				fillLight.Size, knobLight.Position = lightSize, position
 			elseif lastRatio ~= ratio then
 				local seconds = dragging and 0.09 or 0.28
 				X.tween(fill, seconds, { Size = size })
 				X.tween(knob, seconds, { Position = position })
+				X.tween(fillLight, seconds, { Size = lightSize })
+				X.tween(knobLight, seconds, { Position = position })
 			end
 			lastRatio = ratio
 			valueBox.Text = text(value)
@@ -505,6 +581,7 @@ do
 			box.Position = UDim2.new(0, 0, 1, -height)
 			box.Size = UDim2.new(1, 0, 0, height)
 		end)
+		glowEdge(window, box)
 		hover(self, box)
 		local shown = label(box, "--", { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -34, 1, 0) })
 		local chevron = X.icon(box, "chevron-down", 13, "DimText", { Position = UDim2.new(1, -22, 0.5, -6) })
@@ -734,7 +811,7 @@ do
 			holder.Position = UDim2.new(0, 0, 1, -height)
 			holder.Size = UDim2.new(1, 0, 0, height)
 		end)
-		local edge = X.stroke(holder, "Accent", 1)
+		local edge = glowEdge(window, holder)
 		local input = X.make("TextBox", {
 			PlaceholderText = config.Placeholder or "",
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -760,7 +837,7 @@ do
 			edge.Transparency = 0.4
 		end)
 		window.scope:Connect(input.FocusLost, function()
-			edge.Transparency = 1
+			edge.Transparency = window.cardGlow and 0.55 or 1
 			if input.Text ~= self2.Value and not self2:SetValue(input.Text) then
 				input.Text = self2.Value
 			end
@@ -796,6 +873,7 @@ do
 			TextSize = 12,
 			Theme = { BackgroundColor3 = "Element", TextColor3 = "DimText" },
 		})
+		glowEdge(window, key)
 		local self2 = option(self, id, "Keybind", config, frame, function(value)
 			if typeof(value) == "EnumItem" then
 				value = value.Name
@@ -1150,6 +1228,8 @@ do
 	-- Style "Wide": the image fills the row and the words sit bottom-left on a dark fade.
 	-- Style "Compact": a small square image with the words beside it.
 	-- Image: an asset id, rbxassetid://, rbxthumb:// or a direct PNG/JPG link.
+	-- Tint: a theme slot (e.g. "Accent") multiplied into the image, so one grayscale picture
+	-- takes on every theme's colour and follows theme changes.
 	function Section:AddBanner(config)
 		config = config or {}
 		local compact = config.Style == "Compact"
@@ -1161,7 +1241,7 @@ do
 				ScaleType = Enum.ScaleType.Crop,
 				Size = compact and UDim2.fromOffset(48, 48) or UDim2.fromScale(1, 1),
 				Position = compact and UDim2.fromOffset(0, 4) or UDim2.new(),
-				Theme = { BackgroundColor3 = "Element" },
+				Theme = { BackgroundColor3 = "Element", ImageColor3 = config.Tint },
 			}, frame),
 			8
 		)

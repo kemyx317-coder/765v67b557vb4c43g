@@ -315,8 +315,10 @@ do
 		"Light",
 	}
 
-	X.colors = table.clone(X.PRESETS.Ocean)
-	X.logoTheme = "Ocean"
+	-- the look a panel starts with until the user picks another theme
+	X.DEFAULT_THEME = "Black"
+	X.colors = table.clone(X.PRESETS[X.DEFAULT_THEME])
+	X.logoTheme = X.DEFAULT_THEME
 	local bound = {} -- instance -> { property -> slot }
 	local texts = {} -- instance -> weight
 	local painters = {}

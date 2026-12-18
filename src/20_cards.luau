@@ -224,10 +224,13 @@ do
 		window:TrackTouch(header, function(touch)
 			header.Size = UDim2.new(1, 0, 0, touch or 40)
 		end)
-		-- a plain icon in the dim text colour, lined up with the card's 12 px inset
-		X.icon(header, spec.Icon or "layers", 14, "DimText", {
+		-- a plain icon in the text colour, a step softer than the title so the title leads,
+		-- lined up with the card's 12 px inset
+		X.icon(header, spec.Icon or "layers", 16, "Text", {
+			Name = "CardIcon",
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 12, 0.5, 0),
+			ImageTransparency = 0.2,
 		})
 		X.make("TextLabel", {
 			Text = title,
@@ -348,5 +351,7 @@ do
 				glow and "Accent" or (window.effects and window.effects.edgeSlot() or "Outline")
 			)
 		end
+		-- the controls inside glow with their cards
+		X.refreshElementGlow(window)
 	end
 end

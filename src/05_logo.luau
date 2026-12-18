@@ -174,7 +174,7 @@ do
 	-- nil when the executor cannot load local files; callers keep the letter.
 	function Logo.asset(theme)
 		local assets = X.apertureAssets
-		local name = assets and assets[theme] and theme or "Ocean"
+		local name = assets and assets[theme] and theme or X.DEFAULT_THEME
 		if Logo.cached[name] ~= nil then
 			return Logo.cached[name] or nil
 		end

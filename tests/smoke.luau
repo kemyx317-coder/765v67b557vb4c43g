@@ -417,7 +417,10 @@ set("ExorionHideOverlays", false)
 
 -- controls
 local settingsTab = window.tabs[4]
-check(window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 8, "shared Home or Favorites missing")
+check(
+	window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 6,
+	"shared Home missing or has extra cards"
+)
 do
 	local function named(name)
 		return window.gui:FindFirstChild(name)
@@ -464,8 +467,6 @@ do
 	end
 	window:ClosePopups()
 	set("ExorionPins", { DemoRun = true })
-	set("ExorionFavorites", { DemoAmount = true })
-	window.RefreshShortcuts()
 	-- no floating overlays any more: pins live in the island, running features too
 	for _, object in ipairs(window.noticeLayer:GetDescendants()) do
 		check(
@@ -479,17 +480,20 @@ do
 		library.Options.ExorionShowActive == nil and library.Options.ExorionShowKeys == nil,
 		"the removed Running/Keybinds overlay switches are back"
 	)
-	window:SelectTab(window.HomeTab, true)
+	-- Home has no Favorites or Quick actions cards; the profile column holds Welcome, Community, Server
+	local columns = { {}, {} }
 	for _, section in ipairs(window.HomeTab.sections) do
-		if section.title == "Favorites" then
-			for _, object in ipairs(section.Container:GetDescendants()) do
-				if object.Name == "Shortcut1" then
-					object.Activated:Fire()
-				end
-			end
-		end
+		table.insert(columns[section.column], section.title)
 	end
-	check(window.selected == window.tabs[2], "favorite did not reveal its original tab")
+	check(
+		library.Options.ExorionFavorites == nil and window.RefreshShortcuts == nil,
+		"the removed favorites are back"
+	)
+	check(
+		table.concat(columns[1], ",") == "Welcome,Community,Server"
+			and table.concat(columns[2], ",") == "Game,Status,Tip",
+		"Home layout changed: " .. table.concat(columns[1], ",") .. " | " .. table.concat(columns[2], ",")
+	)
 	window:SetPosition(roblox.Vector2.new(-900, 9999))
 	check(
 		window.position.X >= 0
@@ -499,7 +503,6 @@ do
 	local old = window.gui.AbsoluteSize
 	window.gui.AbsoluteSize = roblox.Vector2.new(375, 700)
 	window:Fit(true)
-	window.RefreshShortcuts()
 	local target = window:TouchTarget()
 	check(window:Viewport().X == 375 and target * window.scale >= 44, "safe bounds or minimum touch target")
 	check(
@@ -537,8 +540,6 @@ do
 		"resize did not close popup or restore desktop controls"
 	)
 	set("ExorionPins", {})
-	set("ExorionFavorites", {})
-	window.RefreshShortcuts()
 	check(not window.ShowWhatsNew, "release notes API is still exposed")
 end
 check(window.SettingsTab == settingsTab, "shared Settings missing")
@@ -1404,6 +1405,46 @@ do
 	)
 	group.header.Activated:Fire()
 	check(group.open and arrow.Rotation == 0 and arrow.Image == image, "opened group arrow did not turn back")
+end
+
+-- Element glow lights the controls too: switched-on boxes and slider fills get a soft light,
+-- buttons and fields an accent edge; switching it off clears all of it
+do
+	local section = window.tabs[1]:AddSection({ Title = "Glow test", Column = 1 })
+	local on = section:AddToggle("GlowTestOn", { Title = "On", Default = true, Save = false })
+	local off = section:AddToggle("GlowTestOff", { Title = "Off", Default = false, Save = false })
+	local slider = section:AddSlider(
+		"GlowTestSlider",
+		{ Title = "Amount", Min = 0, Max = 10, Default = 5, Save = false }
+	)
+	local pressed = section:AddButton({ Title = "Glow test button" })
+	local function lights(option)
+		local shown = 0
+		for _, object in ipairs(option.Frame:GetDescendants()) do
+			if object.Name == "ElementGlow" and object.Visible then
+				shown += 1
+			end
+		end
+		return shown
+	end
+	local previous = library.Options.CardGlow.Value
+	library.Options.CardGlow:SetValue(true)
+	check(lights(on) == 1 and lights(off) == 0, "Element glow did not light only the switched-on toggle")
+	check(lights(slider) == 2, "Element glow did not light the slider fill and knob")
+	check(pressed.Button:FindFirstChildOfClass("UIStroke").Transparency == 0.55, "button has no glow edge")
+	off:SetValue(true)
+	check(lights(off) == 1, "a toggle switched on later did not light up")
+	library.Options.CardGlow:SetValue(false)
+	check(
+		lights(on) + lights(off) + lights(slider) == 0
+			and pressed.Button:FindFirstChildOfClass("UIStroke").Transparency == 1,
+		"Element glow stayed after it was switched off"
+	)
+	library.Options.CardGlow:SetValue(previous)
+	for _, option in ipairs({ on, off, slider }) do
+		option:Destroy()
+	end
+	section.Root:Destroy()
 end
 
 -- banners: a wide picture with words on it, or a compact row; the title drops without a subtitle

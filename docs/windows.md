@@ -50,6 +50,7 @@ window:Dialog({
 
 ## Built into every window
 
+- **Home** (unless `Home = false`): Welcome, Community and Server on the left; Game, Status and Tip on the right. Community shows the Exorion Discord as a banner with its icon, name and live member count (read from the invite when the panel starts; without HTTP it shows plain words).
 - **Search** in the header (Ctrl+K while the menu is open).
 - Drag cards by their header; resize the window from the bottom-right dots.
 - While the menu is open, the dashboard and Island are hidden. Users can turn this off in **Settings → Menu**.

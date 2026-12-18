@@ -63,7 +63,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 | Input | `AddInput(id, { Title, Placeholder, MaxLength, Numeric })` |
 | Keybind | `AddKeybind(id, { Title, Default, Pressed })` |
 | Color picker | `AddColorpicker(id, { Title, Default })` |
-| Banner | `AddBanner({ Title, Subtitle, Image, Style = "Wide" or "Compact", Height })`; `:SetTitle`, `:SetSubtitle`, `:SetImage` |
+| Banner | `AddBanner({ Title, Subtitle, Image, Style = "Wide" or "Compact", Height, Tint })`; `:SetTitle`, `:SetSubtitle`, `:SetImage` |
 | Display | `AddParagraph({ Title, Content })`, `AddProgress({ Title })`, `AddStats(names, columns)`, `AddDivider(text)`, `AddWelcome({ Detail })`, `AddPanel(height)` |
 
 Value elements share `Title`, `Description` (tooltip), `Default`, `Callback(value)`, `Save = false`, `Shortcut = false`. Handles have `.Value`, `:SetValue(value, silent)`, `:OnChanged(fn)` (also runs once right away) and `:Destroy()`.
@@ -72,7 +72,8 @@ Value elements share `Title`, `Description` (tooltip), `Default`, `Callback(valu
 
 - `Style = "Wide"` (default): the image fills a 104 px row and the title and subtitle sit bottom-left on a dark fade. Use it at the top of a feature card, like a cover.
 - `Style = "Compact"`: a 48 px square image with the words beside it. Use it for a status line such as a boss timer.
-- `Image` takes an asset id, `rbxassetid://`, `rbxthumb://` or a direct PNG/JPG link (downloaded once). The game's own pictures: `rbxthumb://type=GameThumbnail&id=<game.PlaceId>&w=768&h=432` (wide) and `rbxthumb://type=GameIcon&id=<game.GameId>&w=150&h=150` (square).
+- `Image` takes an asset id, `rbxassetid://`, `rbxthumb://` or a direct PNG/JPG link (downloaded when set). The game's own pictures: `rbxthumb://type=GameThumbnail&id=<game.PlaceId>&w=768&h=432` (wide) and `rbxthumb://type=GameIcon&id=<game.GameId>&w=150&h=150` (square).
+- `Tint = "Accent"` multiplies a theme colour into the image: use a grayscale picture and it matches every theme and follows theme changes. The Community card's Discord banner works this way (`assets/discord-banner.png`, rendered by `assets/render_discord_banner.py`).
 - Banners do not react to clicks. Put the controls they describe right under them in the same card.
 
 ### Library
@@ -127,7 +128,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/48_*`, `49_*`, `50_dashboard.luau`, `69_dashboard_editor.luau` | Dashboard. |
 | `src/60_configs.luau` | Saving and configs. |
 | `src/69_task_priority.luau` | Optional Priority card. |
-| `src/70_settings.luau`, `75_home.luau`, `76_shortcuts.luau` | Settings, Home, pins and favorites. |
+| `src/70_settings.luau`, `75_home.luau`, `76_shortcuts.luau` | Settings, Home (Welcome, Community, Server on the left; Game, Status, Tip on the right), pinned toggles and the error log. |
 | `src/77_island.luau` | The island pill. |
 | `src/78_session.luau` | Session recap and webhook. |
 | `src/80_library.luau` | `Exorion` itself and `CreateWindow`. |

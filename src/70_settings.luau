@@ -471,7 +471,7 @@ do
 			if type(custom) ~= "table" then
 				return nil
 			end
-			local result = table.clone(X.PRESETS.Ocean)
+			local result = table.clone(X.PRESETS[X.DEFAULT_THEME])
 			for _, slot in ipairs(X.SLOTS) do
 				local ok, colour = pcall(Color3.fromHex, custom[slot])
 				if ok then
@@ -508,7 +508,7 @@ do
 			table.move(custom, 1, #custom, #names + 1, names)
 			return names
 		end
-		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or "Ocean"
+		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
 		preset = theme:AddDropdown("ThemeColor", {
 			Title = "Active theme",
 			Values = themeNames(),
@@ -807,7 +807,7 @@ do
 				confirm("Delete theme", "Delete " .. name .. "?", function()
 					configs.themes[name] = nil
 					configs.onThemes()
-					preset:SetValue("Ocean")
+					preset:SetValue(X.DEFAULT_THEME)
 					configs.dirty()
 				end)
 			end
