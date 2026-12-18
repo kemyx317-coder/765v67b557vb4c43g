@@ -72,7 +72,7 @@ Value elements share `Title`, `Description` (tooltip), `Default`, `Callback(valu
 
 - `Style = "Wide"` (default): the image fills a 104 px row and the title and subtitle sit bottom-left on a dark fade. Use it at the top of a feature card, like a cover.
 - `Style = "Compact"`: a 48 px square image with the words beside it. Use it for a status line such as a boss timer.
-- `Image` takes an asset id, `rbxassetid://`, `rbxthumb://` or a direct PNG/JPG link (downloaded when set). The game's own pictures: `rbxthumb://type=GameThumbnail&id=<game.PlaceId>&w=768&h=432` (wide) and `rbxthumb://type=GameIcon&id=<game.GameId>&w=150&h=150` (square).
+- `Image` takes an asset id, `rbxassetid://`, `rbxthumb://` or a direct PNG/JPG link (downloaded once into `ExorionHub/assets/images/` and reused; change `?v=` in the link to replace it). The game's own pictures: `rbxthumb://type=GameThumbnail&id=<game.PlaceId>&w=768&h=432` (wide) and `rbxthumb://type=GameIcon&id=<game.GameId>&w=150&h=150` (square).
 - `Tint = "Accent"` multiplies a theme colour into the image: use a grayscale picture and it matches every theme and follows theme changes. The Community card's Discord banner works this way (`assets/discord-banner.png`, rendered by `assets/render_discord_banner.py`).
 - Banners do not react to clicks. Put the controls they describe right under them in the same card.
 

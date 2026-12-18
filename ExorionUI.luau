@@ -4655,6 +4655,25 @@ end
 -- Appearance and screen extras: gradients, wallpaper, pattern, dim, weather, cursor,
 -- and the watermark.
 do
+	-- where downloaded pictures and sounds are kept: the panel's Hub assets folder, or the
+	-- shared ExorionHub one
+	function X.assetDir()
+		return X.assetFolder or "ExorionHub/assets"
+	end
+	-- makes every folder along a path that is not there yet
+	function X.makeFolders(path)
+		if type(makefolder) ~= "function" then
+			return
+		end
+		local built = ""
+		for part in path:gmatch("[^/]+") do
+			built = built == "" and part or (built .. "/" .. part)
+			if not (type(isfolder) == "function" and isfolder(built)) then
+				makefolder(built)
+			end
+		end
+	end
+
 	local function resolveImage(source)
 		source = tostring(source or ""):match("^%s*(.-)%s*$")
 		if source == "" then
@@ -4671,6 +4690,32 @@ do
 		if type(register) ~= "function" or type(writefile) ~= "function" then
 			return nil, "image links are unavailable here; use rbxassetid://ID"
 		end
+		-- saved as <assets>/images/<name>-<hash>.<png|jpg>, named after the link's file and
+		-- tagged by the whole link (a new ?v= is a new picture); a saved one is reused
+		local hash = 5381
+		for index = 1, #source do
+			hash = (hash * 33 + source:byte(index)) % 4294967296
+		end
+		local name = (source:gsub("[%?#].*$", ""):match("([^/]+)$") or "image")
+			:gsub("%.%w+$", "")
+			:gsub("[^%w_%-]", "")
+			:sub(1, 40)
+		local base = ("%s/images/%s-%06x"):format(
+			X.assetDir(),
+			name ~= "" and name or "image",
+			hash % 16777216
+		)
+		if type(isfile) == "function" then
+			for _, extension in ipairs({ "png", "jpg" }) do
+				local file = base .. "." .. extension
+				local found, asset = pcall(function()
+					return isfile(file) and register(file) or nil
+				end)
+				if found and asset then
+					return asset
+				end
+			end
+		end
 		local ok, bytes = pcall(function()
 			-- selene: allow(incorrect_standard_library_use)
 			return game:HttpGet(source)
@@ -4683,24 +4728,9 @@ do
 		if not extension then
 			return nil, "the link must point at a PNG or JPG file"
 		end
-		local hash = 5381
-		for index = 1, #source do
-			hash = (hash * 33 + source:byte(index)) % 4294967296
-		end
 		local saved, asset = pcall(function()
-			local file = ("exorion-image-%08x.%s"):format(hash, extension)
-			-- in the Hub's assets folder when the panel has one
-			local folder = X.assetFolder
-			if folder and makefolder then
-				local built = ""
-				for part in folder:gmatch("[^/]+") do
-					built = built == "" and part or (built .. "/" .. part)
-					if not (isfolder and isfolder(built)) then
-						makefolder(built)
-					end
-				end
-				file = folder .. "/" .. file
-			end
+			X.makeFolders(X.assetDir() .. "/images")
+			local file = base .. "." .. extension
 			writefile(file, bytes)
 			return register(file)
 		end)
@@ -5500,8 +5530,8 @@ do
 end
 -- ==== 45_sounds.luau ====
 -- UI sounds: a soft click for buttons and toggles, a lighter tick for tabs, slider steps and
--- list choices. Rendered by assets/render_sounds.py, downloaded once and kept with the other
--- downloaded assets. Needs writefile and getcustomasset; without them the panel stays silent.
+-- list choices. Rendered by assets/render_sounds.py, downloaded once into
+-- <assets>/sounds (ExorionHub/assets unless the panel names its own Hub). Needs writefile and getcustomasset; without them the panel stays silent.
 do
 	local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
 	-- raise it when the sound files change, so panels download the new ones
@@ -5514,19 +5544,10 @@ do
 			return nil
 		end
 		local ok, asset = pcall(function()
-			local file = ("exorion-%s-v%d.wav"):format(name, VERSION)
-			local folder = X.assetFolder
-			if folder and makefolder then
-				local built = ""
-				for part in folder:gmatch("[^/]+") do
-					built = built == "" and part or (built .. "/" .. part)
-					if not (isfolder and isfolder(built)) then
-						makefolder(built)
-					end
-				end
-				file = folder .. "/" .. file
-			end
+			local folder = X.assetDir() .. "/sounds"
+			local file = ("%s/%s-v%d.wav"):format(folder, name, VERSION)
 			if not (isfile and isfile(file)) then
+				X.makeFolders(folder)
 				-- selene: allow(incorrect_standard_library_use)
 				local bytes = game:HttpGet(BASE .. name .. ".wav")
 				assert(type(bytes) == "string" and bytes:sub(1, 4) == "RIFF", "not a sound file")
@@ -11420,7 +11441,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.29"
+	Exorion.Version = "2.9.30"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

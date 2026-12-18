@@ -1,6 +1,6 @@
 -- UI sounds: a soft click for buttons and toggles, a lighter tick for tabs, slider steps and
--- list choices. Rendered by assets/render_sounds.py, downloaded once and kept with the other
--- downloaded assets. Needs writefile and getcustomasset; without them the panel stays silent.
+-- list choices. Rendered by assets/render_sounds.py, downloaded once into
+-- <assets>/sounds (ExorionHub/assets unless the panel names its own Hub). Needs writefile and getcustomasset; without them the panel stays silent.
 do
 	local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
 	-- raise it when the sound files change, so panels download the new ones
@@ -13,19 +13,10 @@ do
 			return nil
 		end
 		local ok, asset = pcall(function()
-			local file = ("exorion-%s-v%d.wav"):format(name, VERSION)
-			local folder = X.assetFolder
-			if folder and makefolder then
-				local built = ""
-				for part in folder:gmatch("[^/]+") do
-					built = built == "" and part or (built .. "/" .. part)
-					if not (isfolder and isfolder(built)) then
-						makefolder(built)
-					end
-				end
-				file = folder .. "/" .. file
-			end
+			local folder = X.assetDir() .. "/sounds"
+			local file = ("%s/%s-v%d.wav"):format(folder, name, VERSION)
 			if not (isfile and isfile(file)) then
+				X.makeFolders(folder)
 				-- selene: allow(incorrect_standard_library_use)
 				local bytes = game:HttpGet(BASE .. name .. ".wav")
 				assert(type(bytes) == "string" and bytes:sub(1, 4) == "RIFF", "not a sound file")
