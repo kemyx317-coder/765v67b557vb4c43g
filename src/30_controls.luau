@@ -43,18 +43,31 @@ do
 		return X.round(X.make(class or "TextButton", base, parent), 6)
 	end
 
-	local function hover(section, button, rest)
+	local function outline(object, transparency)
+		local edge = X.stroke(object, "Outline", transparency or 0.25)
+		edge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+		return edge
+	end
+
+	local function hover(section, button, rest, edge)
+		local restAlpha = edge and edge.Transparency or nil
 		section.window.scope:Connect(button.MouseEnter, function()
 			X.fade(button, "BackgroundColor3", "Hover", 0.15)
+			if edge then
+				X.tween(edge, 0.15, { Transparency = 0 })
+			end
 		end)
 		section.window.scope:Connect(button.MouseLeave, function()
 			X.fade(button, "BackgroundColor3", rest or "Element", 0.25)
+			if edge then
+				X.tween(edge, 0.25, { Transparency = restAlpha })
+			end
 		end)
 	end
 
 	-- ---- Element glow (Settings → Theme) ----
-	-- a soft accent light behind the parts that show a value (switch, slider fill and knob),
-	-- and an accent edge on fields and buttons. Off by default; X.refreshElementGlow applies it.
+	-- a soft accent light behind switched-on toggles and slider fills/knobs only (never
+	-- cards, tabs, buttons or fields). Off by default; X.refreshElementGlow applies it.
 	-- The light is a few rounded layers just outside the part, each a step wider and fainter,
 	-- with the part's own corner radius grown by the same step: it follows the shape exactly
 	-- (a pill stays a pill, a knob stays round). properties place it over the part.
@@ -95,21 +108,10 @@ do
 			X.tween(ring, 0.3, { BackgroundTransparency = goal })
 		end
 	end
-	local function glowEdge(window, object)
-		local edge = object:FindFirstChildOfClass("UIStroke") or X.stroke(object, "Accent", 1)
-		X.bind(edge, "Color", "Accent")
-		edge.Transparency = window.cardGlow and 0.55 or 1
-		window.glowEdges = window.glowEdges or {}
-		table.insert(window.glowEdges, edge)
-		return edge
-	end
 	function X.refreshElementGlow(window)
 		local on = window.cardGlow == true
 		for _, entry in ipairs(window.elementGlows or {}) do
 			entry.halo.Visible = on and (entry.active == nil or entry.active())
-		end
-		for _, edge in ipairs(window.glowEdges or {}) do
-			edge.Transparency = on and 0.55 or 1
 		end
 	end
 
@@ -222,8 +224,8 @@ do
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 		X.bind(object, "TextColor3", config.Risky and "Risky" or "Text")
-		glowEdge(section.window, object)
-		hover(section, object)
+		local edge = outline(object, 0.25)
+		hover(section, object, nil, edge)
 		X.ripple(section.window.scope, object)
 		local pressScale = X.make("UIScale", { Name = "PressMotion", Scale = 1 }, object)
 		X.pressable(section.window.scope, object, pressScale, 0.95)
@@ -481,7 +483,7 @@ do
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromOffset(12, 12),
 		}, nil, 6)
-		glowEdge(window, valueBox)
+		outline(valueBox, 0.4)
 		local grow = X.make("UIScale", { Name = "KnobGrow", Scale = 1 }, knob)
 		-- a thin neutral ring while hovered or dragged, not an accent glow
 		local halo = X.stroke(knob, "Text", 1, 2)
@@ -607,8 +609,8 @@ do
 			box.Position = UDim2.new(0, 0, 1, -height)
 			box.Size = UDim2.new(1, 0, 0, height)
 		end)
-		glowEdge(window, box)
-		hover(self, box)
+		local edge = outline(box, 0.3)
+		hover(self, box, nil, edge)
 		local shown = label(box, "--", { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -34, 1, 0) })
 		local chevron = X.icon(box, "chevron-down", 13, "DimText", { Position = UDim2.new(1, -22, 0.5, -6) })
 		local self2
@@ -839,7 +841,7 @@ do
 			holder.Position = UDim2.new(0, 0, 1, -height)
 			holder.Size = UDim2.new(1, 0, 0, height)
 		end)
-		local edge = glowEdge(window, holder)
+		local edge = outline(holder, 0.35)
 		local input = X.make("TextBox", {
 			PlaceholderText = config.Placeholder or "",
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -862,10 +864,12 @@ do
 			input.Text = value
 		end)
 		window.scope:Connect(input.Focused, function()
-			edge.Transparency = 0.4
+			X.bind(edge, "Color", "Accent")
+			edge.Transparency = 0.25
 		end)
 		window.scope:Connect(input.FocusLost, function()
-			edge.Transparency = window.cardGlow and 0.55 or 1
+			X.bind(edge, "Color", "Outline")
+			edge.Transparency = 0.35
 			if input.Text ~= self2.Value and not self2:SetValue(input.Text) then
 				input.Text = self2.Value
 			end
@@ -924,7 +928,7 @@ do
 		})
 		X.pad(key, 9, 0, 9, 0)
 		X.make("UISizeConstraint", { MinSize = Vector2.new(26, 0), MaxSize = Vector2.new(120, 22) }, key)
-		glowEdge(window, key)
+		outline(key, 0.25)
 		-- a press pushes the cap down onto its lip, like a real key
 		local function sink(down)
 			X.tween(key, 0.08, { Position = UDim2.fromOffset(0, down and 2 or 0) })

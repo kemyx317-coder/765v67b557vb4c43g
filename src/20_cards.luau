@@ -182,12 +182,7 @@ do
 			12
 		)
 		section.Root = root
-		section.stroke = X.stroke(
-			root,
-			window.cardGlow and "Accent" or "Outline",
-			window.cardGlow and 0.55 or 0.7,
-			window.cardGlow and 1.5 or 1
-		)
+		section.stroke = X.stroke(root, "Outline", 0.7, 1)
 		-- Keep the entire rounded border inside the card: a centered stroke
 		-- loses its top/left halves against the scrolling column's clip rect.
 		section.stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
@@ -195,24 +190,20 @@ do
 		local effects = window.effects
 		if effects then
 			-- Liquid Glass: the card is a frosted tile and the controls inside turn translucent
-			effects.addGlassTile(root, "Panel", true)
+			effects.addGlassTile(root, "Panel")
 			window.scope:Connect(root.DescendantAdded, function(object)
 				if effects.glassOn then
 					task.defer(effects.frost, object)
 				end
 			end)
 		end
-		-- the pointer brightens the outline a step; the accent is kept for Element glow
+		-- the pointer brightens the outline a step
 		window.scope:Connect(root.MouseEnter, function()
-			X.tween(section.stroke, 0.25, { Transparency = window.cardGlow and 0.35 or 0.45 })
+			X.tween(section.stroke, 0.25, { Transparency = 0.45 })
 		end)
 		window.scope:Connect(root.MouseLeave, function()
-			X.bind(
-				section.stroke,
-				"Color",
-				window.cardGlow and "Accent" or (effects and effects.edgeSlot() or "Outline")
-			)
-			X.tween(section.stroke, 0.35, { Transparency = window.cardGlow and 0.55 or 0.7 })
+			X.bind(section.stroke, "Color", effects and effects.edgeSlot() or "Outline")
+			X.tween(section.stroke, 0.35, { Transparency = effects and effects.glassOn and 0.65 or 0.7 })
 		end)
 		X.list(root, 0)
 		local header = X.make("TextButton", {
@@ -342,17 +333,14 @@ do
 
 	function X.setCardAppearance(window, transparency, glow)
 		window.cardTransparency, window.cardGlow = transparency, glow
+		local glass = window.effects and window.effects.glassOn
 		for _, section in ipairs(window.sections) do
 			section.Root.BackgroundTransparency = transparency
-			section.stroke.Transparency = glow and 0.55 or 0.7
-			section.stroke.Thickness = glow and 1.5 or 1
-			X.bind(
-				section.stroke,
-				"Color",
-				glow and "Accent" or (window.effects and window.effects.edgeSlot() or "Outline")
-			)
+			section.stroke.Transparency = glass and 0.65 or 0.7
+			section.stroke.Thickness = 1
+			X.bind(section.stroke, "Color", window.effects and window.effects.edgeSlot() or "Outline")
 		end
-		-- the controls inside glow with their cards
+		-- Element glow lights only toggles and sliders
 		X.refreshElementGlow(window)
 	end
 end

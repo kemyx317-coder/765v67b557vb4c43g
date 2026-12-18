@@ -1409,8 +1409,8 @@ do
 	check(group.open and arrow.Rotation == 0 and arrow.Image == image, "opened group arrow did not turn back")
 end
 
--- Element glow lights the controls too: switched-on boxes and slider fills get a soft light,
--- buttons and fields an accent edge; switching it off clears all of it
+-- Element glow lights only switched-on toggles and sliders (never cards, tabs, buttons or
+-- fields), and every button keeps a visible outline whether glow is on or off
 do
 	local section = window.tabs[1]:AddSection({ Title = "Glow test", Column = 1 })
 	local on = section:AddToggle("GlowTestOn", { Title = "On", Default = true, Save = false })
@@ -1420,30 +1420,70 @@ do
 		{ Title = "Amount", Min = 0, Max = 10, Default = 5, Save = false }
 	)
 	local pressed = section:AddButton({ Title = "Glow test button" })
-	local function lights(option)
+	local left, right = section:AddButtonPair({ Title = "Glow left" }, { Title = "Glow right" })
+	local drop = section:AddDropdown(
+		"GlowTestDrop",
+		{ Title = "Drop", Values = { "A", "B" }, Default = "A", Save = false }
+	)
+	local function lights(root)
 		local shown = 0
-		for _, object in ipairs(option.Frame:GetDescendants()) do
+		for _, object in ipairs(root:GetDescendants()) do
 			if object.Name == "ElementGlow" and object.Visible then
 				shown += 1
 			end
 		end
 		return shown
 	end
+	local buttonEdge = pressed.Button:FindFirstChildOfClass("UIStroke")
+	local leftEdge = left.Button:FindFirstChildOfClass("UIStroke")
+	local rightEdge = right.Button:FindFirstChildOfClass("UIStroke")
+	local closeButton = find("Close")
+	local minButton = find("Minimize")
+	check(
+		buttonEdge
+			and buttonEdge.Transparency < 1
+			and leftEdge
+			and leftEdge.Transparency < 1
+			and rightEdge
+			and rightEdge.Transparency < 1,
+		"card buttons do not have visible outlines"
+	)
+	check(
+		closeButton:FindFirstChildOfClass("UIStroke") ~= nil
+			and minButton:FindFirstChildOfClass("UIStroke") ~= nil,
+		"window header buttons do not have outlines"
+	)
 	local previous = library.Options.CardGlow.Value
+	local outlineColour = value("Color_Outline")
 	library.Options.CardGlow:SetValue(true)
-	check(lights(on) == 1 and lights(off) == 0, "Element glow did not light only the switched-on toggle")
-	check(lights(slider) == 2, "Element glow did not light the slider fill and knob")
-	check(pressed.Button:FindFirstChildOfClass("UIStroke").Transparency == 0.55, "button has no glow edge")
+	check(
+		lights(on.Frame) == 1 and lights(off.Frame) == 0,
+		"Element glow did not light only the switched-on toggle"
+	)
+	check(lights(slider.Frame) == 2, "Element glow did not light the slider fill and knob")
+	check(
+		lights(pressed.Button) == 0 and lights(drop.Frame) == 0,
+		"Element glow leaked onto non-toggle/slider controls"
+	)
+	check(
+		section.stroke.Thickness == 1 and section.stroke.Color == outlineColour,
+		"Element glow painted the card border"
+	)
+	check(
+		buttonEdge.Color == outlineColour and buttonEdge.Transparency < 1,
+		"Element glow painted or hid the button outline"
+	)
+	check(lights(window.sidebar) == 0, "Element glow leaked onto tabs")
 	off:SetValue(true)
-	check(lights(off) == 1, "a toggle switched on later did not light up")
+	check(lights(off.Frame) == 1, "a toggle switched on later did not light up")
 	library.Options.CardGlow:SetValue(false)
 	check(
-		lights(on) + lights(off) + lights(slider) == 0
-			and pressed.Button:FindFirstChildOfClass("UIStroke").Transparency == 1,
+		lights(on.Frame) + lights(off.Frame) + lights(slider.Frame) == 0,
 		"Element glow stayed after it was switched off"
 	)
+	check(buttonEdge.Transparency < 1, "button outline disappeared when Element glow switched off")
 	library.Options.CardGlow:SetValue(previous)
-	for _, option in ipairs({ on, off, slider }) do
+	for _, option in ipairs({ on, off, slider, drop }) do
 		option:Destroy()
 	end
 	section.Root:Destroy()

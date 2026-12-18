@@ -635,6 +635,7 @@ do
 		})
 		theme:AddToggle("CardGlow", {
 			Title = "Element glow",
+			Description = "Soft accent glow on switched-on toggles and sliders.",
 			Callback = function(value)
 				look.cards = value
 				cards()

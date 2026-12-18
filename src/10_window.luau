@@ -355,12 +355,16 @@ do
 				button.Size = UDim2.fromOffset(size, size)
 				button.Position = UDim2.new(1, -offset, 0, (self.headingHeight or HEADER) / 2)
 			end)
+			local edge = X.stroke(button, "Outline", 0.3)
+			edge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 			X.ripple(scope, button)
 			scope:Connect(button.MouseEnter, function()
 				X.fade(button, "BackgroundColor3", "Hover", 0.15)
+				X.tween(edge, 0.15, { Transparency = 0 })
 			end)
 			scope:Connect(button.MouseLeave, function()
 				X.fade(button, "BackgroundColor3", "Panel", 0.25)
+				X.tween(edge, 0.25, { Transparency = 0.3 })
 			end)
 			scope:Connect(button.Activated, action)
 			return button
@@ -394,6 +398,8 @@ do
 			}, header),
 			8
 		)
+		local searchEdge = X.stroke(searchBox, "Outline", 0.35)
+		searchEdge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 		X.icon(searchBox, "search", 14, "DimText", { Position = UDim2.fromOffset(10, 8) })
 		local search = X.make("TextBox", {
 			PlaceholderText = "Find a control…",
@@ -1170,6 +1176,8 @@ do
 				}, row),
 				7
 			)
+			local edge = X.stroke(button, primary and "Text" or "Outline", primary and 0.72 or 0.25)
+			edge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 			X.ripple(self.scope, button)
 			button.Activated:Connect(function()
 				dialog.Close()
