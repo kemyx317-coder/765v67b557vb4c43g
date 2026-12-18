@@ -1238,6 +1238,9 @@ do
 			end
 			local path = folder .. "/aperture-" .. name .. ".png"
 			writefile(path, Logo.decode(assets and assets[name] or table.concat(parts)))
+			if X.registerAsset then
+				return assert(X.registerAsset(path), "could not publish logo")
+			end
 			return register(path)
 		end)
 		Logo.cached[name] = ok and type(result) == "string" and result or false
@@ -4662,27 +4665,48 @@ do
 		end
 	end
 
-	-- turns a saved file into a content id. A file published earlier in this session that
-	-- Roblox is still showing cannot be published again ("Failed to publish asset file", seen
-	-- after re-running a panel), so a copy under a spare name is published instead.
+	-- turns a saved file into a content id. Some executors copy the workspace path under a
+	-- deep ExtraContent folder and hit Windows' 260-character limit ("Failed to publish asset
+	-- file"); when direct publishing fails, publish through a short temporary copy at the
+	-- workspace root and remove that copy once registered.
 	function X.registerAsset(file)
 		local register = getcustomasset or getsynasset
 		if type(register) ~= "function" then
 			return nil
 		end
-		local ok, asset = pcall(register, file)
-		if ok and type(asset) == "string" and asset:find("^rbxasset") then
-			return asset
-		end
-		if type(readfile) ~= "function" or type(writefile) ~= "function" then
+		local function publish(path)
+			local ok, asset = pcall(register, path)
+			if ok and type(asset) == "string" and asset:find("^rbxasset") then
+				return asset
+			end
 			return nil
 		end
-		local spare = file:gsub("(%.%w+)$", "-b%1")
-		ok, asset = pcall(function()
-			writefile(spare, readfile(file))
-			return register(spare)
-		end)
-		return ok and type(asset) == "string" and asset:find("^rbxasset") and asset or nil
+		local asset = publish(file)
+		if asset or type(readfile) ~= "function" or type(writefile) ~= "function" then
+			return asset
+		end
+		local extension = file:match("(%.%w+)$")
+		if not extension then
+			return nil
+		end
+		local readOk, bytes = pcall(readfile, file)
+		if not readOk or type(bytes) ~= "string" or #bytes == 0 then
+			return nil
+		end
+		local key = file:gsub("\\", "/")
+		local hash = 5381
+		for index = 1, #key do
+			hash = (hash * 33 + key:byte(index)) % 4294967296
+		end
+		local stage = ("ex-%08x%s"):format(hash, extension)
+		local copied = pcall(writefile, stage, bytes)
+		if copied then
+			asset = publish(stage)
+			if type(delfile) == "function" then
+				pcall(delfile, stage)
+			end
+		end
+		return asset
 	end
 
 	local function resolveImage(source)
@@ -11450,7 +11474,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.31"
+	Exorion.Version = "2.9.32"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

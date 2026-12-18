@@ -262,6 +262,7 @@ service("TweenService")._props.Create = function(_, object, _, goal)
 end
 
 local files, folders, clipboard = {}, {}, nil
+local maxAssetPath = nil
 local environment = {}
 local warnings = {}
 local function load()
@@ -324,6 +325,7 @@ local function load()
 			files[path] = text
 		end,
 		getcustomasset = function(path)
+			assert(not maxAssetPath or #path <= maxAssetPath, "Failed to publish asset file")
 			assert(files[path]:sub(1, 8) == "\137PNG\r\n\26\n", "invalid embedded PNG")
 			return "rbxasset://" .. path
 		end,
@@ -1555,6 +1557,30 @@ do
 	check(small.Frame.Size.Y.Offset == 56, "compact banner has the wrong height")
 	check(small.Image.Image == "rbxthumb://type=Asset&id=1", "rbxthumb source changed")
 	check(window.HomeBanner ~= nil, "Home has no game banner")
+	-- a saved image whose path is too long for an executor's ExtraContent limit still loads
+	-- through a short temporary staging copy that is removed right after publishing
+	local longPath = "ExorionHub/assets/images/discord-banner-1e851b.png"
+	files[longPath] = "\137PNG\r\n\26\nfake"
+	maxAssetPath = 47
+	local longBanner = section:AddBanner({
+		Title = "Discord",
+		Image = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/discord-banner.png",
+	})
+	task.wait(0.05)
+	maxAssetPath = nil
+	check(
+		longBanner.Image.Image:find("^rbxasset://ex%-") ~= nil,
+		"long-path banner image did not publish through a short staging copy"
+	)
+	check(files[longPath] ~= nil, "long-path banner removed its saved workspace file")
+	local leftoverStage
+	for savedPath in pairs(files) do
+		if savedPath:find("^ex%-") then
+			leftoverStage = savedPath
+		end
+	end
+	check(leftoverStage == nil, "staging copy was left behind: " .. tostring(leftoverStage))
+	files[longPath] = nil
 	section.Root:Destroy()
 end
 

@@ -193,6 +193,9 @@ do
 			end
 			local path = folder .. "/aperture-" .. name .. ".png"
 			writefile(path, Logo.decode(assets and assets[name] or table.concat(parts)))
+			if X.registerAsset then
+				return assert(X.registerAsset(path), "could not publish logo")
+			end
 			return register(path)
 		end)
 		Logo.cached[name] = ok and type(result) == "string" and result or false
