@@ -541,6 +541,38 @@ do
 		#window.popups == 0 and not window:TouchTarget(),
 		"resize did not close popup or restore desktop controls"
 	)
+	-- responsive scaling across phones and desktop resolutions
+	local savedTouch, savedMouse = input._props.TouchEnabled, input._props.MouseEnabled
+	input._props.TouchEnabled, input._props.MouseEnabled = true, false
+	window.gui.AbsoluteSize = roblox.Vector2.new(844, 390)
+	window:Fit(true)
+	check(
+		window.scale < 0.9
+			and window.sidebarWidth == 60
+			and window.header.Size.Y.Offset <= window.headingHeight + 2
+			and window.root.Size.Y.Offset * window.scale <= 390,
+		"landscape phone should scale down cleanly with icon sidebar and single-row header"
+	)
+	input._props.TouchEnabled, input._props.MouseEnabled = savedTouch, savedMouse
+	window.gui.AbsoluteSize = roblox.Vector2.new(1280, 720)
+	window:Fit(true)
+	local scale720 = window.scale
+	window.gui.AbsoluteSize = roblox.Vector2.new(1920, 1022)
+	window:Fit(true)
+	local scale1080 = window.scale
+	window.gui.AbsoluteSize = roblox.Vector2.new(2560, 1382)
+	window:Fit(true)
+	local scale1440 = window.scale
+	check(
+		scale720 < scale1080 and math.abs(scale1080 - 1) <= 0.02 and scale1440 > 1.15 and scale1440 < 1.35,
+		("desktop auto-scale out of range: 720p=%.2f 1080p=%.2f 1440p=%.2f"):format(
+			scale720,
+			scale1080,
+			scale1440
+		)
+	)
+	window.gui.AbsoluteSize = old
+	window:Fit(true)
 	set("ExorionPins", {})
 	check(not window.ShowWhatsNew, "release notes API is still exposed")
 end
@@ -579,27 +611,27 @@ do
 	checkLogo("Ocean")
 	window:SelectTab(settingsTab, true)
 	set("Color_Accent", hex)
-	set("ExorionThemePreview", "Aurora")
-	checkLogo("Aurora")
+	set("ExorionThemePreview", "Crimson")
+	checkLogo("Crimson")
 	check(
 		themed.TextColor3 ~= hex and value("Color_Accent") == hex and value("ThemeColor") == "Ocean",
 		"theme preview mutated saved colors"
 	)
-	set("ExorionThemePreview", "Afterglow")
-	checkLogo("Afterglow")
+	set("ExorionThemePreview", "Ember")
+	checkLogo("Ember")
 	press("Cancel preview")
 	checkLogo("Ocean")
 	check(themed.TextColor3 == hex, "cancel did not restore original custom colors")
-	set("ExorionThemePreview", "Aurora")
+	set("ExorionThemePreview", "Crimson")
 	window:SelectTab(window.HomeTab, true)
 	check(themed.TextColor3 == hex, "changing tabs did not cancel preview")
 	window:SelectTab(settingsTab, true)
-	set("ExorionThemePreview", "Paper")
-	local paper = themed.TextColor3
+	set("ExorionThemePreview", "White")
+	local white = themed.TextColor3
 	press("Apply preview")
-	checkLogo("Paper")
+	checkLogo("White")
 	check(
-		value("ThemeColor") == "Paper" and value("Color_Accent") == paper and themed.TextColor3 == paper,
+		value("ThemeColor") == "White" and value("Color_Accent") == white and themed.TextColor3 == white,
 		"apply did not commit preview"
 	)
 	set("ThemeColor", "Ocean")
@@ -609,9 +641,7 @@ do
 	window:SetIcon(nil)
 	checkLogo("Blue")
 	for _, preset in ipairs({
-		"Aurora",
-		"Afterglow",
-		"Paper",
+		"Exorion",
 		"Mint",
 		"Mono",
 		"Blue",
@@ -624,7 +654,7 @@ do
 		"Amethyst",
 		"Emerald",
 		"Black",
-		"Light",
+		"White",
 	}) do
 		set("ThemeColor", preset)
 		checkLogo(preset)
@@ -798,11 +828,17 @@ do
 		end
 	end
 	set("ExorionIsland", true)
-	set("DemoRun", true)
 	island:SetOpen(false)
+	island.Refresh()
+	local idleWidth = pill.Size.X.Offset
+	set("DemoRun", true)
 	check(pill.Visible and not part("IslandBody").Visible, "island pill missing or already open")
 	island.Refresh()
 	check(pill.Size.X.Offset >= 120 and pill.Size.X.Offset <= 280, "closed island does not fit its words")
+	check(
+		pill.Size.X.Offset <= idleWidth + 24,
+		("toggling an action bloated the island pill from %d to %d"):format(idleWidth, pill.Size.X.Offset)
+	)
 	part("IslandHeader").Activated:Fire()
 	check(island.open and part("IslandRow1").Visible, "island did not open with the running action")
 	local height = pill.Size.Y.Offset
@@ -1061,7 +1097,7 @@ do
 	check(frostedControls > 0, "glass did not reach the controls inside cards")
 	local gradient = rim:FindFirstChildOfClass("UIGradient")
 	local originalEdge = gradient.Color.Keypoints[1].Value
-	set("ThemeColor", "Light")
+	set("ThemeColor", "White")
 	check(
 		gradient.Color.Keypoints[1].Value ~= originalEdge and value("LiquidGlass"),
 		"glass did not follow theme"

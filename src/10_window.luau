@@ -541,7 +541,7 @@ do
 		-- a tablet is wide, but without a mouse it is still worked by finger
 		local fingers = X.Input.TouchEnabled == true and (X.Input.MouseEnabled == false or self:IsNarrow())
 		if view.X < 620 or fingers then
-			return math.ceil(44 / self.scale)
+			return math.max(44, math.ceil(44 / self.scale))
 		end
 		return nil
 	end
@@ -568,15 +568,43 @@ do
 	function Window:Fit(center)
 		local view = self:Viewport()
 		local narrow = self:IsNarrow()
-		local size = self.size or self.baseSize
-		if narrow then
-			size = Vector2.new(math.min(size.X, view.X - 16), math.min(size.Y, view.Y - 16 - RAISE * 2))
-		end
+		local padX, padY = narrow and 12 or 32, narrow and 12 or 24
+		local availW = math.max(240, view.X - padX)
+		local availH = math.max(200, view.Y - padY)
+		local base = self.size or self.baseSize
 		local scale = self.userScale
-		if self.autoScale and not narrow then
-			scale *= math.clamp(view.Y / 980, 1, 1.5)
+		local size
+
+		if narrow then
+			local portrait = view.Y >= view.X
+			if self.autoScale then
+				if portrait then
+					scale *= math.clamp(view.X / 440, 0.72, 0.95)
+				else
+					scale *= math.clamp(view.Y / 500, 0.65, 0.90)
+				end
+			end
+			scale = math.clamp(scale, 0.5, 1.35)
+			local targetW = portrait and math.min(base.X, availW / scale)
+				or math.min(base.X, 740, availW / scale)
+			local targetH = portrait and math.min(math.max(base.Y, 580), availH / scale - RAISE * 2)
+				or math.min(base.Y, availH / scale - RAISE * 2)
+			size = Vector2.new(math.max(300, math.floor(targetW)), math.max(260, math.floor(targetH)))
+			scale = math.max(0.4, math.min(scale, availW / size.X, availH / (size.Y + RAISE * 2)))
+		else
+			if self.autoScale then
+				local desktop
+				if view.Y <= 1020 then
+					desktop = math.clamp(0.82 + (view.Y - 680) / (1020 - 680) * 0.18, 0.78, 1)
+				else
+					desktop = math.clamp(1 + (view.Y - 1020) / 1650, 1, 1.5)
+				end
+				scale *= desktop
+			end
+			size = base
+			scale = math.max(0.4, math.min(scale, availW / size.X, availH / (size.Y + RAISE * 2)))
 		end
-		scale = math.max(0.4, math.min(scale, (view.X - 16) / size.X, (view.Y - 16) / (size.Y + RAISE * 2)))
+
 		self.scale = scale
 		X.stopMotion(self.uiScale)
 		self.uiScale.Scale = scale
@@ -591,11 +619,12 @@ do
 			self:_placeRestore(self.restoreAt)
 		end
 		self:ClosePopups()
+		self:RefreshOverlays()
 	end
 
 	function Window:_layout()
 		local width = self.root.Size.X.Offset
-		local icons = self.sidebarCollapsed or width < 560
+		local icons = self.sidebarCollapsed or width < 560 or self:IsNarrow()
 		local side = icons and 60 or SIDEBAR
 		self.sidebarWidth = side
 		self.sidebar.Size = UDim2.new(0, side, 1, RAISE * 2)
@@ -606,7 +635,7 @@ do
 		local touch = self:TouchTarget()
 		local headingHeight = math.max(HEADER, touch and touch + 8 or 0)
 		self.headingHeight = headingHeight
-		local compact = width - side <= 330 or touch ~= nil
+		local compact = width - side < 420
 		local searchHeight = touch or 32
 		local headerHeight = compact and headingHeight + searchHeight + 6 or headingHeight
 		self.header.Size = UDim2.new(1, -side, 0, headerHeight)
@@ -619,11 +648,13 @@ do
 			search.Position = UDim2.new(1, -12, 0, headingHeight + searchHeight / 2)
 			search.Size = UDim2.new(1, -24, 0, searchHeight)
 		else
-			search.Position = UDim2.new(1, -88, 0, HEADER / 2)
-			search.Size = UDim2.fromOffset(150, 30)
+			local rightButtons = touch and (2 * touch + 26) or 88
+			search.Position = UDim2.new(1, -rightButtons, 0, headingHeight / 2)
+			search.Size = UDim2.fromOffset(touch and 160 or 150, touch or 30)
 		end
-		self.crumb.Size =
-			UDim2.new(1, touch and -2 * touch - 38 or (compact and -100 or -260), 0, headingHeight)
+		local rightClear = compact and (touch and (2 * touch + 38) or 100)
+			or (touch and (2 * touch + 200) or 260)
+		self.crumb.Size = UDim2.new(1, -rightClear, 0, headingHeight)
 		for object, resize in pairs(self.touchLayouts) do
 			if object.Parent then
 				resize(touch)

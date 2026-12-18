@@ -497,7 +497,11 @@ do
 			end
 		end
 		window.cancelThemePreview = discardPreview
+		local function resolveThemeName(name)
+			return name == "Light" and "White" or name
+		end
 		local function presetColours(name)
+			name = resolveThemeName(name)
 			if X.PRESETS[name] then
 				return X.PRESETS[name]
 			end
@@ -515,6 +519,7 @@ do
 			return result
 		end
 		local function applyPreset(name)
+			name = resolveThemeName(name)
 			local colours = presetColours(name)
 			if not colours then
 				discardPreview()

@@ -259,7 +259,7 @@ window.dashboard:SetLayout({
 	hud = {},
 	size = { width = 399, height = 201 },
 })
-options.ExorionThemePreview:SetValue("Paper")
+options.ExorionThemePreview:SetValue("White")
 window.configs.flush()
 local saved = HttpService:JSONDecode(files["OtherPanel/universe-1/library.json"])
 assert(saved.prefs.ThemeColor == "Blue" and saved.prefs.Amount == nil, "host values were saved as preferences")

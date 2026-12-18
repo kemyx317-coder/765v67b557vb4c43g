@@ -4,7 +4,7 @@ do
 	X.HOME_LAYOUT = 2
 	-- rendered by assets/render_discord_banner.py; downloaded when Home is built
 	X.DISCORD_BANNER =
-		"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/discord-banner.png"
+		"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/discord-banner.png?v=2"
 	function X.home(library, window, options)
 		local tab = window:AddTab({ Title = "Home", Icon = "home", Group = "Main" })
 		local welcome = tab:AddSection({ Title = "Welcome", Icon = "hand", Column = 1 })

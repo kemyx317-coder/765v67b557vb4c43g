@@ -117,42 +117,6 @@ do
 			"8592A6",
 			"FF6450",
 		}),
-		Aurora = theme({
-			"0A1020",
-			"111B2E",
-			"1A263B",
-			"23334F",
-			"364968",
-			"75E5E8",
-			"AA92FC",
-			"EFF6FE",
-			"A8B9CE",
-			"FF927D",
-		}),
-		Afterglow = theme({
-			"1B1018",
-			"261720",
-			"38212A",
-			"472B35",
-			"69505A",
-			"FFBC87",
-			"F994B8",
-			"FFF1E9",
-			"D4ABB5",
-			"FF8391",
-		}),
-		Paper = theme({
-			"EEE7DA",
-			"FFF9EE",
-			"F1E6D7",
-			"E2D7C6",
-			"B7A896",
-			"235B56",
-			"3D766F",
-			"252D2A",
-			"544C43",
-			"A51D38",
-		}),
 		Mint = theme({
 			"090D0C",
 			"0F1413",
@@ -297,7 +261,7 @@ do
 			"969696",
 			"FF6450",
 		}),
-		Light = theme({
+		White = theme({
 			"F4F5F8",
 			"FFFFFF",
 			"EBEDF2",
@@ -312,9 +276,6 @@ do
 	}
 	X.PRESET_NAMES = {
 		"Exorion",
-		"Aurora",
-		"Afterglow",
-		"Paper",
 		"Mint",
 		"Mono",
 		"Blue",
@@ -327,7 +288,7 @@ do
 		"Amethyst",
 		"Emerald",
 		"Black",
-		"Light",
+		"White",
 	}
 
 	-- the look a panel starts with until the user picks another theme

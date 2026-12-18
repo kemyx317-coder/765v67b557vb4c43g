@@ -740,7 +740,7 @@ do
 					end
 				end
 				if message then
-					-- a feature that starts gets a moment: the pill widens and its name lights up
+					-- a feature that starts gets a moment: its name lights up briefly
 					flashText, flashUntil = message, now + 1.8
 					flashGrow = message:sub(-3) == " on"
 				end
@@ -1095,9 +1095,6 @@ do
 			-- rounded up in steps so a ticking timer does not make the pill twitch
 			local fitted = math.ceil((LEFT + titleWidth(heading) + 12 + mark + 8 + reading + RIGHT) / 8) * 8
 			local width = math.clamp(fitted, MIN_WIDTH, MAX_WIDTH)
-			if moment then
-				width = math.min(MAX_WIDTH, width + 40)
-			end
 			local height = pillHeight
 			if self.open then
 				body.Visible = true
