@@ -758,6 +758,29 @@ do
 	)
 	toggle:SetValue(was)
 end
+-- dragging a slider inside a gear popout must not close that popout
+do
+	local section = library.Options.DemoAmount.Section
+	local gearSlider
+	local host = section:AddToggle("TestGearHost", { Title = "Gear host", Save = false })
+	host:Settings(function(sub)
+		gearSlider =
+			sub:AddSlider("TestGearSlider", { Title = "Gear slider", Min = 0, Max = 10, Save = false })
+	end)
+	window:ClosePopups()
+	host.Frame:FindFirstChild("Gear").Activated:Fire()
+	check(#window.popups == 1, "gear popout did not open")
+	local hit = gearSlider.Frame:FindFirstChild("Slider")
+	local pointer =
+		{ UserInputType = roblox.Enum.UserInputType.MouseButton1, Position = roblox.Vector3.new() }
+	hit.InputBegan:Fire(pointer)
+	check(#window.popups == 1, "dragging a slider closed its gear popout")
+	input.InputEnded:Fire(pointer)
+	check(#window.popups == 1, "releasing a slider closed its gear popout")
+	window:ClosePopups()
+	gearSlider:Destroy()
+	host:Destroy()
+end
 check(not set("DemoMode", "Nope") and value("DemoMode") == "Nearest", "dropdown accepted an unknown value")
 check(
 	set("DemoMany", { "Bravo", "Zulu" }) and value("DemoMany").Bravo and not value("DemoMany").Zulu,
@@ -1425,6 +1448,48 @@ check(
 )
 click("Set autoload")
 check(read(root .. "/startup.json").Config == "one", "autoload not written")
+
+-- per account autoload: every account on the PC keeps its own config and its own last used one
+library.Options.AutoloadMode:SetValue("Per account")
+click("Set autoload")
+do
+	local startup = read(root .. "/startup.json")
+	check(
+		startup.Mode == "Per account" and startup.Accounts and startup.Accounts["42"] == "one",
+		"per account autoload not written for this account"
+	)
+	-- another account (7) on the same PC autoloads and last used a different config
+	startup.Accounts["7"], startup.LastByAccount, startup.Last = "two", { ["7"] = "two" }, "two"
+	files[root .. "/startup.json"] = serde.encode("json", startup)
+end
+click("Load")
+do
+	local startup = read(root .. "/startup.json")
+	check(
+		startup.Accounts["7"] == "two" and startup.LastByAccount["7"] == "two",
+		"another account's autoload or last used config was lost"
+	)
+	check(startup.LastByAccount["42"] == "one", "this account's last used config was not kept apart")
+end
+-- a throwaway config set to autoload, then deleted
+library.Options.ConfigName:SetValue("gone")
+click("Create")
+click("Set autoload")
+check(read(root .. "/startup.json").Accounts["42"] == "gone", "the new autoload was not set for this account")
+click("Delete")
+click("Confirm")
+do
+	local startup = read(root .. "/startup.json")
+	check(
+		startup.Accounts["42"] == nil and startup.LastByAccount["42"] == nil,
+		"a deleted config stayed set to autoload or last used"
+	)
+	check(startup.Accounts["7"] == "two", "deleting a config cleared another account's choice")
+end
+-- back to "one" for this account: the restart below must load it in Per account mode
+library.Options.ConfigName:SetValue("one")
+click("Set autoload")
+check(read(root .. "/startup.json").Accounts["42"] == "one", "per account autoload not restored")
 
 -- themes
 library.Options.ThemeName:SetValue("Mine")

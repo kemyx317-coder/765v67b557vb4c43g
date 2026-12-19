@@ -880,6 +880,20 @@ do
 		end
 	end
 
+	-- closes the popups `object` is not inside, keeping the chain it lives in (a slider in a gear
+	-- popout keeps its popout open)
+	function Window:ClosePopupsOutside(object)
+		for index = #self.popups, 1, -1 do
+			local popup = self.popups[index]
+			if popup and not object:IsDescendantOf(popup.frame) then
+				self:ClosePopup(popup.frame)
+			end
+		end
+		if self.hideTip then
+			self.hideTip()
+		end
+	end
+
 	function Window:_place(popup)
 		local anchor, frame = popup.anchor, popup.frame
 		local origin = self.popupLayer.AbsolutePosition

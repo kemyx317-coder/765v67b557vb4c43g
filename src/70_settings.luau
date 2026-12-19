@@ -79,7 +79,8 @@ do
 			status:SetValue(
 				("loaded: %s  |  autoload: %s%s"):format(
 					configs.loaded or "none",
-					choice.Config or (choice.LoadLast and "last used" or "none"),
+					choice.Config
+						or (choice.LoadLast and ("last used (" .. (choice.Last or "none") .. ")") or "none"),
 					choice.Config and choice.Start and " (with actions)" or ""
 				)
 			)

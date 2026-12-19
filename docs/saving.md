@@ -35,7 +35,7 @@ Without a `Hub` the layout is the older one:
 ## Named configs
 
 - **Create / Save / Load / Delete.** Save and Delete ask first. Names use letters, numbers, spaces, `-` and `_`, up to 48 characters.
-- **Autoload:** a chosen config, either settings only or including actions; or the last used one (settings only). Global or per account.
+- **Autoload:** a chosen config, either settings only or including actions; or the last used one (settings only). Global or per account. Per account, every account on the PC has its own autoload config and its own last used one (`Accounts` and `LastByAccount` in `startup.json`, keyed by UserId), so accounts that hop servers each load their own. Deleting a config removes it from every account's autoload and last used.
 - **Autosave** writes changes into the loaded config. It is paused after a settings-only load.
 - **Share codes:** Copy code / Import code. Imports apply settings but never switch actions on.
 

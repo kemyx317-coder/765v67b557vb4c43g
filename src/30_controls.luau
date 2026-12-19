@@ -558,7 +558,8 @@ do
 			dragging = true
 			feel()
 			X.fade(valueBox, "TextColor3", "Accent", 0.15)
-			window:ClosePopups()
+			-- other popups close; the gear popout this slider sits in stays open
+			window:ClosePopupsOutside(hit)
 			page = not self.popout and self:GetScroller() or nil
 			if page then
 				page.ScrollingEnabled = false

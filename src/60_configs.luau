@@ -241,42 +241,72 @@ do
 				return type(value) == "string" and #value <= 48 and value:match("^[%w _-]+$") and value
 					or false
 			end
+			local account = tostring(X.player.UserId)
 			local accounts = type(raw.Accounts) == "table" and raw.Accounts or {}
+			local lasts = type(raw.LastByAccount) == "table" and raw.LastByAccount or {}
 			local mode = raw.Mode == "Per account" and "Per account" or "Global"
-			local chosen = name(raw.Config)
+			local chosen, last = name(raw.Config), name(raw.Last)
 			if mode == "Per account" then
-				chosen = name(accounts[tostring(X.player.UserId)])
+				chosen = name(accounts[account])
+				-- each account remembers its own last used config; the shared one only starts an
+				-- account that has not loaded anything yet
+				if lasts[account] ~= nil then
+					last = name(lasts[account])
+				end
 			end
 			return {
 				Config = chosen,
-				Last = name(raw.Last),
+				Last = last,
 				Start = raw.Start == true,
 				LoadLast = raw.LoadLast == true,
 				Mode = mode,
 				Accounts = accounts,
+				Lasts = lasts,
 				Global = name(raw.Config),
+				GlobalLast = name(raw.Last),
 			}
 		end
+		-- changes: Config (this account's in Per account mode), Last (always recorded for this
+		-- account too), Start, LoadLast, Mode, Forget (a config name to drop from every account)
 		function self.writeStartup(changes)
 			ensure()
 			local choice = self.startup()
 			local mode = changes.Mode or choice.Mode
+			local account = tostring(X.player.UserId)
 			if changes.Config ~= nil then
 				if mode == "Per account" then
-					choice.Accounts[tostring(X.player.UserId)] = changes.Config
+					choice.Accounts[account] = changes.Config
 				else
 					choice.Global = changes.Config
 				end
 			end
+			local globalLast = choice.GlobalLast
+			if changes.Last ~= nil then
+				choice.Lasts[account] = changes.Last
+				globalLast = changes.Last
+			end
+			local forget = changes.Forget
+			if forget then
+				for _, map in ipairs({ choice.Accounts, choice.Lasts }) do
+					for key, value in pairs(map) do
+						if value == forget then
+							map[key] = nil
+						end
+					end
+				end
+				choice.Global = choice.Global ~= forget and choice.Global or false
+				globalLast = globalLast ~= forget and globalLast or false
+			end
 			local document = {
 				Config = choice.Global,
-				Last = choice.Last,
+				Last = globalLast,
 				Start = choice.Start,
 				LoadLast = choice.LoadLast,
 				Mode = mode,
 				Accounts = next(choice.Accounts) and choice.Accounts or nil,
+				LastByAccount = next(choice.Lasts) and choice.Lasts or nil,
 			}
-			for _, key in ipairs({ "Last", "Start", "LoadLast" }) do
+			for _, key in ipairs({ "Start", "LoadLast" }) do
 				if changes[key] ~= nil then
 					document[key] = changes[key]
 				end
@@ -363,16 +393,14 @@ do
 			if storage.exists(file .. ".bak") then
 				storage.delete(file .. ".bak")
 			end
-			local choice, changes = self.startup(), {}
-			if choice.Config == valid then
-				changes.Config, changes.Start = false, false
+			-- every account that autoloads or last used it forgets it; "starts features" is one
+			-- switch for all accounts, so only a Global autoload clears it
+			local choice = self.startup()
+			local changes = { Forget = valid }
+			if choice.Mode == "Global" and choice.Config == valid then
+				changes.Start = false
 			end
-			if choice.Last == valid then
-				changes.Last = false
-			end
-			if next(changes) then
-				self.writeStartup(changes)
-			end
+			self.writeStartup(changes)
 			if self.loaded == valid then
 				self.loaded = nil
 			end
