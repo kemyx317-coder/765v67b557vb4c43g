@@ -2091,6 +2091,20 @@ do
 		end
 	end
 
+	-- closes the popups `object` is not inside, keeping the chain it lives in (a slider in a gear
+	-- popout keeps its popout open)
+	function Window:ClosePopupsOutside(object)
+		for index = #self.popups, 1, -1 do
+			local popup = self.popups[index]
+			if popup and not object:IsDescendantOf(popup.frame) then
+				self:ClosePopup(popup.frame)
+			end
+		end
+		if self.hideTip then
+			self.hideTip()
+		end
+	end
+
 	function Window:_place(popup)
 		local anchor, frame = popup.anchor, popup.frame
 		local origin = self.popupLayer.AbsolutePosition
@@ -3759,7 +3773,8 @@ do
 			dragging = true
 			feel()
 			X.fade(valueBox, "TextColor3", "Accent", 0.15)
-			window:ClosePopups()
+			-- other popups close; the gear popout this slider sits in stays open
+			window:ClosePopupsOutside(hit)
 			page = not self.popout and self:GetScroller() or nil
 			if page then
 				page.ScrollingEnabled = false
@@ -11516,7 +11531,7 @@ end
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.9.38"
+	Exorion.Version = "2.9.39"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
