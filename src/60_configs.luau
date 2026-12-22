@@ -64,6 +64,44 @@ do
 		}
 	end
 
+	-- ---- config codes: EXO1.<check>.<base64 of the settings> ----
+	local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	local PREFIX = "EXO1."
+	local function pack64(text)
+		local out = {}
+		for index = 1, #text, 3 do
+			local a, b, c = text:byte(index, index + 2)
+			local bits = a * 65536 + (b or 0) * 256 + (c or 0)
+			for place = 3, (c and 0) or (b and 1) or 2, -1 do
+				local at = bits // 64 ^ place % 64 + 1
+				table.insert(out, ALPHABET:sub(at, at))
+			end
+		end
+		return table.concat(out)
+	end
+	local function unpack64(code)
+		local out, bits, held = {}, 0, 0
+		for index = 1, #code do
+			local value = ALPHABET:find(code:sub(index, index), 1, true)
+			assert(value, "that code has characters that do not belong in it")
+			bits, held = bits * 64 + value - 1, held + 6
+			if held >= 8 then
+				held -= 8
+				table.insert(out, string.char(bits // 2 ^ held))
+				bits %= 2 ^ held
+			end
+		end
+		return table.concat(out)
+	end
+	-- tells a code that was cut off or changed on the way
+	local function checksum(text)
+		local sum = 7
+		for index = 1, #text do
+			sum = (sum * 31 + text:byte(index)) % 1679616
+		end
+		return ("%06x"):format(sum)
+	end
+
 	function X.configs(library, window, options)
 		local storage = options.Storage or fileStorage()
 		local base = options.Folder or "ExorionPanel"
@@ -347,6 +385,77 @@ do
 			self.writeStartup({ Last = valid })
 			return valid
 		end
+		-- A short code to share: only what differs from the defaults. It never holds a running feature, the
+		-- interface's look, or a web address (a webhook link would let strangers post with it).
+		function self.code()
+			local settings, count = {}, 0
+			for _, id in ipairs(library.order) do
+				local option = library.Options[id]
+				if
+					option.Save
+					and KINDS[option.Type]
+					and option.Value ~= nil
+					and not (option.Action or option.Local or option.Interface or option.Personal)
+					and not (type(option.Value) == "string" and option.Value:lower():find("://", 1, true))
+					and (window.hostSaves or not option.HasDefault or option:IsChanged())
+				then
+					settings[id] = pack(option)
+					count += 1
+				end
+			end
+			local body = encode({ h = identity, u = universeId, n = window.title, s = settings })
+			return PREFIX .. checksum(body) .. "." .. pack64(body), count
+		end
+		-- what a pasted code holds, before anything changes: { settings, count, short }
+		function self.readCode(text)
+			text = tostring(text or ""):match("^[%s`]*(.-)[%s`]*$")
+			assert(text ~= "", "paste a code first")
+			if text:sub(1, #PREFIX) ~= PREFIX then
+				assert(text:sub(1, 1) == "{", "that is not a config code")
+				return { text = text }
+			end
+			assert(#text <= MAX_BYTES, "that code is too large")
+			local check, packed = text:sub(#PREFIX + 1):gsub("%s", ""):match("^(%x+)%.(.+)$")
+			assert(check, "that code is not complete; copy all of it")
+			local body = unpack64(packed)
+			assert(checksum(body) == check, "that code is not complete; copy all of it")
+			local document = decode(body)
+			assert(type(document.s) == "table", "that is not a config code")
+			assert(document.h == identity, "that code is for another panel")
+			assert(document.u == universeId, "that code is for another game")
+			local count = 0
+			for _ in pairs(document.s) do
+				count += 1
+			end
+			return { settings = document.s, count = count, short = true }
+		end
+
+		-- ---- a way back after a load, an import or a reset ----
+		function self.snapshot()
+			local values = collect(false)
+			local loaded, partial = self.loaded, self.partial
+			return function()
+				local moved = {}
+				for id, option in pairs(library.Options) do
+					if option.Save and KINDS[option.Type] and not option.Local then
+						local now = option.Value ~= nil and pack(option) or nil
+						if not X.same(now, values[id]) then
+							moved[id] = values[id]
+							if values[id] == nil or (option.Action and values[id] == false) then
+								-- a feature may stop here, never start
+								option:SetValue(values[id])
+							end
+						end
+					end
+				end
+				guarded(function()
+					return apply(moved, true, false)
+				end)
+				self.loaded, self.partial = loaded, partial
+				library:_changed()
+			end
+		end
+
 		local function settingsOf(document)
 			assert(
 				document.Hub == identity
@@ -374,7 +483,29 @@ do
 		end
 		-- shared text only changes settings; it never switches actions on
 		function self.import(text)
-			local document = decode(text)
+			local shared = self.readCode(text)
+			if shared.short then
+				self.loaded = nil
+				return guarded(function()
+					-- settings the code does not name were at their default for whoever made it
+					for _, id in ipairs(table.clone(library.order)) do
+						local option = library.Options[id]
+						if
+							option
+							and shared.settings[id] == nil
+							and not option.Personal
+							and X.isChanged(option)
+						then
+							local value = option.Value
+							if not (type(value) == "string" and value:lower():find("://", 1, true)) then
+								option:Reset()
+							end
+						end
+					end
+					return apply(shared.settings, true, false)
+				end)
+			end
+			local document = decode(shared.text)
 			local legacy = options.LegacyConfigs
 			if type(legacy) == "table" and document.Hub == legacy.Hub and document.UniverseId == nil then
 				document.Hub, document.UniverseId = identity, universeId

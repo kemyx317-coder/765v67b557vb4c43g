@@ -1046,7 +1046,7 @@ do
 			-- the same message again, while its card is still up, counts on that card
 			local key = tostring(config.Title or self.title) .. "\0" .. tostring(config.Content or "")
 			for _, open in ipairs(live) do
-				if open.key == key then
+				if open.key == key and not config.Action then
 					open.count += 1
 					open.countLabel.Text = "x" .. open.count
 					open.countLabel.Visible = true
@@ -1100,6 +1100,25 @@ do
 				LayoutOrder = 2,
 				Theme = { TextColor3 = "Text" },
 			}, card)
+			local notice
+			if config.Action then
+				local act = X.round(
+					X.make("TextButton", {
+						Name = "NoticeAction",
+						Text = config.Action.Title,
+						TextSize = 12,
+						Weight = Enum.FontWeight.Medium,
+						Size = UDim2.fromOffset(72, 24),
+						LayoutOrder = 3,
+						Theme = { BackgroundColor3 = "Element", TextColor3 = "Accent" },
+					}, card),
+					6
+				)
+				act.Activated:Connect(function()
+					notice:Close()
+					X.call(config.Action.Title, config.Action.Callback)
+				end)
+			end
 			-- arrives with a short pop and fade instead of appearing all at once
 			local arrival = card.BackgroundTransparency
 			X.pop(X.make("UIScale", { Scale = 1 }, card), 0.9, 1, 0.34, Enum.EasingStyle.Back)
@@ -1107,7 +1126,7 @@ do
 				card.BackgroundTransparency = 1
 				X.tween(card, 0.22, { BackgroundTransparency = arrival })
 			end
-			local notice = { key = key, count = 1, countLabel = countLabel, closeAt = os.clock() + duration }
+			notice = { key = key, count = 1, countLabel = countLabel, closeAt = os.clock() + duration }
 			function notice:Close()
 				local index = table.find(live, notice)
 				if index then
@@ -1627,6 +1646,11 @@ do
 		task.delay(0.05, function()
 			if self.scope.dead or not entry.row.Parent then
 				return
+			end
+			-- found by search while another setting hides it
+			entry.row.Visible = true
+			if section.hiddenByRule then
+				section.Root.Visible = true
 			end
 			local page = section:GetScroller()
 			local offset = (entry.row.AbsolutePosition.Y - page.AbsolutePosition.Y) / self.scale

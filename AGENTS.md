@@ -62,6 +62,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 | Dropdown | `AddDropdown(id, { Title, Values, Default, Multi, Searchable, Display, AllowNull, Retain })`; `:SetValues(list)` |
 | Range slider, player picker | `AddRangeSlider(id, { Title, Min, Max, Default = { low, high }, Suffix })`; `AddPlayerPicker(id, { Title, Multi, IncludeSelf })` with `:GetPlayer()` |
 | Card tabs, live list | `AddTabs({ "Aim", "Checks" })`; `AddList({ Title, Rows, Max, Empty })` with `:Set`, `:Add`, `:Clear` |
+| Hide unused, reset | `Exorion:ShowWhen(ids, "Fly")` or `(ids, { Mode = "Glide" })`; `option:Reset()`, `:IsChanged()`; `window:OfferUndo(message, fn)` |
 | Input | `AddInput(id, { Title, Placeholder, MaxLength, Numeric })` |
 | Keybind | `AddKeybind(id, { Title, Default, Pressed })` |
 | Color picker | `AddColorpicker(id, { Title, Default })` |
@@ -128,6 +129,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/20_cards.luau` | Tabs' pages and sections (cards). |
 | `src/30_controls.luau` | The basic elements, banners included. |
 | `src/31_more_controls.luau` | Range slider, player picker, card tabs, live list. |
+| `src/32_option_tools.luau` | Defaults, changed dots, reset menu, undo and `ShowWhen`. |
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
 | `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
 | `src/45_sounds.luau` | UI sounds (`X.playSound(window, "click" or "tick")`), downloaded from `assets/sounds/`. |

@@ -152,6 +152,7 @@ do
 			end
 			self.Value = clean
 			display(clean)
+			library:_optionMoved(self)
 			if not silent then
 				X.call(tostring(id), self.Callback, clean)
 				for _, listener in ipairs(table.clone(self.listeners)) do
@@ -206,6 +207,7 @@ do
 			tab = section.tab,
 			window = window,
 			title = section.title,
+			Card = section.Card or section.Root, -- the card this belongs to
 			Container = body,
 			count = 0,
 			popout = true,
@@ -268,7 +270,9 @@ do
 		self.window:TrackTouch(frame, function(touch)
 			frame.Size = UDim2.new(1, 0, 0, touch or 28)
 		end)
-		return button(self, frame, config)
+		local handle = button(self, frame, config)
+		handle.Frame = frame
+		return handle
 	end
 
 	function Section:AddButtonPair(left, right)

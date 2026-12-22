@@ -47,6 +47,10 @@ Device-only choices (such as the webhook address and its options, UI scale and t
 
 A damaged config falls back to its backup. A damaged preferences file is reported and left untouched.
 
+## Sharing
+
+**Copy code** in Settings makes one short line that starts with `EXO1.` and holds only the settings that differ from their defaults. It leaves out running features, the theme and menu, player names, and web addresses such as a webhook. **Import code** checks the line first (cut off, another panel, another game), asks, and can be undone. Settings the code does not name go back to their defaults, so both users end up with the same setup. Longer codes copied from versions before 2.11.0 still work.
+
 ## From code
 
 ```lua

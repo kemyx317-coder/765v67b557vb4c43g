@@ -109,9 +109,16 @@ do
 			files,
 			"Load",
 			function()
+				local undo = configs.snapshot()
 				local skipped, name = configs.load(typed, false)
 				refresh(name)
-				notify("Loaded " .. name .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."))
+				window:OfferUndo(
+					"Loaded " .. name .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."),
+					function()
+						undo()
+						refresh()
+					end
+				)
 			end,
 			"Delete",
 			function()
@@ -196,7 +203,9 @@ do
 		end)
 		files:AddDivider("share")
 		button(files, "Copy code", function()
-			share(configs.export())
+			local code, count = configs.code()
+			assert(count > 0, "every setting is still at its default, there is nothing to share")
+			share(code)
 		end)
 		files:AddInput("ConfigImport", {
 			Title = "Shared config",
@@ -208,9 +217,39 @@ do
 			end,
 		})
 		button(files, "Import code", function()
-			local skipped = configs.import(pasted)
-			refresh()
-			notify("Imported" .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."))
+			local code = pasted
+			local shared = configs.readCode(code)
+			confirm(
+				"Import config",
+				(
+					shared.count
+						and "This changes your settings to the " .. shared.count .. " in the code"
+					or "This changes your settings"
+				) .. ". Features that are off stay off. You can undo it.",
+				function()
+					local undo = configs.snapshot()
+					local skipped = configs.import(code)
+					refresh()
+					window:OfferUndo(
+						"Imported" .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."),
+						function()
+							undo()
+							refresh()
+						end
+					)
+				end
+			)
+		end)
+		button(files, "Reset all settings", function()
+			local count = #window:ChangedSettings()
+			assert(count > 0, "every setting is already at its default")
+			confirm(
+				"Reset all settings",
+				("Put %d changed settings back to their defaults? You can undo it."):format(count),
+				function()
+					window:ResetSettings()
+				end
+			)
 		end)
 		if not configs.persistent then
 			files:AddParagraph({ Content = "No file access: configs last for this session only." })
@@ -343,6 +382,14 @@ do
 				window:RefreshOverlays()
 			end
 		end, "They come back when you close the menu", privacy)
+		toggle("ExorionHideUnused", "Hide unused settings", true, function(value)
+			window.hideUnused = value
+			window:RefreshShown()
+		end, "A setting shows only while the switch or mode it belongs to is on")
+		toggle("ExorionMarkChanged", "Mark changed settings", true, function(value)
+			window.markChanged = value
+			window:RefreshMarks()
+		end, "A dot beside every setting you changed. Right-click it (or hold it on a phone) to reset")
 		button(menu, "Reset card layout", function()
 			for _, other in ipairs(window.tabs) do
 				other:ResetLayout()

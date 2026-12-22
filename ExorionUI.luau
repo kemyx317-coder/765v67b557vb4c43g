@@ -1943,7 +1943,7 @@ end
 local duration = config.Duration or 4
 local key = tostring(config.Title or self.title) .. "\0" .. tostring(config.Content or "")
 for _, open in ipairs(live) do
-if open.key == key then
+if open.key == key and not config.Action then
 open.count += 1
 open.countLabel.Text = "x" .. open.count
 open.countLabel.Visible = true
@@ -1996,13 +1996,32 @@ Size = UDim2.new(1, 0, 0, 15),
 LayoutOrder = 2,
 Theme = { TextColor3 = "Text" },
 }, card)
+local notice
+if config.Action then
+local act = X.round(
+X.make("TextButton", {
+Name = "NoticeAction",
+Text = config.Action.Title,
+TextSize = 12,
+Weight = Enum.FontWeight.Medium,
+Size = UDim2.fromOffset(72, 24),
+LayoutOrder = 3,
+Theme = { BackgroundColor3 = "Element", TextColor3 = "Accent" },
+}, card),
+6
+)
+act.Activated:Connect(function()
+notice:Close()
+X.call(config.Action.Title, config.Action.Callback)
+end)
+end
 local arrival = card.BackgroundTransparency
 X.pop(X.make("UIScale", { Scale = 1 }, card), 0.9, 1, 0.34, Enum.EasingStyle.Back)
 if not X.instant then
 card.BackgroundTransparency = 1
 X.tween(card, 0.22, { BackgroundTransparency = arrival })
 end
-local notice = { key = key, count = 1, countLabel = countLabel, closeAt = os.clock() + duration }
+notice = { key = key, count = 1, countLabel = countLabel, closeAt = os.clock() + duration }
 function notice:Close()
 local index = table.find(live, notice)
 if index then
@@ -2492,6 +2511,10 @@ section:SetCollapsed(false)
 task.delay(0.05, function()
 if self.scope.dead or not entry.row.Parent then
 return
+end
+entry.row.Visible = true
+if section.hiddenByRule then
+section.Root.Visible = true
 end
 local page = section:GetScroller()
 local offset = (entry.row.AbsolutePosition.Y - page.AbsolutePosition.Y) / self.scale
@@ -2987,6 +3010,7 @@ return false
 end
 self.Value = clean
 display(clean)
+library:_optionMoved(self)
 if not silent then
 X.call(tostring(id), self.Callback, clean)
 for _, listener in ipairs(table.clone(self.listeners)) do
@@ -3040,6 +3064,7 @@ local sub = setmetatable({
 tab = section.tab,
 window = window,
 title = section.title,
+Card = section.Card or section.Root, -- the card this belongs to
 Container = body,
 count = 0,
 popout = true,
@@ -3099,7 +3124,9 @@ local frame = row(self, 28, config.Title)
 self.window:TrackTouch(frame, function(touch)
 frame.Size = UDim2.new(1, 0, 0, touch or 28)
 end)
-return button(self, frame, config)
+local handle = button(self, frame, config)
+handle.Frame = frame
+return handle
 end
 function Section:AddButtonPair(left, right)
 local frame = row(self, 28, left.Title .. " " .. right.Title)
@@ -4437,6 +4464,7 @@ config.Image = function(name)
 return known[name] and X.headshot(known[name].UserId) or X.iconId("user")
 end
 local picker = self:AddDropdown(id, config)
+picker.Personal = true -- names of other people never go into a shared config code
 local function refresh(leaving)
 if window.library.Unloaded then
 return
@@ -4725,6 +4753,291 @@ frame:Destroy()
 end
 handle:Set(config.Items or {})
 return handle
+end
+end
+do
+local Section = X.Section
+local function copied(value)
+return type(value) == "table" and table.clone(value) or value
+end
+function X.same(a, b)
+if type(a) == "number" and type(b) == "number" then
+return math.abs(a - b) < 1e-6
+end
+if type(a) ~= "table" or type(b) ~= "table" then
+return a == b
+end
+for key, value in pairs(a) do
+if b[key] ~= value then
+return false
+end
+end
+for key in pairs(b) do
+if a[key] == nil then
+return false
+end
+end
+return true
+end
+local function cardOf(option)
+return option.Section.Card or option.Section.Root
+end
+local function track(option)
+local library = option.Section.window.library
+option.Default, option.HasDefault = copied(option.Value), true
+function option:IsChanged()
+return not X.same(self.Value, self.Default)
+end
+function option:Reset()
+return self:SetValue(copied(self.Default))
+end
+library:_optionMoved(option)
+return option
+end
+for _, name in ipairs({
+"AddToggle",
+"AddSlider",
+"AddDropdown",
+"AddInput",
+"AddKeybind",
+"AddColorpicker",
+"AddRangeSlider",
+}) do
+local make = Section[name]
+Section[name] = function(self, id, config)
+return track(make(self, id, config))
+end
+end
+function X.isSetting(option)
+local window = option.Section.window
+return option.HasDefault == true
+and option.Save
+and not option.Action
+and not option.Interface
+and not option.Local
+and not window.hostSaves
+end
+function X.isChanged(option)
+return X.isSetting(option) and option:IsChanged()
+end
+local function mark(option)
+local window = option.Section.window
+local on = window.markChanged ~= false and X.isChanged(option)
+local dot = option.changedDot
+if on and not dot then
+local toggle = option.Type == "Toggle"
+dot = X.round(
+X.make("Frame", {
+Name = "ChangedDot",
+AnchorPoint = Vector2.new(0.5, 0.5),
+Position = toggle and UDim2.new(0, -6, 0.5, 0) or UDim2.fromOffset(-6, 10),
+Size = UDim2.fromOffset(4, 4),
+Theme = { BackgroundColor3 = "Accent" },
+}, option.Frame),
+2
+)
+option.changedDot = dot
+end
+if dot then
+dot.Visible = on
+end
+end
+local function holds(library, condition)
+if type(condition) == "function" then
+local ok, result = pcall(condition)
+return not ok or result == true
+end
+for id, wanted in pairs(condition) do
+local option = library.Options[id]
+if option then
+local value, met = option.Value, false
+for _, choice in ipairs(type(wanted) == "table" and wanted or { wanted }) do
+if type(value) == "table" then
+met = met or value[choice] == true
+else
+met = met or value == choice
+end
+end
+if not met then
+return false
+end
+end
+end
+return true
+end
+local function show(library, rule)
+local window = library.Window
+local visible = window == nil or window.hideUnused == false or holds(library, rule.condition)
+for _, target in ipairs(rule.targets) do
+local handle = type(target) == "table" and target or library.Options[target]
+local frame = handle and (handle.Frame or handle.Root)
+if frame and frame.Visible ~= visible then
+frame.Visible = visible
+end
+if handle and handle.tab then
+handle.hiddenByRule = not visible -- a whole card
+end
+end
+end
+function X.optionTools(library, window, options)
+window.hostSaves = options.HostSavesSettings == true
+library.showRules = {}
+function library:ShowWhen(targets, condition)
+local list = targets
+if type(targets) ~= "table" or targets.Frame or targets.Root then
+list = { targets }
+end
+if type(condition) == "string" then
+condition = { [condition] = true }
+end
+assert(type(condition) == "table" or type(condition) == "function", "ShowWhen needs a condition")
+local rule = { targets = list, condition = condition }
+table.insert(self.showRules, rule)
+show(self, rule)
+end
+function window:RefreshShown()
+for _, rule in ipairs(library.showRules) do
+show(library, rule)
+end
+end
+function window:RefreshMarks()
+for _, id in ipairs(library.order) do
+mark(library.Options[id])
+end
+end
+function window:OfferUndo(message, undo)
+return self:Notify({
+Title = self.title,
+Content = message,
+Duration = 10,
+Action = { Title = "Undo", Callback = undo },
+})
+end
+local function reset(list, message)
+local before = {}
+for _, option in ipairs(list) do
+table.insert(before, { option = option, value = copied(option.Value) })
+option:Reset()
+end
+window:OfferUndo(message, function()
+for _, entry in ipairs(before) do
+if library.Options[entry.option.Id] == entry.option then
+entry.option:SetValue(entry.value)
+end
+end
+end)
+end
+local function changedIn(card)
+local list = {}
+for _, id in ipairs(library.order) do
+local option = library.Options[id]
+if (card == nil or cardOf(option) == card) and X.isChanged(option) then
+table.insert(list, option)
+end
+end
+return list
+end
+function window:ChangedSettings()
+return changedIn(nil)
+end
+function window:ResetSettings()
+local list = changedIn(nil)
+if #list > 0 then
+reset(list, #list == 1 and "1 setting reset." or #list .. " settings reset.")
+end
+return #list
+end
+local function wording(value)
+if type(value) == "boolean" then
+return value and "on" or "off"
+elseif type(value) == "number" then
+return tostring(value)
+elseif type(value) == "string" and value ~= "" and #value <= 18 then
+return value
+end
+return "default"
+end
+local menu, choice, picked
+local function offer(anchor, text, action)
+if not menu then
+menu = X.popupFrame(window, 190, 32)
+menu.Name = "ResetMenu"
+choice = X.make("TextButton", {
+Name = "Reset",
+BackgroundTransparency = 1,
+TextTruncate = Enum.TextTruncate.AtEnd,
+Size = UDim2.fromScale(1, 1),
+Weight = Enum.FontWeight.Medium,
+Theme = { TextColor3 = "Text" },
+}, menu)
+window.scope:Connect(choice.Activated, function()
+window:ClosePopup(menu)
+X.playSound(window, "click")
+picked()
+end)
+end
+choice.Text, picked = text, action
+window:OpenPopup(anchor, menu, { width = 190 })
+end
+local function inside(object, point)
+local at, size = object.AbsolutePosition, object.AbsoluteSize
+return point.X >= at.X and point.X < at.X + size.X and point.Y >= at.Y and point.Y < at.Y + size.Y
+end
+function window:ResetMenuAt(point)
+if not self.root.Visible or self.modal or not inside(self.root, point) then
+return false
+end
+for _, id in ipairs(library.order) do
+local option = library.Options[id]
+local popout = option.Section.popout == true
+if
+X.isChanged(option)
+and (popout or #self.popups == 0)
+and X.shown(option.Frame)
+and inside(option.Frame, point)
+then
+offer(option.Frame, "Reset to " .. wording(option.Default), function()
+reset({ option }, option.Title .. " reset.")
+end)
+return true
+end
+end
+for _, section in ipairs(#self.popups == 0 and self.sections or {}) do
+local header = section.Root:FindFirstChild("Header")
+if header and X.shown(header) and inside(header, point) then
+local list = changedIn(section.Root)
+if #list > 0 then
+offer(header, ("Reset card (%d changed)"):format(#list), function()
+reset(list, section.title .. " reset.")
+end)
+end
+return #list > 0
+end
+end
+return false
+end
+window.scope:Connect(X.Input.InputBegan, function(input)
+if input.UserInputType == Enum.UserInputType.MouseButton2 then
+window:ResetMenuAt(input.Position)
+end
+end)
+if X.Input.TouchLongPress then
+window.scope:Connect(X.Input.TouchLongPress, function(points, state)
+if state == Enum.UserInputState.Begin and points[1] then
+window:ResetMenuAt(points[1])
+end
+end)
+end
+end
+function X.optionMoved(library, option)
+if option.HasDefault then
+mark(option)
+end
+for _, rule in ipairs(library.showRules or {}) do
+if type(rule.condition) == "function" or rule.condition[option.Id] ~= nil then
+show(library, rule)
+end
+end
 end
 end
 do
@@ -7475,6 +7788,41 @@ end,
 folder = function() end,
 }
 end
+local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local PREFIX = "EXO1."
+local function pack64(text)
+local out = {}
+for index = 1, #text, 3 do
+local a, b, c = text:byte(index, index + 2)
+local bits = a * 65536 + (b or 0) * 256 + (c or 0)
+for place = 3, (c and 0) or (b and 1) or 2, -1 do
+local at = bits // 64 ^ place % 64 + 1
+table.insert(out, ALPHABET:sub(at, at))
+end
+end
+return table.concat(out)
+end
+local function unpack64(code)
+local out, bits, held = {}, 0, 0
+for index = 1, #code do
+local value = ALPHABET:find(code:sub(index, index), 1, true)
+assert(value, "that code has characters that do not belong in it")
+bits, held = bits * 64 + value - 1, held + 6
+if held >= 8 then
+held -= 8
+table.insert(out, string.char(bits // 2 ^ held))
+bits %= 2 ^ held
+end
+end
+return table.concat(out)
+end
+local function checksum(text)
+local sum = 7
+for index = 1, #text do
+sum = (sum * 31 + text:byte(index)) % 1679616
+end
+return ("%06x"):format(sum)
+end
 function X.configs(library, window, options)
 local storage = options.Storage or fileStorage()
 local base = options.Folder or "ExorionPanel"
@@ -7743,6 +8091,70 @@ self.loaded = valid
 self.writeStartup({ Last = valid })
 return valid
 end
+function self.code()
+local settings, count = {}, 0
+for _, id in ipairs(library.order) do
+local option = library.Options[id]
+if
+option.Save
+and KINDS[option.Type]
+and option.Value ~= nil
+and not (option.Action or option.Local or option.Interface or option.Personal)
+and not (type(option.Value) == "string" and option.Value:lower():find("://", 1, true))
+and (window.hostSaves or not option.HasDefault or option:IsChanged())
+then
+settings[id] = pack(option)
+count += 1
+end
+end
+local body = encode({ h = identity, u = universeId, n = window.title, s = settings })
+return PREFIX .. checksum(body) .. "." .. pack64(body), count
+end
+function self.readCode(text)
+text = tostring(text or ""):match("^[%s`]*(.-)[%s`]*$")
+assert(text ~= "", "paste a code first")
+if text:sub(1, #PREFIX) ~= PREFIX then
+assert(text:sub(1, 1) == "{", "that is not a config code")
+return { text = text }
+end
+assert(#text <= MAX_BYTES, "that code is too large")
+local check, packed = text:sub(#PREFIX + 1):gsub("%s", ""):match("^(%x+)%.(.+)$")
+assert(check, "that code is not complete; copy all of it")
+local body = unpack64(packed)
+assert(checksum(body) == check, "that code is not complete; copy all of it")
+local document = decode(body)
+assert(type(document.s) == "table", "that is not a config code")
+assert(document.h == identity, "that code is for another panel")
+assert(document.u == universeId, "that code is for another game")
+local count = 0
+for _ in pairs(document.s) do
+count += 1
+end
+return { settings = document.s, count = count, short = true }
+end
+function self.snapshot()
+local values = collect(false)
+local loaded, partial = self.loaded, self.partial
+return function()
+local moved = {}
+for id, option in pairs(library.Options) do
+if option.Save and KINDS[option.Type] and not option.Local then
+local now = option.Value ~= nil and pack(option) or nil
+if not X.same(now, values[id]) then
+moved[id] = values[id]
+if values[id] == nil or (option.Action and values[id] == false) then
+option:SetValue(values[id])
+end
+end
+end
+end
+guarded(function()
+return apply(moved, true, false)
+end)
+self.loaded, self.partial = loaded, partial
+library:_changed()
+end
+end
 local function settingsOf(document)
 assert(
 document.Hub == identity
@@ -7768,7 +8180,28 @@ self.writeStartup({ Last = valid })
 return skipped, valid
 end
 function self.import(text)
-local document = decode(text)
+local shared = self.readCode(text)
+if shared.short then
+self.loaded = nil
+return guarded(function()
+for _, id in ipairs(table.clone(library.order)) do
+local option = library.Options[id]
+if
+option
+and shared.settings[id] == nil
+and not option.Personal
+and X.isChanged(option)
+then
+local value = option.Value
+if not (type(value) == "string" and value:lower():find("://", 1, true)) then
+option:Reset()
+end
+end
+end
+return apply(shared.settings, true, false)
+end)
+end
+local document = decode(shared.text)
 local legacy = options.LegacyConfigs
 if type(legacy) == "table" and document.Hub == legacy.Hub and document.UniverseId == nil then
 document.Hub, document.UniverseId = identity, universeId
@@ -8499,9 +8932,16 @@ pair(
 files,
 "Load",
 function()
+local undo = configs.snapshot()
 local skipped, name = configs.load(typed, false)
 refresh(name)
-notify("Loaded " .. name .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."))
+window:OfferUndo(
+"Loaded " .. name .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."),
+function()
+undo()
+refresh()
+end
+)
 end,
 "Delete",
 function()
@@ -8586,7 +9026,9 @@ refresh()
 end)
 files:AddDivider("share")
 button(files, "Copy code", function()
-share(configs.export())
+local code, count = configs.code()
+assert(count > 0, "every setting is still at its default, there is nothing to share")
+share(code)
 end)
 files:AddInput("ConfigImport", {
 Title = "Shared config",
@@ -8598,9 +9040,39 @@ pasted = value
 end,
 })
 button(files, "Import code", function()
-local skipped = configs.import(pasted)
+local code = pasted
+local shared = configs.readCode(code)
+confirm(
+"Import config",
+(
+shared.count
+and "This changes your settings to the " .. shared.count .. " in the code"
+or "This changes your settings"
+) .. ". Features that are off stay off. You can undo it.",
+function()
+local undo = configs.snapshot()
+local skipped = configs.import(code)
 refresh()
-notify("Imported" .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."))
+window:OfferUndo(
+"Imported" .. (skipped > 0 and (" (" .. skipped .. " skipped).") or "."),
+function()
+undo()
+refresh()
+end
+)
+end
+)
+end)
+button(files, "Reset all settings", function()
+local count = #window:ChangedSettings()
+assert(count > 0, "every setting is already at its default")
+confirm(
+"Reset all settings",
+("Put %d changed settings back to their defaults? You can undo it."):format(count),
+function()
+window:ResetSettings()
+end
+)
 end)
 if not configs.persistent then
 files:AddParagraph({ Content = "No file access: configs last for this session only." })
@@ -8729,6 +9201,14 @@ if window.ready then
 window:RefreshOverlays()
 end
 end, "They come back when you close the menu", privacy)
+toggle("ExorionHideUnused", "Hide unused settings", true, function(value)
+window.hideUnused = value
+window:RefreshShown()
+end, "A setting shows only while the switch or mode it belongs to is on")
+toggle("ExorionMarkChanged", "Mark changed settings", true, function(value)
+window.markChanged = value
+window:RefreshMarks()
+end, "A dot beside every setting you changed. Right-click it (or hold it on a phone) to reset")
 button(menu, "Reset card layout", function()
 for _, other in ipairs(window.tabs) do
 other:ResetLayout()
@@ -11798,7 +12278,7 @@ end
 end
 end
 do
-Exorion.Version = "2.10.0"
+Exorion.Version = "2.11.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}
@@ -11840,6 +12320,7 @@ window.effects.addGlass(window.restore, 14, 0.12)
 X.dashboard(window)
 X.island(self, window)
 X.keyList(self, window)
+X.optionTools(self, window, options)
 self.request = options.Request
 self.Streamer = false
 window.recap = X.recap(self, window)
@@ -11933,6 +12414,9 @@ if self.envKey and getgenv()[self.envKey] == self then
 getgenv()[self.envKey] = nil
 end
 error(result, 0)
+end
+function Exorion:_optionMoved(option)
+X.optionMoved(self, option)
 end
 function Exorion:_changed()
 local window = self.Window

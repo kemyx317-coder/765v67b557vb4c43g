@@ -189,6 +189,7 @@ do
 			return known[name] and X.headshot(known[name].UserId) or X.iconId("user")
 		end
 		local picker = self:AddDropdown(id, config)
+		picker.Personal = true -- names of other people never go into a shared config code
 		local function refresh(leaving)
 			if window.library.Unloaded then
 				return

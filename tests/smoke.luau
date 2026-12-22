@@ -1441,7 +1441,7 @@ check(
 	"overwrite did not keep a backup"
 )
 click("Copy code")
-check(clipboard and serde.decode("json", clipboard).Hub == "ExorionPanel", "copy code failed")
+check(clipboard and clipboard:sub(1, 5) == "EXO1." and not clipboard:find("%s"), "copy code failed")
 set("DemoRun", false)
 library.Options.ConfigImport:SetValue(serde.encode("json", {
 	Hub = "ExorionPanel",
@@ -1450,6 +1450,7 @@ library.Options.ConfigImport:SetValue(serde.encode("json", {
 	Settings = { DemoRun = true, CardOpacity = -5, DemoAmount = "bad" },
 }))
 click("Import code")
+click("Confirm")
 check(
 	value("DemoRun") == false and value("CardOpacity") == 65 and value("DemoAmount") == 60,
 	"import started an action or accepted bad values"

@@ -119,6 +119,30 @@ drops:Clear()
 
 An item is a string or `{ Title, Detail, Image or Icon or Player, Color }`; `Color` is a theme slot. `Callback` runs when a row is clicked.
 
+## Hide what is not in use
+
+A setting that only matters while something else is on can hide until then, so cards stay short.
+
+```lua
+Exorion:ShowWhen("FlySpeed", "Fly") -- shown while the switch "Fly" is on
+Exorion:ShowWhen({ "GlideSpeed", "GlideHeight" }, { Mode = "Glide" })
+Exorion:ShowWhen("Range", { Mode = { "Walk", "Glide" }, Fly = false }) -- every line must hold
+Exorion:ShowWhen(section, "Fly") -- a whole card
+```
+
+The first value is a control id, a handle, a section, or a list of ids and handles. A function that returns true or false works as a condition too. Values are kept and saved while a control is hidden, and search still finds it. Users can show everything with **Settings → Menu → Hide unused settings**. Only hide what truly does nothing: check that no other feature reads the value.
+
+## Defaults, reset and undo
+
+Every control remembers its default. A dot marks a setting the user changed; right-clicking it (a long press on a phone) offers **Reset to …**, a card's header resets the whole card, and both can be undone. Running features (`Action = true`) and controls with `Save = false` are left out.
+
+```lua
+option:IsChanged()
+option:Reset()
+window:ResetSettings() -- all of them, with an Undo message
+window:OfferUndo("Presets applied.", function() end) -- your own undo
+```
+
 ## Input
 
 ```lua

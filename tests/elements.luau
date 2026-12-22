@@ -260,6 +260,128 @@ do
 	assert(window.brandImage.Image:find("aperture-Mint", 1, true), "the theme's logo did not arrive")
 end
 
+-- ---- hide unused settings, changed dots, reset and undo, config codes ----
+do
+	local card = tab:AddSection({ Title = "Tools", Column = 2 })
+	local fly = card:AddToggle("T_Fly", { Title = "Fly" })
+	local speed = card:AddSlider("T_Speed", { Title = "Fly speed", Min = 10, Max = 200, Default = 70 })
+	local mode = card:AddDropdown("T_Mode", { Title = "Mode", Values = { "Walk", "Glide", "Teleport" }, Default = "Walk" })
+	local glide = card:AddSlider("T_Glide", { Title = "Glide speed", Min = 10, Max = 200, Default = 50 })
+	local press = card:AddButton({ Title = "Land now", Callback = function() end })
+	local hook = card:AddInput("T_Hook", { Title = "Webhook" })
+	local run = card:AddToggle("T_Run", { Title = "Run", Action = true })
+	local mate = card:AddPlayerPicker("T_Mate", { Title = "Mates", Multi = true, Save = true })
+
+	-- hiding
+	library:ShowWhen({ "T_Speed", press }, "T_Fly")
+	library:ShowWhen("T_Glide", { T_Mode = { "Glide", "Teleport" } })
+	assert(not speed.Frame.Visible and not press.Frame.Visible and not glide.Frame.Visible, "unused settings show")
+	fly:SetValue(true)
+	mode:SetValue("Glide")
+	assert(speed.Frame.Visible and press.Frame.Visible and glide.Frame.Visible, "used settings stay hidden")
+	mode:SetValue("Walk", true)
+	assert(not glide.Frame.Visible, "a silent change is ignored")
+	library.Options.ExorionHideUnused:SetValue(false)
+	assert(glide.Frame.Visible, "the switch in Settings does not show everything")
+	library.Options.ExorionHideUnused:SetValue(true)
+	assert(not glide.Frame.Visible, "the switch in Settings does not hide again")
+	assert(not pcall(library.ShowWhen, library, "T_Speed", 5), "a bad condition was accepted")
+	library:ShowWhen("T_NotHere", "T_AlsoNot")
+	local whole = tab:AddSection({ Title = "Only while flying", Column = 2 })
+	library:ShowWhen(whole, "T_Fly")
+	assert(whole.Root.Visible, "a whole card is hidden while it is used")
+	fly:SetValue(false)
+	assert(not whole.Root.Visible, "a whole card stays while it is unused")
+	fly:SetValue(true)
+
+	-- dots
+	local function dot(option)
+		local found = option.Frame:FindFirstChild("ChangedDot")
+		return found ~= nil and found.Visible
+	end
+	assert(dot(fly) and not dot(speed), "the dot does not follow a change")
+	fly:SetValue(false)
+	assert(not dot(fly), "the dot stays at the default")
+	run:SetValue(true)
+	assert(not dot(run) and not run.Frame:FindFirstChild("ChangedDot"), "a running feature is marked as a changed setting")
+	run:SetValue(false)
+	assert(not library.Options.ThemeColor.Frame:FindFirstChild("ChangedDot"), "the interface's own settings are marked")
+
+	-- the menu: right place, right text, and undo
+	local input = game:GetService("UserInputService")
+	local function rightClick(x, y)
+		input.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton2, Position = Vector3.new(x, y, 0) })
+	end
+	local function notice()
+		local actions = {}
+		for _, object in ipairs(window.noticeLayer:GetDescendants()) do
+			if object.Name == "NoticeAction" then
+				table.insert(actions, object)
+			end
+		end
+		return actions[#actions]
+	end
+	window:SelectTab(tab)
+	window.root.AbsolutePosition, window.root.AbsoluteSize = Vector2.new(0, 0), Vector2.new(900, 600)
+	for _, id in ipairs(library.order) do
+		local frame = library.Options[id].Frame
+		frame.AbsolutePosition, frame.AbsoluteSize = Vector2.new(5000, 5000), Vector2.new(10, 10)
+	end
+	fly:SetValue(true)
+	speed.Frame.AbsolutePosition, speed.Frame.AbsoluteSize = Vector2.new(100, 100), Vector2.new(200, 40)
+	rightClick(150, 120)
+	assert(#window.popups == 0, "a setting at its default offers a reset")
+	speed:SetValue(120)
+	rightClick(150, 120)
+	local menu = window.popups[#window.popups]
+	assert(menu and menu.frame.Name == "ResetMenu", "right click opens no reset")
+	local choice = find(menu.frame, "Reset")
+	assert(choice.Text == "Reset to 70", "reset wording: " .. tostring(choice.Text))
+	choice.Activated:Fire()
+	assert(speed.Value == 70 and #window.popups == 0, "reset did not work")
+	notice().Activated:Fire()
+	assert(speed.Value == 120, "undo did not bring the value back")
+	fly:SetValue(false)
+	rightClick(150, 120)
+	assert(#window.popups == 0, "a hidden setting offers a reset")
+
+	-- codes: only what changed, never features, addresses or people
+	speed:SetValue(120)
+	hook:SetValue("https://discord.com/api/webhooks/1/secret")
+	mate:SetValue({ ann01 = true })
+	run:SetValue(true)
+	mode:SetValue("Glide")
+	local code, count = window.configs.code()
+	local shared = window.configs.readCode("  `" .. code .. "`\n")
+	assert(shared.count == count and shared.settings.T_Speed == 120 and shared.settings.T_Mode == "Glide", "code content")
+	assert(shared.settings.T_Glide == nil, "a setting at its default is in the code")
+	assert(shared.settings.T_Run == nil and shared.settings.ThemeColor == nil, "a feature or the theme is in the code")
+	assert(shared.settings.T_Hook == nil and shared.settings.T_Mate == nil, "a webhook or a player name is in the code")
+	assert(not pcall(window.configs.readCode, code:sub(1, #code - 3)), "a cut code was accepted")
+	assert(not pcall(window.configs.readCode, "hello") and not pcall(window.configs.readCode, ""), "nonsense was accepted")
+	-- somebody else's settings: theirs come in, what they left alone goes to its default
+	run:SetValue(false)
+	speed:SetValue(33)
+	mode:SetValue("Walk")
+	glide:SetValue(99)
+	local undo = window.configs.snapshot()
+	assert(window.configs.import(code) == 0, "import skipped something")
+	assert(speed.Value == 120 and mode.Value == "Glide" and glide.Value == 50, "import result")
+	assert(run.Value == false, "import started a feature")
+	assert(hook.Value ~= "" and mate.Value.ann01, "import dropped a webhook or a friend")
+	run:SetValue(true)
+	undo()
+	assert(speed.Value == 33 and mode.Value == "Walk" and glide.Value == 99, "undo after import")
+	assert(run.Value == false, "undo left a feature running that was off")
+
+	-- everything back to default, and back again
+	local changed = #window:ChangedSettings()
+	assert(changed >= 4 and window:ResetSettings() == changed, "reset all count")
+	assert(#window:ChangedSettings() == 0 and speed.Value == 70 and glide.Value == 50, "reset all")
+	notice().Activated:Fire()
+	assert(speed.Value == 33 and #window:ChangedSettings() == changed, "undo after reset all")
+end
+
 assert(#library.Errors == 0, "errors: " .. tostring(library.Errors[1] and library.Errors[1].message))
 library:Destroy()
 
