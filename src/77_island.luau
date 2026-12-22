@@ -136,6 +136,8 @@ do
 		-- a hairline edge; it takes the accent only for a moment when a feature changes
 		local edge = X.stroke(holder, "Outline", 0.35)
 		window.effects.addGlass(holder, PILL / 2, 0.1)
+		window.borders.Attach(holder, PILL / 2)
+		self.holder = holder
 		local scaler = X.make("UIScale", {}, holder)
 
 		local function text(parent, properties)

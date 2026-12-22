@@ -8,6 +8,14 @@ Users can **try** a theme and then apply or cancel it, edit every color, add gra
 
 **Element glow** (off by default) adds a soft accent glow behind switched-on toggles and slider fills and knobs (never on cards, tabs, buttons or fields). **Window glow** lights the window's outline.
 
+**Border** draws the edge of the menu, the island and pulled-out cards: **Flow** (a light travels around), **Alive** (glows while a feature runs), **Frost** or **None**. A panel picks the first choice for new users with `CreateWindow({ Border = "Flow" })`.
+
+## Pet
+
+**Settings > Menu > Pet** puts a **Slime** (in the theme's colour) or a **Ghost** on the top edge of the menu; while the menu is hidden it sits beside the island. It sleeps while nothing runs, moves while a feature does, and cheers when a feature starts or when you click it.
+
+Make it cheer at good news with `window:Notify({ Title = "Rare fruit", Content = name, Good = true })`, or `window.pet.Cheer()`. `CreateWindow({ Pet = "Slime" })` picks one for new users.
+
 Turn on **Liquid Glass** in **Settings → Theme** for translucent surfaces, soft reflections and theme-colored edges. It works with every preset. **Glass blur** (on by default) blurs the game view while the window is open; turn it off to keep the game sharp. Turning it off restores the normal surface look and your saved opacity settings.
 
 The built-in Aperture logo switches with the active or previewed preset. The 14 transparent PNGs are in `assets/aperture/`. Only the Exorion one travels inside the library; the others are downloaded once, when their theme is first used. Every window shows the theme's logo unless you pass a fixed `Logo` to `CreateWindow`. If local logo assets are unavailable, the existing letter or UI glyph is shown. To regenerate the PNGs after editing the preset colors, run `python tools/render_aperture.py` with Pillow installed.

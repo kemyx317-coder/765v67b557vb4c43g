@@ -35,7 +35,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 | `Exorion:CreateWindow({ Title, Version, Folder, ToggleKey, Size, Logo, Footer, Home, HomeName, HomeDetail, HomeBanner, DiscordBanner, Settings, ... })` | Every option is optional. `Folder` must be unique per panel. Hooks such as `OnUnload`, `OnPauseAll`, `Dashboard`, `Actions`, `Storage` are in [docs/hooks.md](docs/hooks.md). |
 | `window:AddTab({ Title, Icon, Group })` | `Group` is the sidebar heading (default `"Main"`). Icon names: [docs/tabs-and-sections.md](docs/tabs-and-sections.md). |
 | `window:Start()` | Once, last. |
-| `window:Notify({ Title, Content, Duration })` | Toast (4 s default). Repeats of the same message stack as "x2", "x3". |
+| `window:Notify({ Title, Content, Duration, Good })` | Toast (4 s default). `Good = true` makes the pet cheer. Repeats of the same message stack as "x2", "x3". |
 | `window:Dialog({ Title, Content, Buttons = { { Title, Callback } } })` | Modal; the last button is highlighted. |
 | `window:SetVisible(bool)`, `window:Toggle()`, `window:SelectTab(tabOrIndex)` | Menu control. |
 | `window.commands:Open(text)` | The command bar (Ctrl+K). It finds every element by itself; give buttons and settings clear titles. |
@@ -119,7 +119,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 - Add a test in `tests/smoke.luau` (or the matching test file) for every behaviour you change.
 - Anything new that has a visible surface joins Liquid Glass: `window.effects.addGlass(frame, radius, see)` for panels and popups, `window.effects.addGlassTile(frame)` for tiles. Put list layouts in an inner frame, since glass adds child frames.
 - Titles (window name, card titles, banner titles) use the display font: pass `Display = true` to `X.make` for any new title. Interactive controls call `X.playSound(window, name)`: `click` (buttons), `on` / `off` (switches), `tab`, `tick` (slider steps, list choices). `open`, `close` and `notice` play by themselves. Raise `VERSION` in `src/45_sounds.luau` when a sound file changes.
-- Motion stays calm: Quint or Sine easing, no bounce or overshoot, no looping motion except a live status light and the Discord banner on Home. Respect `X.instant` (Reduce UI motion) and `window.saver` (Performance saver).
+- Motion stays calm: Quint or Sine easing, no bounce or overshoot, no looping motion except a live status light, the Discord banner on Home and a border style or pet the user picked. Respect `X.instant` (Reduce UI motion) and `window.saver` (Performance saver).
 - Bump `Exorion.Version` in `src/80_library.luau` for every published change, and update `docs/` and this file when the API changes.
 
 | Path | What it is |
@@ -134,6 +134,8 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/33_pullouts.luau` | Cards pulled out of the menu (`window.pullouts`). |
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
 | `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
+| `src/41_borders.luau` | Border styles (`window.borders`). |
+| `src/42_pet.luau` | The pet (`window.pet`), drawn by `tools/render_pets.py`. |
 | `src/45_sounds.luau` | UI sounds (`X.playSound(window, name)`), downloaded from `assets/sounds/`; drawn by `tools/render_sounds.py`. |
 | `src/46_guard.luau` | Closes the panel when a script explorer or remote spy opens next to it. |
 | `src/48_*`, `49_*`, `50_dashboard.luau`, `69_dashboard_editor.luau` | Dashboard. |

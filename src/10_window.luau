@@ -1054,6 +1054,9 @@ do
 			if self.scope.dead then
 				return nil
 			end
+			if config.Good and self.pet then
+				self.pet.Cheer()
+			end
 			local duration = config.Duration or 4
 			-- the same message again, while its card is still up, counts on that card
 			local key = tostring(config.Title or self.title) .. "\0" .. tostring(config.Content or "")

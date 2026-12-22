@@ -438,6 +438,13 @@ do
 				window.keyList:SetEnabled(value)
 			end,
 		}))
+		menu:AddDropdown("ExorionPet", {
+			Title = "Pet",
+			Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
+			Values = X.PETS,
+			Default = table.find(X.PETS, options.Pet) and options.Pet or "None",
+			Callback = window.pet.Set,
+		})
 		localOnly(menu:AddToggle("CommandBar", {
 			Title = "Command bar",
 			Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
@@ -686,6 +693,13 @@ do
 				effects.refreshBlur()
 			end,
 		}))
+		theme:AddDropdown("ExorionBorder", {
+			Title = "Border",
+			Description = "The edge of the menu, the island and pulled-out cards. Alive glows while a feature runs.",
+			Values = X.BORDERS,
+			Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
+			Callback = window.borders.Set,
+		})
 		theme:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = false,

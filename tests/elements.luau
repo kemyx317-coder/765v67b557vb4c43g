@@ -296,16 +296,18 @@ do
 
 	-- dots
 	local function dot(option)
-		local found = option.Frame:FindFirstChild("ChangedDot")
+		local found = option.changedDot
 		return found ~= nil and found.Visible
 	end
 	assert(dot(fly) and not dot(speed), "the dot does not follow a change")
+	assert(fly.changedDot.Parent.Text == fly.Title, "the dot is not behind the name")
+	assert(fly.changedDot.Position.X.Offset > 0, "the dot hangs outside the card")
 	fly:SetValue(false)
 	assert(not dot(fly), "the dot stays at the default")
 	run:SetValue(true)
-	assert(not dot(run) and not run.Frame:FindFirstChild("ChangedDot"), "a running feature is marked as a changed setting")
+	assert(not dot(run) and not run.changedDot, "a running feature is marked as a changed setting")
 	run:SetValue(false)
-	assert(not library.Options.ThemeColor.Frame:FindFirstChild("ChangedDot"), "the interface's own settings are marked")
+	assert(not library.Options.ThemeColor.changedDot, "the interface's own settings are marked")
 
 	-- the menu: right place, right text, and undo
 	local input = game:GetService("UserInputService")
@@ -559,6 +561,96 @@ do
 	pull.Back(other)
 	window.gui.AbsoluteSize = Vector2.new(1920, 1080)
 	window:Fit()
+end
+
+-- ---- pet ----
+do
+	local pet = window.pet
+	local heartbeat = game:GetService("RunService").Heartbeat
+	local pick = library.Options.ExorionPet
+	local clock, now = os.clock, os.clock()
+	os = setmetatable({
+		clock = function()
+			return now
+		end,
+	}, { __index = os })
+	local function run(seconds)
+		for _ = 1, seconds * 30 do
+			now += 1 / 30
+			heartbeat:Fire(1 / 30)
+		end
+	end
+	local function find(root, name)
+		for _, object in ipairs(root:GetDescendants()) do
+			if object.Name == name then
+				return object
+			end
+		end
+	end
+	assert(pick and pick.Value == "None" and not find(window.gui, "Pet"), "a pet shows by default")
+	library:PauseAll()
+	pick:SetValue("Slime")
+	local slime = find(window.gui, "Pet")
+	assert(slime and pet.frame == 0, "the slime did not appear")
+	run(0.5)
+	assert(pet.frame == 5, "it does not say hello")
+	-- it wears the theme
+	library.Options.ThemeColor:SetValue("Emerald")
+	assert(find(slime, "Body").ImageColor3 == library:GetPalette().Accent, "the slime kept the old theme's colour")
+	-- asleep while nothing runs, awake while something does
+	run(12)
+	assert(pet.frame == 3 or pet.frame == 4, "it does not fall asleep: " .. tostring(pet.frame))
+	local feature = section:AddToggle("PetFeature", { Title = "Pet feature", Action = true })
+	feature:SetValue(true)
+	run(0.6)
+	assert(pet.frame == 5, "it does not cheer when a feature starts")
+	run(12)
+	assert(pet.frame == 0 or pet.frame == 1, "it sleeps while a feature runs")
+	-- good news, and only that
+	feature:SetValue(false)
+	run(12)
+	window:Notify({ Title = "News", Content = "nothing much" })
+	run(0.5)
+	assert(pet.frame ~= 5, "it cheers at everything")
+	window:Notify({ Title = "News", Content = "a rare fruit", Good = true })
+	run(0.5)
+	assert(pet.frame == 5, "it missed the good news")
+	pick:SetValue("Ghost")
+	assert(find(window.gui, "Pet") == slime and pet.kind == "Ghost", "the ghost needs its own objects")
+	assert(find(slime, "Details").ImageRectOffset.Y == 48, "the ghost shows the slime's picture")
+	pick:SetValue("None")
+	assert(not find(window.gui, "Pet"), "the pet stayed")
+	os = getmetatable(os).__index
+end
+
+-- ---- borders ----
+do
+	local borders = window.borders
+	local heartbeat = game:GetService("RunService").Heartbeat
+	local pick = library.Options.ExorionBorder
+	assert(pick and pick.Value == "None" and not borders.list[1].frame.Visible, "a border shows by default")
+	local count = #borders.list
+	assert(count == 3, "window, sidebar and island should have one: " .. count)
+	for _, style in ipairs({ "Flow", "Alive", "Frost" }) do
+		pick:SetValue(style)
+		for _, entry in ipairs(borders.list) do
+			assert(entry.frame.Visible and entry.soft.Visible == (style == "Frost"), style .. " is not drawn")
+		end
+		task.wait(0.05)
+		heartbeat:Fire(1 / 60)
+	end
+	-- the island's line follows a theme change
+	pick:SetValue("Frost")
+	local before = borders.list[1].haze.Color
+	library.Options.ThemeColor:SetValue("Crimson")
+	assert(borders.list[1].haze.Color ~= before, "a border kept the old theme's colour")
+	-- a pulled card gets one, and it goes away with the card
+	window.pullouts.Out(section, Vector2.new(300, 300))
+	assert(#borders.list == count + 1, "a pulled card has no border")
+	window.pullouts.Back(section)
+	borders.Set("Corners") -- a style that is gone
+	assert(borders.style == "None" and not borders.list[1].frame.Visible, "an unknown style was kept")
+	pick:SetValue("None")
 end
 
 -- ---- guard: a renamed Dex window closes the panel, ordinary windows do not ----

@@ -139,6 +139,7 @@ do
 				}, root.Parent),
 				10
 			)
+			window.borders.Attach(out.frame, 12)
 			out.scope:Add(out.frame)
 			out.scope:Add(out.stub)
 			out.scope:Connect(out.stub.Activated, function()

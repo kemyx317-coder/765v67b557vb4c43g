@@ -74,23 +74,44 @@ do
 		return X.isSetting(option) and option:IsChanged()
 	end
 
+	-- the label that carries the setting's name
+	local function titleOf(option)
+		for _, object in ipairs(option.Frame:GetDescendants()) do
+			if object:IsA("TextLabel") and object.Text == option.Title then
+				return object
+			end
+		end
+		return nil
+	end
+
+	-- a small dot right behind the name of a changed setting
 	local function mark(option)
 		local window = option.Section.window
 		local on = window.markChanged ~= false and X.isChanged(option)
 		local dot = option.changedDot
-		if on and not dot then
-			local toggle = option.Type == "Toggle"
+		if on and dot == nil then
+			local title = titleOf(option)
+			if not title then
+				option.changedDot = false
+				return
+			end
 			dot = X.round(
 				X.make("Frame", {
 					Name = "ChangedDot",
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = toggle and UDim2.new(0, -6, 0.5, 0) or UDim2.fromOffset(-6, 10),
+					AnchorPoint = Vector2.new(0, 0.5),
 					Size = UDim2.fromOffset(4, 4),
 					Theme = { BackgroundColor3 = "Accent" },
-				}, option.Frame),
+				}, title),
 				2
 			)
 			option.changedDot = dot
+			-- follows the name when the font or the interface scale changes
+			local function place()
+				local wide = title.TextBounds and title.TextBounds.X or 0
+				dot.Position = UDim2.new(0, math.ceil(wide / window.scale) + 6, 0.5, 0)
+			end
+			window.scope:Connect(title:GetPropertyChangedSignal("TextBounds"), place)
+			place()
 		end
 		if dot then
 			dot.Visible = on
