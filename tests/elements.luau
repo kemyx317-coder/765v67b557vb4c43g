@@ -563,6 +563,24 @@ do
 	window:Fit()
 end
 
+-- ---- tabs that follow a switch ----
+do
+	local card = tab:AddSection({ Title = "Switched tabs", Column = 2 })
+	local switch = card:AddToggle("StSwitch", { Title = "Switched feature" })
+	local pages = card:AddTabs({ "One", "Two" })
+	local deep = pages.Two:AddSlider("StDeep", { Title = "Deep setting", Min = 0, Max = 10, Default = 5 })
+	library:ShowWhen(pages, "StSwitch")
+	assert(pages.Frame.Visible == false, "the tabs show while their switch is off")
+	switch:SetValue(true)
+	assert(pages.Frame.Visible and pages.Selected == "One", "the tabs did not appear")
+	switch:SetValue(false)
+	-- a search result still gets there
+	window:Reveal({ section = pages.Two, row = deep.Frame })
+	assert(pages.Frame.Visible and pages.Selected == "Two", "search cannot reach a hidden page")
+	window:RefreshShown()
+	assert(not pages.Frame.Visible, "the tabs stayed")
+end
+
 -- ---- pet ----
 do
 	local pet = window.pet

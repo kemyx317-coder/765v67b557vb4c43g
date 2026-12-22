@@ -128,6 +128,7 @@ Exorion:ShowWhen("FlySpeed", "Fly") -- shown while the switch "Fly" is on
 Exorion:ShowWhen({ "GlideSpeed", "GlideHeight" }, { Mode = "Glide" })
 Exorion:ShowWhen("Range", { Mode = { "Walk", "Glide" }, Fly = false }) -- every line must hold
 Exorion:ShowWhen(section, "Fly") -- a whole card
+Exorion:ShowWhen(section:AddTabs({ "Speed", "Look" }), "Fly") -- small tabs, with everything in them
 ```
 
 The first value is a control id, a handle, a section, or a list of ids and handles. A function that returns true or false works as a condition too. Values are kept and saved while a control is hidden, and search still finds it. Users can show everything with **Settings → Menu → Hide unused settings**. Only hide what truly does nothing: check that no other feature reads the value.

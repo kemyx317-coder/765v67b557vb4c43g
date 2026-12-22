@@ -4584,8 +4584,18 @@ end
 function Section:AddTabs(names)
 assert(type(names) == "table" and #names >= 2, "AddTabs needs at least two names")
 local window = self.window
-local handle = { Pages = {} }
+self.count += 1
+local group = X.make("Frame", {
+Name = "CardTabGroup",
+BackgroundTransparency = 1,
+AutomaticSize = Enum.AutomaticSize.Y,
+Size = UDim2.new(1, 0, 0, 0),
+LayoutOrder = self.count,
+}, self.Container)
+X.list(group, 6)
+local handle = { Pages = {}, Frame = group }
 local bar = row(self, 28)
+bar.Parent = group
 local track = field(bar, { Name = "CardTabs", Size = UDim2.fromScale(1, 1) }, "Frame")
 outline(track, 0.4)
 window:TrackTouch(bar, function(touch)
@@ -4632,7 +4642,7 @@ AutomaticSize = Enum.AutomaticSize.Y,
 Size = UDim2.new(1, 0, 0, 0),
 LayoutOrder = self.count,
 Visible = false,
-}, self.Container)
+}, group)
 X.list(body, 6)
 local page = setmetatable({
 tab = self.tab,
@@ -4649,6 +4659,7 @@ end
 function page.SetCollapsed(_, collapsed)
 host:SetCollapsed(collapsed)
 if not collapsed then
+group.Visible = true -- found by search while a switch hides the tabs
 handle:Select(index)
 end
 end
@@ -13539,7 +13550,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.16.0"
+Exorion.Version = "2.16.1"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}
