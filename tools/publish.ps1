@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw 'build failed; nothing was uploaded' }
 
 # repo path -> local file: everything in this folder that belongs in the repo
 $files = [ordered]@{}
-foreach ($name in '.gitignore', 'ExorionUI.luau', 'README.md', 'AGENTS.md', 'build.ps1', 'selene.toml', 'stylua.toml') { if (Test-Path "$d\$name") { $files[$name] = "$d\$name" } }
+foreach ($name in '.gitignore', 'ExorionUI.luau', 'README.md', 'AGENTS.md', 'build.ps1') { if (Test-Path "$d\$name") { $files[$name] = "$d\$name" } }
 foreach ($folder in 'src', 'tests', 'examples', 'docs', 'assets', 'tools') {
 	Get-ChildItem "$d\$folder" -Recurse -File | Where-Object { $_.FullName -notmatch '__pycache__' } | Sort-Object FullName | ForEach-Object { $files[$_.FullName.Substring($d.Length + 1).Replace('\', '/')] = $_.FullName }
 }

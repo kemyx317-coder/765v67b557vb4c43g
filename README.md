@@ -58,10 +58,8 @@ Press **Right Alt** to open the menu. Shipping a panel to other people? Use the 
 | [Windows](docs/windows.md) | [Exorion Island](docs/island.md) |
 | [Tabs and sections](docs/tabs-and-sections.md) | [Hooks for panels with their own state](docs/hooks.md) |
 | [Elements](docs/elements.md) | [Session recap and webhook](docs/session-and-webhook.md) |
-| [Saving and sharing](docs/saving.md) | [Coming from Rayfield](docs/rayfield.md) |
-| [Themes](docs/themes.md) | [Library reference](docs/reference.md) |
-
-Writing a panel with an AI assistant? Give it [`AGENTS.md`](AGENTS.md), the whole API and its rules on one page.
+| [Saving and sharing](docs/saving.md) | [Library reference](docs/reference.md) |
+| [Themes](docs/themes.md) | [One-page guide for AI assistants](AGENTS.md) |
 
 <br>
 
@@ -80,7 +78,7 @@ Edit `src/`, never `ExorionUI.luau`: that file is built.
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The build compiles, runs every offline test, lints and checks the format. It needs [Lune](https://github.com/lune-org/lune), [Selene](https://github.com/Kampfkarren/selene) and [StyLua](https://github.com/JohnnyMorganz/StyLua); pass their folder with `-ToolDir`.
+The build compiles, runs every offline test, lints and checks the format. Pass the folder with the build tools as `-ToolDir`.
 
 | Path | What it is |
 |---|---|
@@ -92,5 +90,3 @@ The build compiles, runs every offline test, lints and checks the format. It nee
 | `tools/` | Publishing, and the scripts that draw the assets |
 
 </details>
-
-<p align="center"><sub>Icons by <a href="https://github.com/lucide-icons/lucide">Lucide</a> (ISC)</sub></p>

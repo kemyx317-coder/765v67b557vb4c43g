@@ -582,7 +582,7 @@ do
 		}, parent)
 	end
 
-	-- ---- icons (Lucide, ISC licence; ids as shipped with the previous library) ----
+	-- ---- icons ----
 	local ICONS = {
 		home = 10723407389,
 		info = 10723415903,

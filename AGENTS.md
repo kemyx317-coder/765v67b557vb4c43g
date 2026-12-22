@@ -108,13 +108,13 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | A feature toggle without `Action = true` | Stop all and the island cannot see it. |
 | A loop that never checks `Exorion.Unloaded` | It keeps running after the panel closes. |
 | Saving the library to a file | Load it in memory only. |
-| Calling a Rayfield method on an Exorion object by guess | Exorion supports Rayfield calls only as listed in [docs/rayfield.md](docs/rayfield.md). |
+| Guessing method names from another library | Only the calls in this guide and in `docs/` exist. |
 
 ## Changing the library itself
 
 - Edit `src/*.luau` (files are joined in name order). Never edit `ExorionUI.luau` or `dist/` by hand; they are generated.
-- Build and test: `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1` (needs lune, selene and stylua). It builds `dist/`, runs every test in `tests/`, lints, format-checks, then copies `dist/ExorionUI.luau` to the root file that the load link serves.
-- Format first if the check fails: `stylua src tests`.
+- Build and test: `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1` (pass the build tools folder with `-ToolDir`). It builds `dist/`, runs every test in `tests/`, lints, format-checks, then copies `dist/ExorionUI.luau` to the root file that the load link serves.
+- Format first if the check fails: `stylua --config-path tools/stylua.toml src tests examples`.
 - Add a test in `tests/smoke.luau` (or the matching test file) for every behaviour you change.
 - Anything new that has a visible surface joins Liquid Glass: `window.effects.addGlass(frame, radius, see)` for panels and popups, `window.effects.addGlassTile(frame)` for tiles. Put list layouts in an inner frame, since glass adds child frames.
 - Titles (window name, card titles, banner titles) use the display font: pass `Display = true` to `X.make` for any new title. Interactive controls call `X.playSound(window, "click")` (buttons, switches) or `"tick"` (tabs, slider steps, list choices).
@@ -141,6 +141,5 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/77_island.luau` | The island pill. |
 | `src/78_session.luau` | Session recap and webhook. |
 | `src/80_library.luau` | `Exorion` itself and `CreateWindow`. |
-| `src/85_rayfield.luau` | Rayfield-style API. |
-| `tests/` | Offline tests against a fake engine (lune). |
+| `tests/` | Offline tests against a fake engine. |
 | `examples/` | `quickstart.luau` (every element) and `demo.luau` (built into `dist/ExorionDemo.luau`). |

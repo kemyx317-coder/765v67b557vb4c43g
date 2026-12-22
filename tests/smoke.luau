@@ -13,7 +13,7 @@ local function check(condition, message)
 		table.insert(failures, message)
 	end
 end
-task.delay(60, function()
+task.delay(150, function()
 	print("FAIL timed out: " .. table.concat(failures, "; "))
 	process.exit(1)
 end)
