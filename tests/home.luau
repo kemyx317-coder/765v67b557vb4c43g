@@ -231,6 +231,31 @@ do
 	run(1)
 	assert(not find(hero.Root, "DiscordIcon").Visible, "the icon came back")
 
+	-- dragging the corner changes the width every frame: the shape keeps its views while it only
+	-- moves, and is redrawn whole when its size changes
+	do
+		local wide = window.root.Size.X.Offset
+		local function shown()
+			local text = {}
+			for _, object in ipairs(word) do
+				table.insert(text, object.Text)
+			end
+			return table.concat(text)
+		end
+		local frame = find(hero.Root, "Wordmark")
+		for step = 1, 30 do
+			window.pendingSize = Vector2.new(wide - step * 4, 520)
+			game:GetService("RunService").RenderStepped:Fire(1 / 60)
+			run(1 / 60)
+		end
+		run(1)
+		local _, lines = word[1].Text:gsub("\n", "")
+		assert(math.abs(lines * 2 * 2 - frame.Size.Y.Offset) <= 6, "the wordmark kept its old size after a resize")
+		assert(#shown() > 200, "the wordmark vanished after a resize")
+		window.pendingSize = Vector2.new(wide, 520)
+		game:GetService("RunService").RenderStepped:Fire(1 / 60)
+		run(1)
+	end
 	-- on a phone the banner scrolls with the page and never pushes the cards out
 	window.gui.AbsoluteSize = Vector2.new(375, 700)
 	window:Fit(true)
