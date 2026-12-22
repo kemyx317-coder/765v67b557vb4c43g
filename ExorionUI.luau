@@ -935,13 +935,19 @@ local name = X.PRESETS[theme] and theme or X.DEFAULT_THEME
 if Logo.cached[name] ~= nil then
 return Logo.cached[name] or nil
 end
-local folder = X.assetFolder or "ExorionPanel"
+local folder = X.assetDir()
 local path = folder .. "/aperture-" .. name .. ".png"
 if name == X.DEFAULT_THEME then
 local ok, result = pcall(function()
 assert((getcustomasset or getsynasset) and writefile, "no local asset support")
+local bytes = Logo.decode(X.defaultLogo)
+local kept, saved = pcall(function()
+return isfile(path) and readfile(path)
+end)
+if not kept or saved ~= bytes then
 X.makeFolders(folder)
-writefile(path, Logo.decode(X.defaultLogo))
+writefile(path, bytes)
+end
 return publish(path)
 end)
 Logo.cached[name] = ok and type(result) == "string" and result or false
@@ -968,6 +974,7 @@ task.spawn(function()
 local ok, result = pcall(function()
 local bytes = game:HttpGet(BASE .. name .. ".png")
 assert(type(bytes) == "string" and bytes:sub(1, 4) == "\137PNG", "not a picture")
+X.makeFolders(folder)
 writefile(path, bytes)
 return publish(path)
 end)
@@ -1705,9 +1712,6 @@ end
 if not self.visible then
 self:ClosePopups()
 self.search:ReleaseFocus()
-if self.cancelThemePreview then
-self.cancelThemePreview()
-end
 end
 self.restore.Visible = self.mobileButton and not self.visible
 if self.restore.Visible then
@@ -1778,7 +1782,8 @@ scale.Scale = self.scale
 frame.Visible = true
 self:_place(popup)
 X.pop(scale, 0.88, self.scale, 0.26)
-local rest = (self.effects and self.effects.glassOn and frame:FindFirstChild("GlassSheen")) and 0.1
+local rest = (self.effects and self.effects.glassOn and frame:FindFirstChild("GlassSheen"))
+and X.GLASS.popup
 or 0
 if not X.instant then
 frame.BackgroundTransparency = 0.28
@@ -1881,7 +1886,7 @@ Theme = { BackgroundColor3 = "Element" },
 )
 X.stroke(frame, "Outline")
 if window.effects then
-window.effects.addGlass(frame, 8, 0.1)
+window.effects.addGlass(frame, 8, "popup")
 else
 window.glassQueue = window.glassQueue or {}
 table.insert(window.glassQueue, frame)
@@ -1978,7 +1983,7 @@ Theme = { BackgroundColor3 = "Panel" },
 9
 )
 X.stroke(card, "Outline")
-self.effects.glassSurface(card, 0.25)
+self.effects.glassSurface(card, "notice")
 X.pad(card, 14, 10)
 X.list(card, 3)
 local heading = X.make("TextLabel", {
@@ -2093,7 +2098,7 @@ Theme = { BackgroundColor3 = "Panel" },
 12
 )
 X.stroke(box, "Outline")
-self.effects.glassSurface(box, 0.2)
+self.effects.glassSurface(box, "dialog")
 X.pad(box, 16)
 X.pop(X.make("UIScale", {}, box), 0.82)
 if not X.instant then
@@ -2368,9 +2373,6 @@ return false
 end
 self:ClosePopups()
 local previous = self.selected
-if previous == self.SettingsTab and previous ~= tab and self.cancelThemePreview then
-self.cancelThemePreview()
-end
 self.selected = tab
 for _, other in ipairs(self.tabs) do
 local on = other == tab
@@ -2752,7 +2754,7 @@ section.stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
 section.stroke.LineJoinMode = Enum.LineJoinMode.Round
 local effects = window.effects
 if effects then
-effects.addGlassTile(root, "Panel")
+effects.addGlassTile(root, "Panel", false, true)
 window.scope:Connect(root.DescendantAdded, function(object)
 if effects.glassOn then
 task.defer(effects.frost, object)
@@ -4686,6 +4688,7 @@ end
 handle:Select(1)
 return handle
 end
+X.cardTabs = Section.AddTabs
 function Section:AddList(config)
 config = config or {}
 local window = self.window
@@ -4995,7 +4998,7 @@ end
 function X.optionTools(library, window, options)
 window.hostSaves = options.HostSavesSettings == true
 library.showRules = {}
-function library:ShowWhen(targets, condition)
+function X.showWhen(targets, condition)
 local list = targets
 if type(targets) ~= "table" or targets.Frame or targets.Root then
 list = { targets }
@@ -5005,8 +5008,11 @@ condition = { [condition] = true }
 end
 assert(type(condition) == "table" or type(condition) == "function", "ShowWhen needs a condition")
 local rule = { targets = list, condition = condition }
-table.insert(self.showRules, rule)
-show(self, rule)
+table.insert(library.showRules, rule)
+show(library, rule)
+end
+function library:ShowWhen(targets, condition)
+X.showWhen(targets, condition)
 end
 function window:RefreshShown()
 for _, rule in ipairs(library.showRules) do
@@ -5199,9 +5205,7 @@ local function fade(out, away)
 if window.effects.glassOn or window:TouchTarget() then
 away = false
 end
-local rest = window.effects.glassOn and out.section.Root.BackgroundTransparency
-or window.cardTransparency
-or 0
+local rest = window.cardTransparency or 0
 X.tween(out.section.Root, 0.25, { BackgroundTransparency = away and AWAY or rest })
 X.tween(out.frame, 0.25, { BackgroundTransparency = away and 1 or 0.08 })
 end
@@ -5214,9 +5218,7 @@ window:ClosePopups()
 section.out = nil
 table.remove(self.list, table.find(self.list, out))
 X.stopMotion(section.Root)
-if not window.effects.glassOn then
 section.Root.BackgroundTransparency = window.cardTransparency or 0
-end
 section.Root.Parent = section.tab.columns[section.column]
 out.scope:Destroy()
 section.tab:_renumber()
@@ -5484,8 +5486,24 @@ X.resolveImage = resolveImage
 X.PATTERNS = { "None", "Dots", "Grid", "Diagonal" }
 X.WEATHER = { "Off", "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves" }
 X.CORNERS = { "Top Left", "Top Right", "Bottom Left", "Bottom Right" }
+X.GLASS = {
+window = 0.2,
+sidebar = 0.2, -- over its own plate, so it reads as solid
+card = 0.4, -- cards, over the window
+tile = 0.5, -- small cards on the island and dashboard
+tileHover = 0.25,
+control = 0.35, -- buttons, boxes and switched-off switches
+float = 0.04,
+popup = 0.02, -- lists that open over other controls
+dialog = 0.08,
+notice = 0.12,
+sheen = 0.95,
+sidebarSheen = 0.87, -- the sidebar carries the stronger tinted reflection
+sidebarBand = 0.93,
+}
 function X.effects(window)
 local scope = window.scope
+local GLASS = X.GLASS
 local state = {
 accentGradient = false,
 windowGradient = false,
@@ -5511,7 +5529,7 @@ X.make("Frame", {
 Name = "GlassSpecular",
 Visible = false,
 BackgroundColor3 = Color3.new(1, 1, 1),
-BackgroundTransparency = 0.93,
+BackgroundTransparency = GLASS.sheen,
 Size = UDim2.new(1, -4, 0, 28),
 Position = UDim2.fromOffset(2, 2),
 ZIndex = depth,
@@ -5533,7 +5551,7 @@ local sheen = X.round(
 X.make("Frame", {
 Name = "GlassSheen",
 Visible = false,
-BackgroundTransparency = 0.87,
+BackgroundTransparency = GLASS.sheen,
 Size = UDim2.fromScale(1, 1),
 ZIndex = depth,
 }, parent),
@@ -5581,6 +5599,8 @@ layer.rim.Color = white
 layer.edge.Color = ColorSequence.new(accent:Lerp(white, 0.58), secondary)
 end
 end))
+glass[2].sheen.BackgroundTransparency = GLASS.sidebarSheen
+glass[2].band.BackgroundTransparency = GLASS.sidebarBand
 local plate = X.round(
 X.make("Frame", {
 Name = "GlassPlate",
@@ -5597,11 +5617,12 @@ window.sidebarPlate = plate
 local extras = {}
 state.glassOn = false
 function state.addGlass(frame, radius, see)
+see = GLASS[see] or tonumber(see) or GLASS.float
 local sheen = X.round(
 X.make("Frame", {
 Name = "GlassSheen",
 Visible = state.glassOn,
-BackgroundTransparency = 0.87,
+BackgroundTransparency = GLASS.sheen,
 BackgroundColor3 = white,
 Size = UDim2.fromScale(1, 1),
 ZIndex = 0,
@@ -5619,15 +5640,15 @@ NumberSequenceKeypoint.new(1, 0.8),
 }, sheen)
 table.insert(extras, {
 frame = frame,
-see = see or 0.16,
+see = see,
 sheen = sheen,
 reflection = reflection,
 band = specular(frame, radius, 0),
 })
-frame.BackgroundTransparency = state.glassOn and (see or 0.16) or 0
+frame.BackgroundTransparency = state.glassOn and see or 0
 end
 for _, frame in ipairs(window.glassQueue or {}) do
-state.addGlass(frame, 8, 0.1)
+state.addGlass(frame, 8, "popup")
 end
 window.glassQueue = nil
 scope:Add(X.paint(function()
@@ -5638,9 +5659,11 @@ end))
 local tiles = {}
 local function paintTile(tile)
 local on = state.glassOn
-if tile.slot then
-X.bind(tile.frame, "BackgroundColor3", on and "Text" or tile.slot)
-tile.frame.BackgroundTransparency = on and 0.94 or tile.solid
+if tile.card then
+tile.frame.BackgroundTransparency = window.cardTransparency or tile.solid
+elseif tile.slot then
+X.bind(tile.frame, "BackgroundColor3", on and "Element" or tile.slot)
+tile.frame.BackgroundTransparency = on and GLASS.tile or tile.solid
 end
 if tile.rim then
 if not tile.ownEdge then
@@ -5657,7 +5680,7 @@ function state.glassSurface(frame, see)
 if not state.glassOn then
 return
 end
-frame.BackgroundTransparency = see
+frame.BackgroundTransparency = GLASS[see] or see
 local rim = frame:FindFirstChildOfClass("UIStroke")
 if rim then
 X.bind(rim, "Color", "Text")
@@ -5668,7 +5691,7 @@ local frosted = setmetatable({}, { __mode = "k" })
 function state.frost(object)
 if object.Name == "SwitchBox" then
 local off = X.slotOf(object, "BackgroundColor3") == "Element"
-object.BackgroundTransparency = (state.glassOn and off) and 0.8 or 0
+object.BackgroundTransparency = (state.glassOn and off) and GLASS.control or 0
 return
 end
 if frosted[object] == nil then
@@ -5685,7 +5708,7 @@ return
 end
 frosted[object] = object.BackgroundTransparency
 end
-object.BackgroundTransparency = state.glassOn and 0.8 or frosted[object]
+object.BackgroundTransparency = state.glassOn and GLASS.control or frosted[object]
 end
 function state.frostAll()
 for _, section in ipairs(window.sections) do
@@ -5699,12 +5722,13 @@ state.frost(object)
 end
 end
 end
-function state.addGlassTile(frame, slot, ownEdge)
+function state.addGlassTile(frame, slot, ownEdge, card)
 local rim = frame:FindFirstChildOfClass("UIStroke")
 local tile = {
 frame = frame,
 slot = if slot == nil then "Panel" else slot,
 ownEdge = ownEdge,
+card = card,
 solid = frame.BackgroundTransparency or 0,
 rim = rim,
 rimSolid = rim and rim.Transparency,
@@ -5722,32 +5746,52 @@ table.insert(tiles, tile)
 paintTile(tile)
 end
 local blur
-state.glassBlur = true
+local BLUR_FADE = 0.3
+state.glassBlur, state.blurStrength = true, 18
 function state.refreshBlur()
-local wanted = state.glassOn and state.glassBlur and window.visible ~= false
-if wanted and not blur then
+local wanted = state.glassOn and state.glassBlur and window.visible ~= false and not state.saver
+if wanted then
+if not blur then
 pcall(function()
-blur = Instance.new("BlurEffect")
-blur.Name = "ExorionGlassBlur"
-blur.Size = 18
-blur.Parent = game:GetService("Lighting")
+local made = Instance.new("BlurEffect")
+made.Name = "ExorionGlassBlur"
+made.Size = 0
+made.Parent = game:GetService("Lighting")
+blur = made
 end)
-elseif not wanted and blur then
-blur:Destroy()
+end
+if blur then
+X.tween(blur, BLUR_FADE, { Size = state.blurStrength })
+end
+elseif blur then
+local old = blur
 blur = nil
+X.tween(old, BLUR_FADE, { Size = 0 })
+if X.instant then
+old:Destroy()
+else
+task.delay(BLUR_FADE, function()
+old:Destroy()
+end)
+end
 end
 end
 scope:Add(function()
 if blur then
+X.stopMotion(blur)
 blur:Destroy()
 blur = nil
 end
 end)
 function state.setGlass(enabled, transparency)
+window.surface.BackgroundTransparency = enabled and (GLASS.window + transparency * 0.5)
+or transparency
+if enabled == state.glassOn then
+return
+end
 state.glassOn = enabled
 state.refreshBlur()
-window.surface.BackgroundTransparency = enabled and (0.28 + transparency * 0.4) or transparency
-window.sidebar.BackgroundTransparency = enabled and 0.2 or 0
+window.sidebar.BackgroundTransparency = enabled and GLASS.sidebar or 0
 plate.Visible = enabled
 window.surfaceEdge.Enabled = not enabled
 window.sidebarEdge.Enabled = not enabled
@@ -5967,7 +6011,6 @@ local mark = X.round(
 X.make("TextButton", {
 Name = "Watermark",
 Visible = false,
-BackgroundTransparency = 0.08,
 AutomaticSize = Enum.AutomaticSize.XY,
 Size = UDim2.fromOffset(0, 0),
 Theme = { BackgroundColor3 = "Panel" },
@@ -5975,7 +6018,7 @@ Theme = { BackgroundColor3 = "Panel" },
 8
 )
 X.stroke(mark, "Outline", 0.35)
-state.addGlass(mark, 8, 0.1)
+state.addGlass(mark, 8, "float")
 local inner = X.make("Frame", {
 Name = "WatermarkBody",
 BackgroundTransparency = 1,
@@ -6117,6 +6160,10 @@ local ok, ping = pcall(function()
 return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
 end)
 state.ping = ok and math.floor(ping + 0.5) or nil
+mark.Visible = state.watermark
+if not state.watermark then
+return
+end
 local fps, ms = state.fps, state.ping
 show(fpsText, fps, "fps", fps >= 50 and "Text" or (fps >= 30 and "Warn" or "Risky"))
 show(
@@ -6128,7 +6175,6 @@ ms or "--",
 if state.watermarkOpen then
 drawDetails()
 end
-mark.Visible = state.watermark
 local at = CORNER[state.watermarkAt] and state.watermarkAt or "Top Right"
 local corner = CORNER[at]
 mark.AnchorPoint, mark.Position = corner[1], corner[2]
@@ -6154,11 +6200,12 @@ scope:Add(function()
 alive = false
 end)
 task.spawn(function()
+local reported = false
 while alive do
-local ok, problem = pcall(sample)
-if not ok then
+local ok, problem = pcall(state.sample)
+if not ok and not reported then
+reported = true
 X.report("watermark", problem)
-return
 end
 task.wait(0.5)
 end
@@ -6541,6 +6588,365 @@ return self
 end
 end
 do
+local MARGIN = 10
+function X.quickBar(library, window)
+function window:AddQuickBar(section, config)
+if self.quickBar then
+return self.quickBar
+end
+local bar = { folded = false, tiles = {} }
+self.quickBar = bar
+local items = {
+{
+Name = "Menu",
+Icon = "menu",
+Run = function()
+window:Toggle()
+end,
+},
+}
+for _, item in ipairs(config.Items or {}) do
+table.insert(items, item)
+end
+table.insert(items, {
+Name = "Search",
+Icon = "search",
+Run = function()
+window.commands:Open()
+end,
+})
+table.insert(items, {
+Name = "Stop all",
+Icon = "power",
+Risky = true,
+Run = function()
+library:PauseAll()
+end,
+})
+local names, chosen = {}, { Menu = true, ["Stop all"] = true }
+for _, item in ipairs(items) do
+table.insert(names, item.Name)
+end
+for _, name in ipairs(config.Default or {}) do
+chosen[name] = true
+end
+local start = {}
+for name in pairs(chosen) do
+table.insert(start, name)
+end
+local frame = X.round(
+X.make("Frame", {
+Name = "QuickBar",
+Visible = false,
+Active = true,
+ZIndex = 4,
+Theme = { BackgroundColor3 = "Panel" },
+}, window.backLayer),
+14
+)
+X.stroke(frame, "Outline", 0.45)
+window.effects.addGlass(frame, 14, "float")
+window.borders.Attach(frame, 14)
+local zoom = X.make("UIScale", {}, frame)
+local content = X.make("Frame", {
+Name = "Content",
+BackgroundTransparency = 1,
+Size = UDim2.fromScale(1, 1),
+ZIndex = 2,
+}, frame)
+local dock, size, locked, enabled = "Top", 1, false, false
+local built, scope, at = nil, nil, nil -- at: the dragged place, as a share of the screen
+local function put()
+local view, full = window:Viewport(), zoom.Scale
+local wide, tall = frame.Size.X.Offset * full, frame.Size.Y.Offset * full
+local x, y
+if at then
+x, y = at.X * view.X, at.Y * view.Y
+elseif dock == "Bottom" then
+x, y = (view.X - wide) / 2, view.Y - tall - 16
+elseif dock == "Left" then
+x, y = 12, (view.Y - tall) / 2
+elseif dock == "Right" then
+x, y = view.X - wide - 12, (view.Y - tall) / 2
+else
+x, y = (view.X - wide) / 2, 58
+end
+frame.Position = UDim2.fromOffset(
+math.clamp(x, MARGIN, math.max(MARGIN, view.X - wide - MARGIN)),
+math.clamp(y, MARGIN, math.max(MARGIN, view.Y - tall - MARGIN))
+)
+end
+local function running(item)
+local option = item.Id and library.Options[item.Id]
+return option ~= nil and option.Value == true
+end
+local function paint(tile, force)
+local on = tile.held == true or running(tile.item)
+if on == tile.on and not force then
+return
+end
+tile.on = on
+local ink = on and "Background" or tile.item.Risky and "Risky" or "Text"
+X.bind(tile.button, "BackgroundColor3", on and "Accent" or "Element")
+X.bind(tile.icon, "ImageColor3", ink)
+X.bind(tile.label, "TextColor3", ink)
+tile.button.BackgroundTransparency = on and 0 or 0.35
+end
+local function shown()
+local touch, list = window:TouchTarget() ~= nil, {}
+for _, item in ipairs(items) do
+local when = item.When and library.Options[item.When]
+if
+chosen[item.Name]
+and (not item.Touch or touch)
+and (not item.When or (when ~= nil and when.Value == true))
+and (not item.Id or library.Options[item.Id] ~= nil)
+then
+table.insert(list, item)
+end
+end
+return list, touch
+end
+local function build(list, touch)
+if scope then
+scope:Destroy() -- also lets go of a button that is being held
+end
+scope = X.scope()
+content:ClearAllChildren()
+table.clear(bar.tiles)
+zoom.Scale = size * window.scale
+local view = window:Viewport() / zoom.Scale
+local upright = dock == "Left" or dock == "Right"
+local wide, tall = touch and 60 or 52, touch and 54 or 44
+local gap, pad, grip = touch and 6 or 4, 6, touch and 28 or 18
+local step = (upright and tall or wide) + gap
+local room = (upright and view.Y - 140 or view.X - 24) - pad * 2 - grip
+local line = math.max(1, math.min(#list, math.floor(room / step)))
+local lines = math.ceil(#list / line)
+local long = pad * 2 + grip + (bar.folded and 0 or line * step)
+local across = pad * 2
++ (
+bar.folded and (upright and wide or tall)
+or lines * ((upright and wide or tall) + gap) - gap
+)
+frame.Size = upright and UDim2.fromOffset(across, long) or UDim2.fromOffset(long, across)
+local handle = X.make("TextButton", {
+Name = "Grip",
+BackgroundTransparency = 1,
+Size = upright and UDim2.new(1, 0, 0, grip + pad) or UDim2.new(0, grip + pad, 1, 0),
+}, content)
+for dot = -1, 1 do
+X.round(
+X.make("Frame", {
+AnchorPoint = Vector2.new(0.5, 0.5),
+Position = UDim2.new(
+0.5,
+upright and dot * 7 or 0,
+0.5,
+upright and 0 or dot * 7
+),
+Size = UDim2.fromOffset(4, 4),
+Theme = { BackgroundColor3 = "DimText" },
+}, handle),
+2
+)
+end
+local from, moved
+X.drag(scope, handle, function()
+from = Vector2.new(frame.Position.X.Offset, frame.Position.Y.Offset)
+moved = false
+end, function(delta)
+if delta.Magnitude > 6 and not locked then
+moved = true
+local screen = window:Viewport()
+at = Vector2.new((from.X + delta.X) / screen.X, (from.Y + delta.Y) / screen.Y)
+put()
+end
+end, function(cancelled)
+if moved then
+if window.onLayout then
+window.onLayout()
+end
+elseif not cancelled then
+bar.folded = not bar.folded
+built = nil
+end
+end)
+for index, item in ipairs(bar.folded and {} or list) do
+local along, row = (index - 1) % line, (index - 1) // line
+local x = pad + grip + along * step
+local y = pad + row * (tall + gap)
+if upright then
+x, y = pad + row * (wide + gap), pad + grip + along * step
+end
+local button = X.round(
+X.make("TextButton", {
+Name = item.Name,
+Position = UDim2.fromOffset(x, y),
+Size = UDim2.fromOffset(wide, tall),
+Theme = { BackgroundColor3 = "Element" },
+}, content),
+10
+)
+local tile = { item = item, button = button }
+tile.icon = X.icon(button, item.Icon or "star", touch and 20 or 16, "Text", {
+AnchorPoint = Vector2.new(0.5, 0),
+Position = UDim2.new(0.5, 0, 0, touch and 8 or 6),
+})
+tile.label = X.make("TextLabel", {
+Text = item.Label or item.Name,
+TextSize = touch and 12 or 10,
+Weight = Enum.FontWeight.Medium,
+TextTruncate = Enum.TextTruncate.AtEnd,
+AnchorPoint = Vector2.new(0, 1),
+Position = UDim2.new(0, 3, 1, touch and -5 or -4),
+Size = UDim2.new(1, -6, 0, 14),
+Theme = { TextColor3 = "Text" },
+}, button)
+table.insert(bar.tiles, tile)
+if item.Hold then
+X.drag(scope, button, function()
+tile.held = true
+paint(tile)
+X.call(item.Name, item.Hold, true)
+end, function() end, function()
+tile.held = false
+X.call(item.Name, item.Hold, false)
+if button.Parent then
+paint(tile)
+end
+end)
+else
+scope:Connect(button.Activated, function()
+local option = item.Id and library.Options[item.Id]
+if option then
+X.playSound(window, option.Value and "off" or "on")
+option:SetValue(not option.Value)
+else
+X.playSound(window, "click")
+X.call(item.Name, item.Run)
+end
+paint(tile)
+end)
+end
+paint(tile, true)
+end
+put()
+end
+function bar.Refresh()
+local visible = enabled and window.ready == true and not window:Covered()
+frame.Visible = visible
+if not visible then
+if scope then
+scope:Destroy()
+scope, built = nil, nil
+end
+return
+end
+local list, touch = shown()
+local view = window:Viewport()
+local key =
+{ dock, tostring(size), tostring(window.scale), tostring(touch), tostring(bar.folded) }
+table.insert(key, view.X .. "x" .. view.Y)
+for _, item in ipairs(list) do
+table.insert(key, item.Name)
+end
+local now = table.concat(key, "|")
+if now ~= built then
+built = now
+build(list, touch)
+end
+for _, tile in ipairs(bar.tiles) do
+paint(tile)
+end
+end
+function bar.GetPosition()
+return at and { x = at.X, y = at.Y } or nil
+end
+function bar.SetPosition(saved)
+at = type(saved) == "table"
+and X.finite(saved.x)
+and X.finite(saved.y)
+and Vector2.new(saved.x, saved.y)
+or nil
+built = nil
+end
+local function own(option)
+option.Local, option.Interface = true, true
+return option
+end
+own(section:AddToggle("QuickBar", {
+Title = "Show quick bar",
+Description = "Buttons over the game. Drag it by its dots, tap them to fold it.",
+Default = window:TouchTarget() ~= nil,
+Callback = function(value)
+enabled = value
+bar.Refresh()
+end,
+}))
+own(section:AddDropdown("QuickBarButtons", {
+Title = "Buttons",
+Values = names,
+Multi = true,
+Default = start,
+Callback = function(value)
+chosen = value
+bar.Refresh()
+end,
+}))
+own(section:AddDropdown("QuickBarDock", {
+Title = "Place",
+Values = { "Top", "Bottom", "Left", "Right" },
+Default = "Top",
+Callback = function(value)
+dock = value or "Top"
+if window.ready then
+at = nil
+end
+bar.Refresh()
+end,
+}))
+own(section:AddSlider("QuickBarSize", {
+Title = "Size",
+Min = 0.7,
+Max = 1.4,
+Default = 1,
+Rounding = 2,
+Suffix = "x",
+Callback = function(value)
+size = value
+bar.Refresh()
+end,
+}))
+own(section:AddToggle("QuickBarLocked", {
+Title = "Lock its place",
+Default = false,
+Callback = function(value)
+locked = value
+end,
+}))
+library:ShowWhen(
+{ "QuickBarButtons", "QuickBarDock", "QuickBarSize", "QuickBarLocked" },
+"QuickBar"
+)
+local nextLook = 0
+window.scope:Connect(X.RunService.Heartbeat, function()
+local now = os.clock()
+if now >= nextLook then
+nextLook = now + 0.15
+bar.Refresh()
+end
+end)
+window.scope:Add(function()
+if scope then
+scope:Destroy()
+end
+end)
+return bar
+end
+end
+end
+do
 local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
 local VERSION = 4
 local SOUNDS = {
@@ -6724,7 +7130,7 @@ Theme = { BackgroundColor3 = "Panel" },
 10
 )
 X.stroke(panel, "Outline", 0.3)
-window.effects.addGlass(panel, 10, 0.12)
+window.effects.addGlass(panel, 10, "float")
 local scaler = X.make("UIScale", {}, panel)
 local inner = X.make("Frame", {
 BackgroundTransparency = 1,
@@ -7331,7 +7737,7 @@ Theme = { BackgroundColor3 = "Background" },
 )
 local edge = X.stroke(panel, "Outline", 0.35)
 if window.effects then
-window.effects.addGlass(panel, 12, 0.1)
+window.effects.addGlass(panel, 12, "float")
 end
 local function text(parent, properties)
 local base = {
@@ -9147,6 +9553,7 @@ themes = self.themes,
 seenVersion = self.seenVersion,
 homeLayout = X.HOME_LAYOUT,
 keyList = window.keyList and window.keyList:GetPosition(),
+quickBar = window.quickBar and window.quickBar.GetPosition(),
 dashboardLayout = window.dashboard:GetLayout(),
 taskPriority = window.GetTaskPriority and window:GetTaskPriority(),
 })
@@ -9198,6 +9605,9 @@ end
 window.dashboard:SetLayout(document.dashboardLayout, true)
 if window.keyList then
 window.keyList:SetPosition(document.keyList)
+end
+if window.quickBar then
+window.quickBar.SetPosition(document.quickBar)
 end
 if window.RestoreTaskPriority then
 local legacy = type(document.prefs) == "table" and document.prefs.ExorionTaskPriority
@@ -9957,8 +10367,9 @@ end, nil, privacy)
 toggle("ExorionPerformance", "Performance saver", false, function(value)
 saver = value
 window.saver, effects.saver, window.dashboard.saver = value, value, value
+effects.refreshBlur()
 motion()
-end, "No motion, weather or model previews, and slower refreshing", privacy)
+end, "No motion, weather, blur or model previews, and slower refreshing", privacy)
 toggle("ExorionStreamer", "Streamer mode", false, function(value)
 window:SetStreamer(value)
 end, "Hides your name, avatar, Job ID and webhook address", privacy)
@@ -10074,7 +10485,6 @@ window.PrioritySection = section
 X.priorityEditor(window, section, priority)
 end
 local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
-window.DashboardSection = board
 local statusText = {
 live = "Live",
 waiting = "Waiting. Start a feature that sends dashboard data.",
@@ -10124,21 +10534,11 @@ dashboard:ResetSize()
 end)
 X.dashboardEditor(board, dashboard)
 local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
+local themePages = X.cardTabs(theme, { "Theme", "Glass", "Background", "Custom" })
+local looks, glassPage = themePages.Pages[1], themePages.Pages[2]
+local backdrop, custom = themePages.Pages[3], themePages.Pages[4]
 local preset
 local pickers = {}
-local committed, committedLogoTheme, previewName
-local previewNote, previewChoice
-local function discardPreview()
-if committed then
-X.colors = committed
-X.logoTheme = committedLogoTheme
-committed, committedLogoTheme, previewName = nil, nil, nil
-previewChoice:SetValue(nil, true)
-X.repaint()
-previewNote:SetValue("Preview canceled. Your saved theme is unchanged.")
-end
-end
-window.cancelThemePreview = discardPreview
 local function resolveThemeName(name)
 return name == "Light" and "White" or name
 end
@@ -10147,13 +10547,13 @@ name = resolveThemeName(name)
 if X.PRESETS[name] then
 return X.PRESETS[name]
 end
-local custom = configs.themes[name]
-if type(custom) ~= "table" then
+local own = configs.themes[name]
+if type(own) ~= "table" then
 return nil
 end
 local result = table.clone(X.PRESETS[X.DEFAULT_THEME])
 for _, slot in ipairs(X.SLOTS) do
-local ok, colour = pcall(Color3.fromHex, custom[slot])
+local ok, colour = pcall(Color3.fromHex, own[slot])
 if ok then
 result[slot] = colour
 end
@@ -10164,13 +10564,7 @@ local function applyPreset(name)
 name = resolveThemeName(name)
 local colours = presetColours(name)
 if not colours then
-discardPreview()
 return
-end
-if committed then
-committed, committedLogoTheme, previewName = nil, nil, nil
-previewChoice:SetValue(nil, true)
-previewNote:SetValue("Choose a theme to preview it without saving.")
 end
 X.colors = table.clone(colours)
 X.logoTheme = name
@@ -10181,45 +10575,51 @@ X.repaint()
 end
 local function themeNames()
 local names = table.clone(X.PRESET_NAMES)
-local custom = {}
+local own = {}
 for name in pairs(configs.themes) do
-table.insert(custom, name)
+table.insert(own, name)
 end
-table.sort(custom)
-table.move(custom, 1, #custom, #names + 1, names)
+table.sort(own)
+table.move(own, 1, #own, #names + 1, names)
 return names
 end
 local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
-preset = theme:AddDropdown("ThemeColor", {
+local active = initial
+local function sameColours(one, other)
+for _, slot in ipairs(X.SLOTS) do
+if one[slot]:ToHex() ~= other[slot]:ToHex() then
+return false
+end
+end
+return true
+end
+local function pickTheme(name)
+local from, old, base = active, X.colors, presetColours(active)
+applyPreset(name)
+active = name
+if
+window.ready
+and not configs.applying
+and base
+and not sameColours(old, base)
+and not sameColours(old, X.colors)
+then
+window:OfferUndo("Your own colours were replaced by " .. name .. ".", function()
+preset:SetValue(from)
+for slot, picker in pairs(pickers) do
+picker:SetValue(old[slot])
+end
+end)
+end
+end
+preset = looks:AddDropdown("ThemeColor", {
 Title = "Active theme",
 Values = themeNames(),
 Default = initial,
-Callback = applyPreset,
-})
-previewChoice = theme:AddDropdown("ExorionThemePreview", {
-Title = "Try a theme",
-Values = themeNames(),
 Searchable = true,
-Save = false,
-Callback = function(name)
-local colours = presetColours(name)
-if not colours then
-discardPreview()
-return
-end
-if not committed then
-committed = table.clone(X.colors)
-committedLogoTheme = X.logoTheme
-end
-previewName = name
-X.colors = table.clone(colours)
-X.logoTheme = name
-X.repaint()
-previewNote:SetValue("Previewing " .. name .. " · Not saved")
-end,
+Callback = pickTheme,
 })
-previewNote = theme:AddParagraph({ Content = "Choose a theme to preview it without saving." })
-local swatches = theme:AddPanel(24)
+local swatches = looks:AddPanel(24)
 X.list(swatches, 4, { FillDirection = Enum.FillDirection.Horizontal })
 for _, slot in ipairs({ "Background", "Panel", "Element", "Accent", "Accent2", "Text" }) do
 local swatch = X.round(
@@ -10231,31 +10631,24 @@ Theme = { BackgroundColor3 = slot },
 )
 X.stroke(swatch, "Outline")
 end
-pair(theme, "Apply preview", function()
-if not previewName then
-notify("Choose a theme to preview first.")
-return
-end
-local name = previewName
-preset:SetValue(name)
-previewNote:SetValue(name .. " applied.")
-end, "Cancel preview", discardPreview)
 configs.onThemes = function()
-discardPreview()
 preset:SetValues(themeNames())
-previewChoice:SetValues(themeNames())
 end
 local look = { glass = false, cards = false, card = 100, window = 100 }
 local function cards()
 local transparency = (100 - look.card) / 100
-X.setCardAppearance(window, look.glass and (0.9 + transparency * 0.2) or transparency, look.cards)
+X.setCardAppearance(
+window,
+look.glass and X.GLASS.card + transparency or transparency,
+look.cards
+)
 end
 local function surface()
 effects.setGlass(look.glass, (100 - look.window) / 100)
 end
-localOnly(theme:AddToggle("LiquidGlass", {
+localOnly(glassPage:AddToggle("LiquidGlass", {
 Title = "Liquid Glass",
-Description = "Translucent panels with a soft reflection and a theme-colored rim.",
+Description = "See-through panels in the theme's own colour, with a soft lit edge.",
 Default = false,
 Callback = function(value)
 look.glass = value
@@ -10263,7 +10656,7 @@ surface()
 cards()
 end,
 }))
-localOnly(theme:AddToggle("LiquidGlassBlur", {
+localOnly(glassPage:AddToggle("LiquidGlassBlur", {
 Title = "Glass blur",
 Description = "Blurs the game view while the window is open and Liquid Glass is on.",
 Default = true,
@@ -10272,14 +10665,26 @@ effects.glassBlur = value
 effects.refreshBlur()
 end,
 }))
-theme:AddDropdown("ExorionBorder", {
+localOnly(glassPage:AddSlider("LiquidGlassBlurStrength", {
+Title = "Blur strength",
+Min = 4,
+Max = 40,
+Default = 18,
+Callback = function(value)
+effects.blurStrength = value
+effects.refreshBlur()
+end,
+}))
+X.showWhen("LiquidGlassBlur", "LiquidGlass")
+X.showWhen("LiquidGlassBlurStrength", { LiquidGlass = true, LiquidGlassBlur = true })
+looks:AddDropdown("ExorionBorder", {
 Title = "Border",
 Description = "The edge of the menu, the island and pulled-out cards. Alive glows while a feature runs.",
 Values = X.BORDERS,
 Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
 Callback = window.borders.Set,
 })
-theme:AddToggle("WindowGlow", {
+looks:AddToggle("WindowGlow", {
 Title = "Window glow",
 Default = false,
 Callback = function(value)
@@ -10287,7 +10692,7 @@ window.windowGlow = value
 window.glow.ImageColor3 = value and X.colors.Accent or Color3.new(0, 0, 0)
 end,
 })
-theme:AddToggle("CardGlow", {
+looks:AddToggle("CardGlow", {
 Title = "Element glow",
 Description = "Soft accent glow on switched-on toggles and sliders.",
 Callback = function(value)
@@ -10295,7 +10700,7 @@ look.cards = value
 cards()
 end,
 })
-theme:AddSlider("CardOpacity", {
+glassPage:AddSlider("CardOpacity", {
 Title = "Card opacity",
 Min = 65,
 Max = 100,
@@ -10306,7 +10711,7 @@ look.card = value
 cards()
 end,
 })
-theme:AddSlider("WindowOpacity", {
+glassPage:AddSlider("WindowOpacity", {
 Title = "Window opacity",
 Min = 70,
 Max = 100,
@@ -10317,18 +10722,18 @@ look.window = value
 surface()
 end,
 })
-theme:AddDivider("gradient")
+looks:AddDivider("gradient")
 local function gradient(key, value)
 effects[key] = value
 effects.refreshGradients()
 end
-theme:AddToggle("AccentGradient", {
+looks:AddToggle("AccentGradient", {
 Title = "Accent gradient",
 Callback = function(value)
 gradient("accentGradient", value)
 end,
 })
-theme:AddSlider("GradientAngle", {
+looks:AddSlider("GradientAngle", {
 Title = "Gradient angle",
 Min = 0,
 Max = 360,
@@ -10338,27 +10743,25 @@ Callback = function(value)
 gradient("angle", value)
 end,
 })
-theme:AddToggle("Shimmer", {
+looks:AddToggle("Shimmer", {
 Title = "Shimmer",
 Description = "Moves the accent gradient",
 Callback = function(value)
 effects.shimmer = value
 end,
 })
-theme:AddToggle("WindowGradient", {
+looks:AddToggle("WindowGradient", {
 Title = "Window gradient",
 Callback = function(value)
 gradient("windowGradient", value)
 end,
 })
-theme:AddDivider()
 local titles = { DimText = "Dim text", Accent2 = "Accent 2" }
 for _, slot in ipairs(X.SLOTS) do
-pickers[slot] = theme:AddColorpicker("Color_" .. slot, {
+pickers[slot] = custom:AddColorpicker("Color_" .. slot, {
 Title = titles[slot] or slot,
 Default = X.colors[slot],
 Callback = function(value)
-discardPreview()
 if X.colors[slot] ~= value then
 X.colors[slot] = value
 X.repaint()
@@ -10367,8 +10770,8 @@ end,
 })
 end
 applyPreset(initial)
-theme:AddDivider("wallpaper")
-local wallpaper = localOnly(theme:AddInput("Wallpaper", {
+backdrop:AddDivider("wallpaper")
+local wallpaper = localOnly(backdrop:AddInput("Wallpaper", {
 Title = "Wallpaper",
 Label = false,
 Placeholder = "image url or rbxassetid://...",
@@ -10381,7 +10784,7 @@ end
 end)
 end,
 }))
-theme:AddSlider("WallpaperDim", {
+backdrop:AddSlider("WallpaperDim", {
 Title = "Wallpaper dim",
 Min = 0,
 Max = 1,
@@ -10390,7 +10793,7 @@ Default = 0.7,
 Callback = effects.setWallpaperDim,
 })
 pair(
-theme,
+backdrop,
 "Apply wallpaper",
 function()
 wallpaper.Callback(wallpaper.Value)
@@ -10400,7 +10803,7 @@ function()
 wallpaper:SetValue("")
 end
 )
-theme:AddDivider("icon")
+custom:AddDivider("icon")
 local function useIcon(value)
 task.spawn(function()
 local image, problem = X.resolveImage(value)
@@ -10411,14 +10814,14 @@ window:SetIcon(image ~= "" and image or nil)
 end
 end)
 end
-local icon = localOnly(theme:AddInput("WindowIcon", {
+local icon = localOnly(custom:AddInput("WindowIcon", {
 Title = "Icon",
 Label = false,
 Placeholder = "image url or rbxassetid://...",
 Callback = useIcon,
 }))
 pair(
-theme,
+custom,
 "Apply icon",
 function()
 useIcon(icon.Value)
@@ -10428,8 +10831,8 @@ function()
 icon:SetValue("")
 end
 )
-theme:AddDivider("pattern")
-theme:AddDropdown("Pattern", {
+backdrop:AddDivider("pattern")
+backdrop:AddDropdown("Pattern", {
 Title = "Pattern",
 Values = X.PATTERNS,
 Default = "None",
@@ -10439,7 +10842,7 @@ effects.drawPattern()
 end,
 })
 local strength
-theme:AddSlider("PatternStrength", {
+backdrop:AddSlider("PatternStrength", {
 Title = "Pattern strength",
 Min = 3,
 Max = 60,
@@ -10453,12 +10856,12 @@ effects.drawPattern()
 end
 end,
 })
-theme:AddDivider("your themes")
+custom:AddDivider("your themes")
 local themeName, themeCode = "", ""
 local function snapshot()
 local result = {}
 for _, slot in ipairs(X.SLOTS) do
-result[slot] = "#" .. (committed or X.colors)[slot]:ToHex()
+result[slot] = "#" .. X.colors[slot]:ToHex()
 end
 return result
 end
@@ -10471,7 +10874,7 @@ configs.onThemes()
 preset:SetValue(name)
 configs.dirty()
 end
-theme:AddInput("ThemeName", {
+custom:AddInput("ThemeName", {
 Title = "Theme name",
 Label = false,
 Placeholder = "theme name",
@@ -10481,7 +10884,7 @@ themeName = value
 end,
 })
 pair(
-theme,
+custom,
 "Create theme",
 function()
 store(themeName, snapshot())
@@ -10499,11 +10902,11 @@ configs.dirty()
 end)
 end
 )
-theme:AddParagraph({ Content = "Create saves the active colours, not an unapplied preview." })
-button(theme, "Copy theme code", function()
+custom:AddParagraph({ Content = "Create saves the colours you see now." })
+button(custom, "Copy theme code", function()
 share(X.HttpService:JSONEncode({ Exorion = "theme", Colors = snapshot() }))
 end)
-theme:AddInput("ThemeCode", {
+custom:AddInput("ThemeCode", {
 Title = "Theme code",
 Label = false,
 Placeholder = "paste a theme code...",
@@ -10512,7 +10915,7 @@ Callback = function(value)
 themeCode = value
 end,
 })
-button(theme, "Import theme code", function()
+button(custom, "Import theme code", function()
 assert(#themeCode <= 4096, "that code is too long")
 local ok, document = pcall(function()
 return X.HttpService:JSONDecode(themeCode)
@@ -10536,9 +10939,30 @@ end
 store(themeName ~= "" and themeName or "Imported", colours)
 notify("Theme imported.")
 end)
-button(theme, "Reset theme", function()
+button(custom, "Reset theme", function()
 applyPreset(preset.Value)
 configs.dirty()
+end)
+local Options = library.Options
+local function weathered()
+return Options.Weather.Value ~= "Off"
+end
+X.showWhen({ "WeatherArea", "WeatherAmount", "WeatherSize" }, weathered)
+X.showWhen("WeatherMinimized", function()
+return weathered() and Options.WeatherArea.Value == "Whole screen"
+end)
+X.showWhen("WatermarkPosition", "Watermark")
+X.showWhen("UISoundVolume", "UISounds")
+X.showWhen("ExorionIslandShows", "ExorionIsland")
+X.showWhen("GradientAngle", function()
+return Options.AccentGradient.Value or Options.WindowGradient.Value
+end)
+X.showWhen("Shimmer", "AccentGradient")
+X.showWhen("WallpaperDim", function()
+return Options.Wallpaper.Value ~= ""
+end)
+X.showWhen("PatternStrength", function()
+return Options.Pattern.Value ~= "None"
 end)
 for index = before + 1, #library.order do
 library.Options[library.order[index]].Interface = true
@@ -10850,9 +11274,15 @@ ruler.TextXAlignment = Enum.TextXAlignment.Left
 ruler.Text = ("#"):rep(100)
 ruler.Size = UDim2.fromOffset(600, 20)
 ruler.Parent = hero
+local canvas = X.make("CanvasGroup", {
+Name = "Canvas",
+BackgroundTransparency = 1,
+Size = UDim2.fromScale(1, 1),
+ZIndex = 2,
+}, hero)
 local function art(name, sway, tilt, reach)
 local item = { shape = SHAPES[name], sway = sway, tilt = tilt, reach = reach, views = {} }
-item.sheet = sheet(hero, 3, 2)
+item.sheet = sheet(canvas, 3, 2)
 item.sheet.frame.Name = name == "icon" and "DiscordIcon" or "Wordmark"
 item.sheet.frame.AnchorPoint = Vector2.new(0.5, 0.5)
 item.hit = X.make("TextButton", {
@@ -11105,6 +11535,7 @@ invite()
 end
 end)
 local nextStep, started = 0, os.clock()
+local hidden = false
 local function step(now)
 if measure() or resized then
 layout()
@@ -11164,6 +11595,18 @@ scope:Connect(X.RunService.Heartbeat, function(dt)
 if not window.visible or window.selected ~= tab then
 return
 end
+if math.abs((tonumber(window.uiScale.Scale) or 1) - (window.scale or 1)) > 0.002 then
+if not hidden then
+hidden = true
+X.stopMotion(canvas)
+canvas.GroupTransparency = 1
+end
+return
+elseif hidden then
+hidden = false
+nextStep = 0
+X.tween(canvas, 0.2, { GroupTransparency = 0 })
+end
 if word.job or icon.job then
 work(tonumber(dt) or 1 / 60)
 end
@@ -11212,7 +11655,7 @@ end,
 measure()
 layout()
 if window.effects.addGlassTile then
-window.effects.addGlassTile(hero)
+window.effects.addGlassTile(hero, "Panel", false, true)
 end
 task.spawn(function()
 local link = library:GetDiscordLink()
@@ -11595,7 +12038,7 @@ Theme = { BackgroundColor3 = "Background" },
 PILL / 2
 )
 local edge = X.stroke(holder, "Outline", 0.35)
-window.effects.addGlass(holder, PILL / 2, 0.1)
+window.effects.addGlass(holder, PILL / 2, "float")
 window.borders.Attach(holder, PILL / 2)
 self.holder = holder
 local scaler = X.make("UIScale", {}, holder)
@@ -12075,7 +12518,9 @@ Theme = { TextColor3 = "DimText" },
 })
 local function hover(over)
 if window.effects.glassOn then
-X.tween(button, 0.15, { BackgroundTransparency = over and 0.86 or 0.94 })
+X.tween(button, 0.15, {
+BackgroundTransparency = over and X.GLASS.tileHover or X.GLASS.tile,
+})
 else
 X.fade(button, "BackgroundColor3", over and "Hover" or "Panel", 0.15)
 end
@@ -13479,7 +13924,7 @@ Theme = { BackgroundColor3 = "Panel" },
 12
 )
 X.stroke(box, "Outline")
-window.effects.glassSurface(box, 0.12)
+window.effects.glassSurface(box, "dialog")
 local zoom = X.make("UIScale", { Scale = scale }, box)
 X.pop(zoom, 0.95, scale, 0.2)
 X.icon(box, "search", 16, "DimText", { Position = UDim2.fromOffset(16, 15) })
@@ -13550,7 +13995,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.16.1"
+Exorion.Version = "2.18.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}
@@ -13595,13 +14040,14 @@ X.effects(window)
 X.sounds(window)
 X.pullouts(window)
 X.borders(self, window)
-window.effects.addGlass(window.restore, 14, 0.12)
+window.effects.addGlass(window.restore, 14, "float")
 X.dashboard(window)
 X.island(self, window)
 X.pet(self, window)
 X.keyList(self, window)
 X.optionTools(self, window, options)
 X.commandBar(self, window)
+X.quickBar(self, window)
 self.request = options.Request
 self.Streamer = false
 window.recap = X.recap(self, window)

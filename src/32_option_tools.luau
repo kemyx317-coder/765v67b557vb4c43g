@@ -163,7 +163,7 @@ do
 		library.showRules = {}
 
 		-- targets: a control id, a handle an Add call returned, a section (the whole card), or a list of them
-		function library:ShowWhen(targets, condition)
+		function X.showWhen(targets, condition)
 			local list = targets
 			if type(targets) ~= "table" or targets.Frame or targets.Root then
 				list = { targets }
@@ -173,8 +173,11 @@ do
 			end
 			assert(type(condition) == "table" or type(condition) == "function", "ShowWhen needs a condition")
 			local rule = { targets = list, condition = condition }
-			table.insert(self.showRules, rule)
-			show(self, rule)
+			table.insert(library.showRules, rule)
+			show(library, rule)
+		end
+		function library:ShowWhen(targets, condition)
+			X.showWhen(targets, condition)
 		end
 		-- a search result jumps to its control even while it is hidden
 		function window:RefreshShown()

@@ -259,12 +259,10 @@ window.dashboard:SetLayout({
 	hud = {},
 	size = { width = 399, height = 201 },
 })
-options.ExorionThemePreview:SetValue("White")
 window.configs.flush()
 local saved = HttpService:JSONDecode(files["OtherPanel/universe-1/library.json"])
 assert(saved.prefs.ThemeColor == "Blue" and saved.prefs.Amount == nil, "host values were saved as preferences")
 assert(table.concat(saved.taskPriority, ",") == "deliver,gather,craft", "priority was not saved")
-assert(saved.prefs.ExorionThemePreview == nil, "temporary theme control was saved")
 assert(saved.dashboardLayout.order[1] == "list:inventory" and saved.dashboardLayout.hidden[1] == "stats:main", "dashboard preferences were not saved")
 library:Destroy()
 assert(unloads == 1, "unload hook did not run once")

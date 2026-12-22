@@ -22,7 +22,7 @@ do
 			10
 		)
 		X.stroke(panel, "Outline", 0.3)
-		window.effects.addGlass(panel, 10, 0.12)
+		window.effects.addGlass(panel, 10, "float")
 		local scaler = X.make("UIScale", {}, panel)
 		-- glass adds its own children, so the rows live in an inner frame with the layout
 		local inner = X.make("Frame", {

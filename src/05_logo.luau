@@ -1,6 +1,6 @@
 -- The Aperture logo, one picture per theme. The default theme's picture travels inside the script
 -- (build.ps1 puts it in X.defaultLogo); any other is downloaded once, the first time its theme is used,
--- and kept in the panel's folder. Until it has arrived, and offline, the default one is shown.
+-- and kept with the other downloaded pictures. Until it has arrived, and offline, the default one is shown.
 do
 	local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/aperture/"
 	local Logo = { cached = {} }
@@ -43,13 +43,20 @@ do
 		if Logo.cached[name] ~= nil then
 			return Logo.cached[name] or nil
 		end
-		local folder = X.assetFolder or "ExorionPanel"
+		local folder = X.assetDir()
 		local path = folder .. "/aperture-" .. name .. ".png"
 		if name == X.DEFAULT_THEME then
 			local ok, result = pcall(function()
 				assert((getcustomasset or getsynasset) and writefile, "no local asset support")
-				X.makeFolders(folder)
-				writefile(path, Logo.decode(X.defaultLogo))
+				local bytes = Logo.decode(X.defaultLogo)
+				-- written once; again only when a new version brings another picture
+				local kept, saved = pcall(function()
+					return isfile(path) and readfile(path)
+				end)
+				if not kept or saved ~= bytes then
+					X.makeFolders(folder)
+					writefile(path, bytes)
+				end
 				return publish(path)
 			end)
 			Logo.cached[name] = ok and type(result) == "string" and result or false
@@ -77,6 +84,7 @@ do
 				-- selene: allow(incorrect_standard_library_use)
 				local bytes = game:HttpGet(BASE .. name .. ".png")
 				assert(type(bytes) == "string" and bytes:sub(1, 4) == "\137PNG", "not a picture")
+				X.makeFolders(folder)
 				writefile(path, bytes)
 				return publish(path)
 			end)

@@ -77,7 +77,7 @@ do
 		-- a still hairline; it brightens a step while data comes in
 		local edge = X.stroke(panel, "Outline", 0.35)
 		if window.effects then
-			window.effects.addGlass(panel, 12, 0.1)
+			window.effects.addGlass(panel, 12, "float")
 		end
 
 		local function text(parent, properties)

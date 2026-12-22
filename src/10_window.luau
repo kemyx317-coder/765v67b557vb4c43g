@@ -784,9 +784,6 @@ do
 		if not self.visible then
 			self:ClosePopups()
 			self.search:ReleaseFocus()
-			if self.cancelThemePreview then
-				self.cancelThemePreview()
-			end
 		end
 		self.restore.Visible = self.mobileButton and not self.visible
 		if self.restore.Visible then
@@ -864,7 +861,8 @@ do
 		self:_place(popup)
 		X.pop(scale, 0.88, self.scale, 0.26)
 		-- fades in to its resting fill: nearly solid glass while Liquid Glass is on
-		local rest = (self.effects and self.effects.glassOn and frame:FindFirstChild("GlassSheen")) and 0.1
+		local rest = (self.effects and self.effects.glassOn and frame:FindFirstChild("GlassSheen"))
+				and X.GLASS.popup
 			or 0
 		if not X.instant then
 			frame.BackgroundTransparency = 0.28
@@ -979,7 +977,7 @@ do
 		-- Liquid Glass: kept nearly solid, since a list sits over the controls below it. The
 		-- search popup is made before the effects exist, so it waits in a queue for them.
 		if window.effects then
-			window.effects.addGlass(frame, 8, 0.1)
+			window.effects.addGlass(frame, 8, "popup")
 		else
 			window.glassQueue = window.glassQueue or {}
 			table.insert(window.glassQueue, frame)
@@ -1081,7 +1079,7 @@ do
 				9
 			)
 			X.stroke(card, "Outline")
-			self.effects.glassSurface(card, 0.25)
+			self.effects.glassSurface(card, "notice")
 			X.pad(card, 14, 10)
 			X.list(card, 3)
 			local heading = X.make("TextLabel", {
@@ -1201,7 +1199,7 @@ do
 			12
 		)
 		X.stroke(box, "Outline")
-		self.effects.glassSurface(box, 0.2)
+		self.effects.glassSurface(box, "dialog")
 		X.pad(box, 16)
 		X.pop(X.make("UIScale", {}, box), 0.82)
 		if not X.instant then
@@ -1490,9 +1488,6 @@ do
 		end
 		self:ClosePopups()
 		local previous = self.selected
-		if previous == self.SettingsTab and previous ~= tab and self.cancelThemePreview then
-			self.cancelThemePreview()
-		end
 		self.selected = tab
 		for _, other in ipairs(self.tabs) do
 			local on = other == tab

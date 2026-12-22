@@ -135,7 +135,7 @@ do
 		)
 		-- a hairline edge; it takes the accent only for a moment when a feature changes
 		local edge = X.stroke(holder, "Outline", 0.35)
-		window.effects.addGlass(holder, PILL / 2, 0.1)
+		window.effects.addGlass(holder, PILL / 2, "float")
 		window.borders.Attach(holder, PILL / 2)
 		self.holder = holder
 		local scaler = X.make("UIScale", {}, holder)
@@ -656,10 +656,12 @@ do
 				Size = UDim2.new(1, -4, 0, 14),
 				Theme = { TextColor3 = "DimText" },
 			})
-			-- on glass a hover brightens the frost; solid, the card steps up to the hover colour
+			-- on glass a hover makes the tile more solid; solid, the card steps up to the hover colour
 			local function hover(over)
 				if window.effects.glassOn then
-					X.tween(button, 0.15, { BackgroundTransparency = over and 0.86 or 0.94 })
+					X.tween(button, 0.15, {
+						BackgroundTransparency = over and X.GLASS.tileHover or X.GLASS.tile,
+					})
 				else
 					X.fade(button, "BackgroundColor3", over and "Hover" or "Panel", 0.15)
 				end

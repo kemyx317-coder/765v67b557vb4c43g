@@ -134,8 +134,30 @@ do
 	X.WEATHER = { "Off", "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves" }
 	X.CORNERS = { "Top Left", "Top Right", "Bottom Left", "Bottom Right" }
 
+	-- Liquid Glass, in one place: how see-through every kind of surface is. The fills keep the
+	-- theme's own dark (or light) colours, so small text stays readable over a bright game.
+	-- Nothing else sets a glass transparency.
+	X.GLASS = {
+		window = 0.2,
+		sidebar = 0.2, -- over its own plate, so it reads as solid
+		card = 0.4, -- cards, over the window
+		tile = 0.5, -- small cards on the island and dashboard
+		tileHover = 0.25,
+		control = 0.35, -- buttons, boxes and switched-off switches
+		-- what sits right on the game: island, dashboard, quick bar, key list. Nearly solid, since the
+		-- blur never reaches the game's own 2D text behind them
+		float = 0.04,
+		popup = 0.02, -- lists that open over other controls
+		dialog = 0.08,
+		notice = 0.12,
+		sheen = 0.95,
+		sidebarSheen = 0.87, -- the sidebar carries the stronger tinted reflection
+		sidebarBand = 0.93,
+	}
+
 	function X.effects(window)
 		local scope = window.scope
+		local GLASS = X.GLASS
 		local state = {
 			accentGradient = false,
 			windowGradient = false,
@@ -164,7 +186,7 @@ do
 					Name = "GlassSpecular",
 					Visible = false,
 					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 0.93,
+					BackgroundTransparency = GLASS.sheen,
 					Size = UDim2.new(1, -4, 0, 28),
 					Position = UDim2.fromOffset(2, 2),
 					ZIndex = depth,
@@ -186,7 +208,7 @@ do
 				X.make("Frame", {
 					Name = "GlassSheen",
 					Visible = false,
-					BackgroundTransparency = 0.87,
+					BackgroundTransparency = GLASS.sheen,
 					Size = UDim2.fromScale(1, 1),
 					ZIndex = depth,
 				}, parent),
@@ -235,6 +257,8 @@ do
 				layer.edge.Color = ColorSequence.new(accent:Lerp(white, 0.58), secondary)
 			end
 		end))
+		glass[2].sheen.BackgroundTransparency = GLASS.sidebarSheen
+		glass[2].band.BackgroundTransparency = GLASS.sidebarBand
 		-- an opaque plate under the raised sidebar, so the tabs behind it never show through
 		local plate = X.round(
 			X.make("Frame", {
@@ -254,12 +278,14 @@ do
 		-- the island and dashboard join in: a sheen over their fill, no extra rim
 		local extras = {}
 		state.glassOn = false
+		-- see: a name from X.GLASS ("float" when left out) or a transparency of your own
 		function state.addGlass(frame, radius, see)
+			see = GLASS[see] or tonumber(see) or GLASS.float
 			local sheen = X.round(
 				X.make("Frame", {
 					Name = "GlassSheen",
 					Visible = state.glassOn,
-					BackgroundTransparency = 0.87,
+					BackgroundTransparency = GLASS.sheen,
 					BackgroundColor3 = white,
 					Size = UDim2.fromScale(1, 1),
 					ZIndex = 0,
@@ -277,15 +303,15 @@ do
 			}, sheen)
 			table.insert(extras, {
 				frame = frame,
-				see = see or 0.16,
+				see = see,
 				sheen = sheen,
 				reflection = reflection,
 				band = specular(frame, radius, 0),
 			})
-			frame.BackgroundTransparency = state.glassOn and (see or 0.16) or 0
+			frame.BackgroundTransparency = state.glassOn and see or 0
 		end
 		for _, frame in ipairs(window.glassQueue or {}) do
-			state.addGlass(frame, 8, 0.1)
+			state.addGlass(frame, 8, "popup")
 		end
 		window.glassQueue = nil
 		scope:Add(X.paint(function()
@@ -293,15 +319,18 @@ do
 				item.reflection.Color = ColorSequence.new(white, X.colors.Accent2:Lerp(white, 0.55))
 			end
 		end))
-		-- cards sitting on a glass panel: a faint frosted fill with light caught on the top
-		-- edge only (a full outline reads as a wireframe). "Text" is the colour that stands
-		-- out in every theme. No child frames, so a card's own layout is never disturbed.
+		-- cards sitting on a glass panel: a see-through fill in the theme's own colour with light
+		-- caught on the top edge only (a full outline reads as a wireframe). No child frames, so a
+		-- card's own layout is never disturbed.
 		local tiles = {}
 		local function paintTile(tile)
 			local on = state.glassOn
-			if tile.slot then
-				X.bind(tile.frame, "BackgroundColor3", on and "Text" or tile.slot)
-				tile.frame.BackgroundTransparency = on and 0.94 or tile.solid
+			if tile.card then
+				-- Card opacity owns the fill of the menu's cards, with glass on or off
+				tile.frame.BackgroundTransparency = window.cardTransparency or tile.solid
+			elseif tile.slot then
+				X.bind(tile.frame, "BackgroundColor3", on and "Element" or tile.slot)
+				tile.frame.BackgroundTransparency = on and GLASS.tile or tile.solid
 			end
 			if tile.rim then
 				if not tile.ownEdge then
@@ -320,7 +349,7 @@ do
 			if not state.glassOn then
 				return
 			end
-			frame.BackgroundTransparency = see
+			frame.BackgroundTransparency = GLASS[see] or see
 			local rim = frame:FindFirstChildOfClass("UIStroke")
 			if rim then
 				X.bind(rim, "Color", "Text")
@@ -335,7 +364,7 @@ do
 			-- that are both on always look the same, whatever they were when glass came on
 			if object.Name == "SwitchBox" then
 				local off = X.slotOf(object, "BackgroundColor3") == "Element"
-				object.BackgroundTransparency = (state.glassOn and off) and 0.8 or 0
+				object.BackgroundTransparency = (state.glassOn and off) and GLASS.control or 0
 				return
 			end
 			if frosted[object] == nil then
@@ -353,7 +382,7 @@ do
 				end
 				frosted[object] = object.BackgroundTransparency
 			end
-			object.BackgroundTransparency = state.glassOn and 0.8 or frosted[object]
+			object.BackgroundTransparency = state.glassOn and GLASS.control or frosted[object]
 		end
 		function state.frostAll()
 			for _, section in ipairs(window.sections) do
@@ -369,12 +398,14 @@ do
 		end
 		-- slot: the fill's usual colour, or false when the caller paints the fill itself.
 		-- ownEdge: the outline's colour carries state, so the caller colours it.
-		function state.addGlassTile(frame, slot, ownEdge)
+		-- card: a card of the menu, whose fill follows the Card opacity setting.
+		function state.addGlassTile(frame, slot, ownEdge, card)
 			local rim = frame:FindFirstChildOfClass("UIStroke")
 			local tile = {
 				frame = frame,
 				slot = if slot == nil then "Panel" else slot,
 				ownEdge = ownEdge,
+				card = card,
 				solid = frame.BackgroundTransparency or 0,
 				rim = rim,
 				rimSolid = rim and rim.Transparency,
@@ -393,32 +424,54 @@ do
 		end
 		-- the frost: Roblox cannot blur behind one panel, so the 3D view is blurred while open
 		local blur
-		state.glassBlur = true
+		local BLUR_FADE = 0.3
+		state.glassBlur, state.blurStrength = true, 18
 		function state.refreshBlur()
-			local wanted = state.glassOn and state.glassBlur and window.visible ~= false
-			if wanted and not blur then
-				pcall(function()
-					blur = Instance.new("BlurEffect")
-					blur.Name = "ExorionGlassBlur"
-					blur.Size = 18
-					blur.Parent = game:GetService("Lighting")
-				end)
-			elseif not wanted and blur then
-				blur:Destroy()
+			local wanted = state.glassOn and state.glassBlur and window.visible ~= false and not state.saver
+			if wanted then
+				if not blur then
+					pcall(function()
+						local made = Instance.new("BlurEffect")
+						made.Name = "ExorionGlassBlur"
+						made.Size = 0
+						made.Parent = game:GetService("Lighting")
+						blur = made
+					end)
+				end
+				if blur then
+					X.tween(blur, BLUR_FADE, { Size = state.blurStrength })
+				end
+			elseif blur then
+				-- a new blur is made if the menu opens again before this one has faded out
+				local old = blur
 				blur = nil
+				X.tween(old, BLUR_FADE, { Size = 0 })
+				if X.instant then
+					old:Destroy()
+				else
+					task.delay(BLUR_FADE, function()
+						old:Destroy()
+					end)
+				end
 			end
 		end
 		scope:Add(function()
 			if blur then
+				X.stopMotion(blur)
 				blur:Destroy()
 				blur = nil
 			end
 		end)
 		function state.setGlass(enabled, transparency)
+			window.surface.BackgroundTransparency = enabled and (GLASS.window + transparency * 0.5)
+				or transparency
+			-- the Window opacity slider lands here on every step: only a real switch repaints the rest
+			if enabled == state.glassOn then
+				return
+			end
 			state.glassOn = enabled
 			state.refreshBlur()
-			window.surface.BackgroundTransparency = enabled and (0.28 + transparency * 0.4) or transparency
-			window.sidebar.BackgroundTransparency = enabled and 0.2 or 0
+			window.sidebar.BackgroundTransparency = enabled and GLASS.sidebar or 0
 			plate.Visible = enabled
 			window.surfaceEdge.Enabled = not enabled
 			window.sidebarEdge.Enabled = not enabled
@@ -654,7 +707,6 @@ do
 			X.make("TextButton", {
 				Name = "Watermark",
 				Visible = false,
-				BackgroundTransparency = 0.08,
 				AutomaticSize = Enum.AutomaticSize.XY,
 				Size = UDim2.fromOffset(0, 0),
 				Theme = { BackgroundColor3 = "Panel" },
@@ -664,7 +716,7 @@ do
 		X.stroke(mark, "Outline", 0.35)
 		-- Liquid Glass sits on the pill; the readings live in an inner frame, so the list
 		-- layout never picks up the glass layers
-		state.addGlass(mark, 8, 0.1)
+		state.addGlass(mark, 8, "float")
 		local inner = X.make("Frame", {
 			Name = "WatermarkBody",
 			BackgroundTransparency = 1,
@@ -814,6 +866,10 @@ do
 				return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
 			end)
 			state.ping = ok and math.floor(ping + 0.5) or nil
+			mark.Visible = state.watermark
+			if not state.watermark then
+				return
+			end
 			local fps, ms = state.fps, state.ping
 			show(fpsText, fps, "fps", fps >= 50 and "Text" or (fps >= 30 and "Warn" or "Risky"))
 			show(
@@ -825,7 +881,6 @@ do
 			if state.watermarkOpen then
 				drawDetails()
 			end
-			mark.Visible = state.watermark
 			local at = CORNER[state.watermarkAt] and state.watermarkAt or "Top Right"
 			local corner = CORNER[at]
 			mark.AnchorPoint, mark.Position = corner[1], corner[2]
@@ -853,11 +908,13 @@ do
 			alive = false
 		end)
 		task.spawn(function()
+			-- the island and Home read these numbers too: a failed reading is reported once and skipped
+			local reported = false
 			while alive do
-				local ok, problem = pcall(sample)
-				if not ok then
+				local ok, problem = pcall(state.sample)
+				if not ok and not reported then
+					reported = true
 					X.report("watermark", problem)
-					return
 				end
 				task.wait(0.5)
 			end

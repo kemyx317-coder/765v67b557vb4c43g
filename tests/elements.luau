@@ -581,6 +581,90 @@ do
 	assert(not pages.Frame.Visible, "the tabs stayed")
 end
 
+-- ---- quick bar ----
+do
+	local input = game:GetService("UserInputService")
+	local heartbeat = game:GetService("RunService").Heartbeat
+	local card = tab:AddSection({ Title = "Quick", Column = 2 })
+	card:AddToggle("QbFly", { Title = "Quick fly", Action = true })
+	local held, pressed = {}, 0
+	local bar = window:AddQuickBar(card, {
+		Items = {
+			{ Name = "Fly", Icon = "move", Id = "QbFly" },
+			{ Name = "Up", Icon = "chevron-up", When = "QbFly", Hold = function(down) table.insert(held, down) end },
+			{ Name = "Go", Icon = "play", Run = function() pressed += 1 end },
+			{ Name = "Finger", Icon = "crosshair", Touch = true, Hold = function() end },
+			{ Name = "Gone", Icon = "x", Id = "NoSuchOption" },
+		},
+		Default = { "Fly", "Up", "Go", "Finger", "Gone" },
+	})
+	local options = library.Options
+	local frame = window.backLayer:FindFirstChild("QuickBar")
+	local function tile(name)
+		for _, entry in ipairs(bar.tiles) do
+			if entry.item.Name == name then
+				return entry
+			end
+		end
+	end
+	assert(options.QuickBar.Value == false and not frame.Visible, "it shows by default with a mouse")
+	window:SetVisible(false)
+	options.QuickBar:SetValue(true)
+	assert(frame.Visible and tile("Menu") and tile("Fly") and tile("Stop all"), "the bar is not there")
+	assert(not tile("Up") and not tile("Finger") and not tile("Gone"), "a button shows that should not")
+	tile("Go").button.Activated:Fire()
+	tile("Fly").button.Activated:Fire()
+	assert(pressed == 1 and options.QbFly.Value == true and tile("Fly").on, "a tap did nothing")
+	-- a button that is only there while something is on, and works while held
+	bar.Refresh()
+	local up = assert(tile("Up"), "the button for flying up is missing")
+	local press = { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector3.new(0, 0, 0) }
+	up.button.InputBegan:Fire(press)
+	assert(held[1] == true and #held == 1, "holding does nothing")
+	input.InputEnded:Fire(press)
+	assert(held[2] == false, "letting go does nothing")
+	-- never stuck: it goes away while a finger is on it
+	up.button.InputBegan:Fire(press)
+	tile("Stop all").button.Activated:Fire()
+	bar.Refresh()
+	assert(options.QbFly.Value == false and not tile("Up") and held[4] == false, "a held button got stuck")
+	input.InputEnded:Fire(press)
+	-- a phone: bigger, finger buttons, and it wraps instead of running off the screen
+	input.TouchEnabled = true
+	window.gui.AbsoluteSize = Vector2.new(220, 700)
+	window:Fit()
+	bar.Refresh()
+	assert(tile("Finger") and frame.Size.X.Offset * frame:FindFirstChildOfClass("UIScale").Scale <= 220, "it is wider than the phone")
+	assert(tile("Stop all").button.Position.Y.Offset > tile("Menu").button.Position.Y.Offset, "it did not wrap")
+	input.TouchEnabled = false
+	window.gui.AbsoluteSize = Vector2.new(1920, 1080)
+	window:Fit()
+	-- a tap on the dots folds it, a drag moves it, and the place is kept
+	bar.Refresh()
+	local function grip()
+		return frame:FindFirstChild("Content"):FindFirstChild("Grip")
+	end
+	grip().InputBegan:Fire(press)
+	input.InputEnded:Fire(press)
+	bar.Refresh()
+	assert(bar.folded and #bar.tiles == 0, "a tap did not fold it")
+	grip().InputBegan:Fire(press)
+	input.InputEnded:Fire(press)
+	bar.Refresh()
+	local before = frame.Position
+	grip().InputBegan:Fire(press)
+	input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = Vector3.new(60, 90, 0) })
+	input.InputEnded:Fire(press)
+	assert(not bar.folded and frame.Position.X.Offset == before.X.Offset + 60, "it does not follow the drag")
+	assert(bar.GetPosition().y > 0, "its place is not saved")
+	-- away while the menu covers the screen
+	window:SetVisible(true)
+	bar.Refresh()
+	assert(not frame.Visible, "it covers the menu")
+	options.QuickBar:SetValue(false)
+	heartbeat:Fire(1 / 60)
+end
+
 -- ---- pet ----
 do
 	local pet = window.pet
@@ -648,7 +732,7 @@ do
 	local pick = library.Options.ExorionBorder
 	assert(pick and pick.Value == "None" and not borders.list[1].frame.Visible, "a border shows by default")
 	local count = #borders.list
-	assert(count == 3, "window, sidebar and island should have one: " .. count)
+	assert(count == 4, "window, sidebar, island and quick bar should have one: " .. count)
 	for _, style in ipairs({ "Flow", "Alive", "Frost" }) do
 		pick:SetValue(style)
 		for _, entry in ipairs(borders.list) do

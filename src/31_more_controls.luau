@@ -337,6 +337,8 @@ do
 		handle:Select(1)
 		return handle
 	end
+	-- the Settings tab builds with this one, whatever a panel does to the public method
+	X.cardTabs = Section.AddTabs
 
 	-- ---- live list: drops, kills, players nearby ----
 	-- items: { Title, Detail, Image or Icon or Player, Color = theme slot }; a plain string works too.

@@ -208,8 +208,8 @@ do
 		section.stroke.LineJoinMode = Enum.LineJoinMode.Round
 		local effects = window.effects
 		if effects then
-			-- Liquid Glass: the card is a frosted tile and the controls inside turn translucent
-			effects.addGlassTile(root, "Panel")
+			-- Liquid Glass: the card and the controls inside it turn translucent
+			effects.addGlassTile(root, "Panel", false, true)
 			window.scope:Connect(root.DescendantAdded, function(object)
 				if effects.glassOn then
 					task.defer(effects.frost, object)
@@ -402,6 +402,7 @@ do
 		self.tab:_canvas()
 	end
 
+	-- transparency is what the cards rest at, glass included; everything else reads it from the window
 	function X.setCardAppearance(window, transparency, glow)
 		window.cardTransparency, window.cardGlow = transparency, glow
 		local glass = window.effects and window.effects.glassOn

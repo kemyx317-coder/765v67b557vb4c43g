@@ -2,6 +2,7 @@
 -- 3D shapes drawn in characters, like the Exorion desktop app.
 --
 -- Built to cost next to nothing:
+--   * the finished characters are kept as one picture (a CanvasGroup) between two views
 --   * a shape is six TextLabels (three shades, odd and even rows), never one object per character
 --   * a view of a shape is worked out once and kept, so the sway only swaps ready strings
 --   * new views are worked out in slices of a millisecond or less, less still at a high frame rate
@@ -335,9 +336,18 @@ do
 		ruler.Size = UDim2.fromOffset(600, 20)
 		ruler.Parent = hero
 
+		-- Thousands of outlined characters cost 1.5 ms in every frame, moving or not. A canvas group
+		-- keeps them as one finished picture and only draws them again when a view changes.
+		local canvas = X.make("CanvasGroup", {
+			Name = "Canvas",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 2,
+		}, hero)
+
 		local function art(name, sway, tilt, reach)
 			local item = { shape = SHAPES[name], sway = sway, tilt = tilt, reach = reach, views = {} }
-			item.sheet = sheet(hero, 3, 2)
+			item.sheet = sheet(canvas, 3, 2)
 			item.sheet.frame.Name = name == "icon" and "DiscordIcon" or "Wordmark"
 			item.sheet.frame.AnchorPoint = Vector2.new(0.5, 0.5)
 			item.hit = X.make("TextButton", {
@@ -609,6 +619,7 @@ do
 
 		-- ---- one step ----
 		local nextStep, started = 0, os.clock()
+		local hidden = false
 		local function step(now)
 			if measure() or resized then
 				layout()
@@ -670,6 +681,20 @@ do
 			if not window.visible or window.selected ~= tab then
 				return
 			end
+			-- the menu grows a little while it opens, and characters this small cannot follow that:
+			-- the shapes wait for the final size and then fade in
+			if math.abs((tonumber(window.uiScale.Scale) or 1) - (window.scale or 1)) > 0.002 then
+				if not hidden then
+					hidden = true
+					X.stopMotion(canvas)
+					canvas.GroupTransparency = 1
+				end
+				return
+			elseif hidden then
+				hidden = false
+				nextStep = 0
+				X.tween(canvas, 0.2, { GroupTransparency = 0 })
+			end
 			if word.job or icon.job then
 				work(tonumber(dt) or 1 / 60)
 			end
@@ -723,7 +748,7 @@ do
 		measure()
 		layout()
 		if window.effects.addGlassTile then
-			window.effects.addGlassTile(hero)
+			window.effects.addGlassTile(hero, "Panel", false, true)
 		end
 
 		-- the server's name and live member counts, read from the invite; plain words offline

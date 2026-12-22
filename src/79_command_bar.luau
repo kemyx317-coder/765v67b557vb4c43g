@@ -403,7 +403,7 @@ do
 				12
 			)
 			X.stroke(box, "Outline")
-			window.effects.glassSurface(box, 0.12)
+			window.effects.glassSurface(box, "dialog")
 			local zoom = X.make("UIScale", { Scale = scale }, box)
 			X.pop(zoom, 0.95, scale, 0.2)
 			X.icon(box, "search", 16, "DimText", { Position = UDim2.fromOffset(16, 15) })

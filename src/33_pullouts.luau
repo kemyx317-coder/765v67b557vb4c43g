@@ -54,9 +54,7 @@ do
 			if window.effects.glassOn or window:TouchTarget() then
 				away = false
 			end
-			local rest = window.effects.glassOn and out.section.Root.BackgroundTransparency
-				or window.cardTransparency
-				or 0
+			local rest = window.cardTransparency or 0
 			X.tween(out.section.Root, 0.25, { BackgroundTransparency = away and AWAY or rest })
 			X.tween(out.frame, 0.25, { BackgroundTransparency = away and 1 or 0.08 })
 		end
@@ -70,9 +68,7 @@ do
 			section.out = nil
 			table.remove(self.list, table.find(self.list, out))
 			X.stopMotion(section.Root)
-			if not window.effects.glassOn then
-				section.Root.BackgroundTransparency = window.cardTransparency or 0
-			end
+			section.Root.BackgroundTransparency = window.cardTransparency or 0
 			section.Root.Parent = section.tab.columns[section.column]
 			out.scope:Destroy()
 			section.tab:_renumber()

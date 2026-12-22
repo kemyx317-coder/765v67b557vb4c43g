@@ -597,7 +597,7 @@ do
 	local themed = new("TextLabel")
 	library:BindTheme(themed, "TextColor3", "Accent")
 	local function checkLogo(preset)
-		local expected = "rbxasset://ExorionPanel/aperture-" .. preset .. ".png"
+		local expected = "rbxasset://ExorionHub/assets/aperture-" .. preset .. ".png"
 		check(window.brandImage.Image == expected, "sidebar logo did not follow " .. preset)
 		local descendants = window.gui:GetDescendants()
 		for _, name in ipairs({ "DashboardLogo", "IslandLogo" }) do
@@ -618,29 +618,77 @@ do
 	checkLogo("Ocean")
 	window:SelectTab(settingsTab, true)
 	set("Color_Accent", hex)
-	set("ExorionThemePreview", "Crimson")
+	-- a theme picked over hand-made colours offers them back
+	local offered, offer = nil, window.OfferUndo
+	window.OfferUndo = function(_, _, undo)
+		offered = undo
+	end
+	set("ThemeColor", "Crimson")
 	checkLogo("Crimson")
-	check(
-		themed.TextColor3 ~= hex and value("Color_Accent") == hex and value("ThemeColor") == "Ocean",
-		"theme preview mutated saved colors"
-	)
-	set("ExorionThemePreview", "Ember")
-	checkLogo("Ember")
-	press("Cancel preview")
+	check(themed.TextColor3 ~= hex and offered ~= nil, "a new theme did not offer the edited colours back")
+	if offered then
+		offered()
+	end
 	checkLogo("Ocean")
-	check(themed.TextColor3 == hex, "cancel did not restore original custom colors")
-	set("ExorionThemePreview", "Crimson")
-	window:SelectTab(window.HomeTab, true)
-	check(themed.TextColor3 == hex, "changing tabs did not cancel preview")
-	window:SelectTab(settingsTab, true)
-	set("ExorionThemePreview", "White")
-	local white = themed.TextColor3
-	press("Apply preview")
-	checkLogo("White")
 	check(
-		value("ThemeColor") == "White" and value("Color_Accent") == white and themed.TextColor3 == white,
-		"apply did not commit preview"
+		value("ThemeColor") == "Ocean" and value("Color_Accent") == hex and themed.TextColor3 == hex,
+		"undo did not bring the edited colours back"
 	)
+	press("Reset theme")
+	offered = nil
+	set("ThemeColor", "White")
+	check(offered == nil, "an untouched theme offered an undo")
+	window.OfferUndo = offer
+	-- settings hide while the thing they belong to is off
+	local function shown(id)
+		return library.Options[id].Frame.Visible
+	end
+	for _, case in ipairs({
+		{ "Weather", "Off", "Snow", { "WeatherArea", "WeatherAmount", "WeatherSize" } },
+		{ "Pattern", "None", "Dots", { "PatternStrength" } },
+		{ "AccentGradient", false, true, { "Shimmer", "GradientAngle" } },
+		{ "Watermark", false, true, { "WatermarkPosition" } },
+		{ "UISounds", false, true, { "UISoundVolume" } },
+		{ "LiquidGlass", false, true, { "LiquidGlassBlur", "LiquidGlassBlurStrength" } },
+	}) do
+		local was, wasWindow = value(case[1]), value("WindowGradient")
+		set("WindowGradient", false)
+		set(case[1], case[2])
+		for _, id in ipairs(case[4]) do
+			check(not shown(id), id .. " shows while it does nothing")
+		end
+		set(case[1], case[3])
+		for _, id in ipairs(case[4]) do
+			check(shown(id), id .. " stayed hidden")
+		end
+		set(case[1], was)
+		set("WindowGradient", wasWindow)
+	end
+	-- one bad reading does not stop the fps and ping for good
+	do
+		local fx = window.effects
+		local sample, calls = fx.sample, 0
+		fx.sample = function()
+			calls += 1
+			error("test reading")
+		end
+		task.wait(1.2)
+		fx.sample = sample
+		check(calls >= 2, "one failed reading stopped the fps and ping")
+		local reports = 0
+		for index = #warnings, 1, -1 do
+			if tostring(warnings[index]):find("test reading", 1, true) then
+				table.remove(warnings, index)
+				reports += 1
+			end
+		end
+		check(reports == 1, "a failing reading was reported " .. reports .. " times")
+		for index = #library.Errors, 1, -1 do
+			if tostring(library.Errors[index].message):find("test reading", 1, true) then
+				table.remove(library.Errors, index)
+			end
+		end
+	end
 	set("ThemeColor", "Ocean")
 	window:SetIcon("rbxassetid://123")
 	set("ThemeColor", "Blue")
@@ -1048,6 +1096,20 @@ end
 -- Glass is orthogonal to the palette and restores both opacity sliders on exit.
 do
 	local oldCard, oldWindow = value("CardOpacity"), value("WindowOpacity")
+	-- what 40_effects.luau's X.GLASS says; change both together
+	local GLASS = { window = 0.2, sidebar = 0.2, card = 0.4, tile = 0.5, control = 0.35, float = 0.04 }
+	local function near(a, b)
+		return math.abs(a - b) < 0.001
+	end
+	local card = window.sections[1].Root
+	local lighting = game:GetService("Lighting")
+	local function blur()
+		return lighting:FindFirstChild("ExorionGlassBlur")
+	end
+	-- each opacity slider leaves the other one alone
+	set("CardOpacity", 70)
+	set("WindowOpacity", 90)
+	check(near(card.BackgroundTransparency, 0.3), "window opacity reset the card opacity")
 	local sheen = window.decor:FindFirstChild("GlassSheen")
 	local sidebarSheen = window.sidebar:FindFirstChild("GlassSheen")
 	local rim = window.surface:FindFirstChild("GlassRim")
@@ -1081,7 +1143,7 @@ do
 	check(hovered ~= nil, "test needs the Reset card layout button")
 	hovered.MouseEnter:Fire()
 	set("LiquidGlass", true)
-	check(hovered.BackgroundTransparency == 0.8, "a hovered button was skipped by the glass frost")
+	check(hovered.BackgroundTransparency == GLASS.control, "a hovered button was skipped by the glass frost")
 	hovered.MouseLeave:Fire()
 	local switchBox
 	for _, object in ipairs(library.Options.DemoRun.Frame:GetDescendants()) do
@@ -1089,16 +1151,19 @@ do
 			switchBox = object
 		end
 	end
-	check(switchBox and switchBox.BackgroundTransparency == 0.8, "an off switch is not frosted on glass")
+	check(
+		switchBox and switchBox.BackgroundTransparency == GLASS.control,
+		"an off switch is not frosted on glass"
+	)
 	set("DemoRun", true)
 	check(switchBox.BackgroundTransparency == 0, "an on switch stayed frosted on glass")
 	set("DemoRun", false)
-	check(switchBox.BackgroundTransparency == 0.8, "a switch turned off again was not frosted")
+	check(switchBox.BackgroundTransparency == GLASS.control, "a switch turned off again was not frosted")
 	set("DemoRun", switchWas)
 	check(
-		plate.BackgroundTransparency == 0.1
-			and hudCard.BackgroundTransparency == 0.94
-			and hudStage.BackgroundTransparency == 0.94
+		plate.BackgroundTransparency == GLASS.float
+			and hudCard.BackgroundTransparency == GLASS.tile
+			and hudStage.BackgroundTransparency == GLASS.tile
 			and statHolder.BackgroundTransparency == 1,
 		"glass did not reach the dashboard cards"
 	)
@@ -1112,24 +1177,70 @@ do
 	end
 	local islandParts = { isle("IslandVital1"), isle("IslandDashboard"), isle("IslandCopy") }
 	for _, part in ipairs(islandParts) do
-		check(part.BackgroundTransparency == 0.94, "glass did not reach the island's " .. part.Name)
+		check(part.BackgroundTransparency == GLASS.tile, "glass did not reach the island's " .. part.Name)
 	end
-	check(isle("Island").BackgroundTransparency == 0.1, "island shell is not glass")
+	check(isle("Island").BackgroundTransparency == GLASS.float, "island shell is not glass")
 	check(
 		sheen.Visible and sidebarSheen.Visible and rim.Enabled and not window.surfaceEdge.Enabled,
 		"glass reflections and rim did not toggle"
 	)
 	check(
-		window.surface.BackgroundTransparency == 0.28
-			and window.sidebar.BackgroundTransparency == 0.2
-			and window.sections[1].Root.BackgroundTransparency == 0.9,
+		near(window.surface.BackgroundTransparency, GLASS.window)
+			and near(window.sidebar.BackgroundTransparency, GLASS.sidebar)
+			and near(card.BackgroundTransparency, GLASS.card),
 		"glass did not tint all three surfaces"
 	)
+	-- small grey text over a white game view, darkened by the window's own shadow
+	do
+		local function channel(v)
+			return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+		end
+		local function light(c)
+			return 0.2126 * channel(c.R) + 0.7152 * channel(c.G) + 0.0722 * channel(c.B)
+		end
+		local function contrast(a, b)
+			local x, y = light(a), light(b)
+			return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
+		end
+		local function over(object, behind)
+			return object.BackgroundColor3:Lerp(behind, object.BackgroundTransparency)
+		end
+		local scene = roblox.Color3.new(0.45, 0.45, 0.45)
+		local themeWas = value("ThemeColor")
+		for _, name in ipairs({ "Exorion", "Blue", "Mint", "Crimson", "Lavender", "Black" }) do
+			set("ThemeColor", name)
+			local grey = library:GetPalette().DimText
+			local page = over(window.surface, scene)
+			for where, back in pairs({
+				page = page,
+				card = over(card, page),
+				sidebar = over(window.sidebar, over(window.sidebarPlate, scene)),
+			}) do
+				local got = contrast(grey, back)
+				check(got >= 4, ("%s: grey text on the glass %s is only %.2f:1"):format(name, where, got))
+			end
+		end
+		set("ThemeColor", themeWas)
+	end
+	-- the blur follows its strength, and stays off in Performance saver and with the menu closed
+	check(blur() ~= nil and blur().Size == 18, "glass blur is missing")
+	set("LiquidGlassBlurStrength", 30)
+	check(blur().Size == 30, "blur strength did not respond")
+	set("LiquidGlassBlurStrength", 18)
+	set("ExorionPerformance", true)
+	task.wait(0.35)
+	check(blur() == nil, "Performance saver kept the blur")
+	set("ExorionPerformance", false)
+	check(blur() ~= nil, "the blur did not come back after Performance saver")
+	window:SetVisible(false)
+	window:SetVisible(true)
+	task.wait(0.35)
+	check(blur() ~= nil and blur().Size == 18, "reopening the menu during the fade lost the blur")
 	-- the controls inside a card turn translucent too, and come back when glass goes off
 	local frostedControls = 0
 	for _, section in ipairs(window.sections) do
 		for _, object in ipairs(section.Root:GetDescendants()) do
-			if object.BackgroundTransparency == 0.8 then
+			if object.BackgroundTransparency == GLASS.control then
 				frostedControls += 1
 			end
 		end
@@ -1143,9 +1254,21 @@ do
 		"glass did not follow theme"
 	)
 	set("ThemeColor", "Ocean")
+	-- a slider step changes the window alone: it does not repaint every control of the menu
+	local frost, repainted = window.effects.frost, 0
+	window.effects.frost = function(object)
+		repainted += 1
+		return frost(object)
+	end
 	set("WindowOpacity", 70)
-	set("CardOpacity", 95)
-	check(window.sections[1].Root.BackgroundTransparency > 0.12, "card slider did not respond with glass on")
+	window.effects.frost = frost
+	check(repainted == 0, "a window opacity step repainted " .. repainted .. " controls")
+	check(near(window.surface.BackgroundTransparency, GLASS.window + 0.15), "window slider is dead on glass")
+	set("CardOpacity", 70)
+	check(near(card.BackgroundTransparency, GLASS.card + 0.3), "card slider did not respond with glass on")
+	set("WindowOpacity", 71)
+	check(near(card.BackgroundTransparency, GLASS.card + 0.3), "window opacity reset the glass cards")
+	set("WindowOpacity", 70)
 	local wallpaper = window.decor:FindFirstChild("Wallpaper")
 	check(sheen.ZIndex > wallpaper.ZIndex and sidebarSheen.ZIndex == 0, "glass layering changed")
 	-- the opaque plate under the raised sidebar must narrow and widen with it, or it hides the pages
@@ -1186,7 +1309,7 @@ do
 		"dashboard cards stayed see-through with glass off"
 	)
 	for _, part in ipairs(islandParts) do
-		check(part.BackgroundTransparency ~= 0.94, "island stayed see-through: " .. part.Name)
+		check(part.BackgroundTransparency ~= GLASS.tile, "island stayed see-through: " .. part.Name)
 	end
 	set("CardOpacity", oldCard)
 	set("WindowOpacity", oldWindow)

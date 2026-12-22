@@ -371,8 +371,9 @@ do
 		toggle("ExorionPerformance", "Performance saver", false, function(value)
 			saver = value
 			window.saver, effects.saver, window.dashboard.saver = value, value, value
+			effects.refreshBlur()
 			motion()
-		end, "No motion, weather or model previews, and slower refreshing", privacy)
+		end, "No motion, weather, blur or model previews, and slower refreshing", privacy)
 		toggle("ExorionStreamer", "Streamer mode", false, function(value)
 			window:SetStreamer(value)
 		end, "Hides your name, avatar, Job ID and webhook address", privacy)
@@ -493,7 +494,6 @@ do
 
 		-- ============ Dashboard ============
 		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
-		window.DashboardSection = board
 		local statusText = {
 			live = "Live",
 			waiting = "Waiting. Start a feature that sends dashboard data.",
@@ -545,21 +545,11 @@ do
 
 		-- ============ Theme ============
 		local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
+		local themePages = X.cardTabs(theme, { "Theme", "Glass", "Background", "Custom" })
+		local looks, glassPage = themePages.Pages[1], themePages.Pages[2]
+		local backdrop, custom = themePages.Pages[3], themePages.Pages[4]
 		local preset
 		local pickers = {}
-		local committed, committedLogoTheme, previewName
-		local previewNote, previewChoice
-		local function discardPreview()
-			if committed then
-				X.colors = committed
-				X.logoTheme = committedLogoTheme
-				committed, committedLogoTheme, previewName = nil, nil, nil
-				previewChoice:SetValue(nil, true)
-				X.repaint()
-				previewNote:SetValue("Preview canceled. Your saved theme is unchanged.")
-			end
-		end
-		window.cancelThemePreview = discardPreview
 		local function resolveThemeName(name)
 			return name == "Light" and "White" or name
 		end
@@ -568,13 +558,13 @@ do
 			if X.PRESETS[name] then
 				return X.PRESETS[name]
 			end
-			local custom = configs.themes[name]
-			if type(custom) ~= "table" then
+			local own = configs.themes[name]
+			if type(own) ~= "table" then
 				return nil
 			end
 			local result = table.clone(X.PRESETS[X.DEFAULT_THEME])
 			for _, slot in ipairs(X.SLOTS) do
-				local ok, colour = pcall(Color3.fromHex, custom[slot])
+				local ok, colour = pcall(Color3.fromHex, own[slot])
 				if ok then
 					result[slot] = colour
 				end
@@ -585,13 +575,7 @@ do
 			name = resolveThemeName(name)
 			local colours = presetColours(name)
 			if not colours then
-				discardPreview()
 				return
-			end
-			if committed then
-				committed, committedLogoTheme, previewName = nil, nil, nil
-				previewChoice:SetValue(nil, true)
-				previewNote:SetValue("Choose a theme to preview it without saving.")
 			end
 			X.colors = table.clone(colours)
 			X.logoTheme = name
@@ -602,45 +586,52 @@ do
 		end
 		local function themeNames()
 			local names = table.clone(X.PRESET_NAMES)
-			local custom = {}
+			local own = {}
 			for name in pairs(configs.themes) do
-				table.insert(custom, name)
+				table.insert(own, name)
 			end
-			table.sort(custom)
-			table.move(custom, 1, #custom, #names + 1, names)
+			table.sort(own)
+			table.move(own, 1, #own, #names + 1, names)
 			return names
 		end
 		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
-		preset = theme:AddDropdown("ThemeColor", {
+		-- a new theme replaces colours the user edited by hand, so that comes with a way back
+		local active = initial
+		local function sameColours(one, other)
+			for _, slot in ipairs(X.SLOTS) do
+				if one[slot]:ToHex() ~= other[slot]:ToHex() then
+					return false
+				end
+			end
+			return true
+		end
+		local function pickTheme(name)
+			local from, old, base = active, X.colors, presetColours(active)
+			applyPreset(name)
+			active = name
+			if
+				window.ready
+				and not configs.applying
+				and base
+				and not sameColours(old, base)
+				and not sameColours(old, X.colors)
+			then
+				window:OfferUndo("Your own colours were replaced by " .. name .. ".", function()
+					preset:SetValue(from)
+					for slot, picker in pairs(pickers) do
+						picker:SetValue(old[slot])
+					end
+				end)
+			end
+		end
+		preset = looks:AddDropdown("ThemeColor", {
 			Title = "Active theme",
 			Values = themeNames(),
 			Default = initial,
-			Callback = applyPreset,
-		})
-		previewChoice = theme:AddDropdown("ExorionThemePreview", {
-			Title = "Try a theme",
-			Values = themeNames(),
 			Searchable = true,
-			Save = false,
-			Callback = function(name)
-				local colours = presetColours(name)
-				if not colours then
-					discardPreview()
-					return
-				end
-				if not committed then
-					committed = table.clone(X.colors)
-					committedLogoTheme = X.logoTheme
-				end
-				previewName = name
-				X.colors = table.clone(colours)
-				X.logoTheme = name
-				X.repaint()
-				previewNote:SetValue("Previewing " .. name .. " · Not saved")
-			end,
+			Callback = pickTheme,
 		})
-		previewNote = theme:AddParagraph({ Content = "Choose a theme to preview it without saving." })
-		local swatches = theme:AddPanel(24)
+		local swatches = looks:AddPanel(24)
 		X.list(swatches, 4, { FillDirection = Enum.FillDirection.Horizontal })
 		for _, slot in ipairs({ "Background", "Panel", "Element", "Accent", "Accent2", "Text" }) do
 			local swatch = X.round(
@@ -652,31 +643,24 @@ do
 			)
 			X.stroke(swatch, "Outline")
 		end
-		pair(theme, "Apply preview", function()
-			if not previewName then
-				notify("Choose a theme to preview first.")
-				return
-			end
-			local name = previewName
-			preset:SetValue(name)
-			previewNote:SetValue(name .. " applied.")
-		end, "Cancel preview", discardPreview)
 		configs.onThemes = function()
-			discardPreview()
 			preset:SetValues(themeNames())
-			previewChoice:SetValues(themeNames())
 		end
 		local look = { glass = false, cards = false, card = 100, window = 100 }
 		local function cards()
 			local transparency = (100 - look.card) / 100
-			X.setCardAppearance(window, look.glass and (0.9 + transparency * 0.2) or transparency, look.cards)
+			X.setCardAppearance(
+				window,
+				look.glass and X.GLASS.card + transparency or transparency,
+				look.cards
+			)
 		end
 		local function surface()
 			effects.setGlass(look.glass, (100 - look.window) / 100)
 		end
-		localOnly(theme:AddToggle("LiquidGlass", {
+		localOnly(glassPage:AddToggle("LiquidGlass", {
 			Title = "Liquid Glass",
-			Description = "Translucent panels with a soft reflection and a theme-colored rim.",
+			Description = "See-through panels in the theme's own colour, with a soft lit edge.",
 			Default = false,
 			Callback = function(value)
 				look.glass = value
@@ -684,7 +668,7 @@ do
 				cards()
 			end,
 		}))
-		localOnly(theme:AddToggle("LiquidGlassBlur", {
+		localOnly(glassPage:AddToggle("LiquidGlassBlur", {
 			Title = "Glass blur",
 			Description = "Blurs the game view while the window is open and Liquid Glass is on.",
 			Default = true,
@@ -693,14 +677,26 @@ do
 				effects.refreshBlur()
 			end,
 		}))
-		theme:AddDropdown("ExorionBorder", {
+		localOnly(glassPage:AddSlider("LiquidGlassBlurStrength", {
+			Title = "Blur strength",
+			Min = 4,
+			Max = 40,
+			Default = 18,
+			Callback = function(value)
+				effects.blurStrength = value
+				effects.refreshBlur()
+			end,
+		}))
+		X.showWhen("LiquidGlassBlur", "LiquidGlass")
+		X.showWhen("LiquidGlassBlurStrength", { LiquidGlass = true, LiquidGlassBlur = true })
+		looks:AddDropdown("ExorionBorder", {
 			Title = "Border",
 			Description = "The edge of the menu, the island and pulled-out cards. Alive glows while a feature runs.",
 			Values = X.BORDERS,
 			Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
 			Callback = window.borders.Set,
 		})
-		theme:AddToggle("WindowGlow", {
+		looks:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = false,
 			Callback = function(value)
@@ -708,7 +704,7 @@ do
 				window.glow.ImageColor3 = value and X.colors.Accent or Color3.new(0, 0, 0)
 			end,
 		})
-		theme:AddToggle("CardGlow", {
+		looks:AddToggle("CardGlow", {
 			Title = "Element glow",
 			Description = "Soft accent glow on switched-on toggles and sliders.",
 			Callback = function(value)
@@ -716,7 +712,7 @@ do
 				cards()
 			end,
 		})
-		theme:AddSlider("CardOpacity", {
+		glassPage:AddSlider("CardOpacity", {
 			Title = "Card opacity",
 			Min = 65,
 			Max = 100,
@@ -727,7 +723,7 @@ do
 				cards()
 			end,
 		})
-		theme:AddSlider("WindowOpacity", {
+		glassPage:AddSlider("WindowOpacity", {
 			Title = "Window opacity",
 			Min = 70,
 			Max = 100,
@@ -738,18 +734,18 @@ do
 				surface()
 			end,
 		})
-		theme:AddDivider("gradient")
+		looks:AddDivider("gradient")
 		local function gradient(key, value)
 			effects[key] = value
 			effects.refreshGradients()
 		end
-		theme:AddToggle("AccentGradient", {
+		looks:AddToggle("AccentGradient", {
 			Title = "Accent gradient",
 			Callback = function(value)
 				gradient("accentGradient", value)
 			end,
 		})
-		theme:AddSlider("GradientAngle", {
+		looks:AddSlider("GradientAngle", {
 			Title = "Gradient angle",
 			Min = 0,
 			Max = 360,
@@ -759,27 +755,25 @@ do
 				gradient("angle", value)
 			end,
 		})
-		theme:AddToggle("Shimmer", {
+		looks:AddToggle("Shimmer", {
 			Title = "Shimmer",
 			Description = "Moves the accent gradient",
 			Callback = function(value)
 				effects.shimmer = value
 			end,
 		})
-		theme:AddToggle("WindowGradient", {
+		looks:AddToggle("WindowGradient", {
 			Title = "Window gradient",
 			Callback = function(value)
 				gradient("windowGradient", value)
 			end,
 		})
-		theme:AddDivider()
 		local titles = { DimText = "Dim text", Accent2 = "Accent 2" }
 		for _, slot in ipairs(X.SLOTS) do
-			pickers[slot] = theme:AddColorpicker("Color_" .. slot, {
+			pickers[slot] = custom:AddColorpicker("Color_" .. slot, {
 				Title = titles[slot] or slot,
 				Default = X.colors[slot],
 				Callback = function(value)
-					discardPreview()
 					if X.colors[slot] ~= value then
 						X.colors[slot] = value
 						X.repaint()
@@ -789,8 +783,8 @@ do
 		end
 		applyPreset(initial)
 
-		theme:AddDivider("wallpaper")
-		local wallpaper = localOnly(theme:AddInput("Wallpaper", {
+		backdrop:AddDivider("wallpaper")
+		local wallpaper = localOnly(backdrop:AddInput("Wallpaper", {
 			Title = "Wallpaper",
 			Label = false,
 			Placeholder = "image url or rbxassetid://...",
@@ -803,7 +797,7 @@ do
 				end)
 			end,
 		}))
-		theme:AddSlider("WallpaperDim", {
+		backdrop:AddSlider("WallpaperDim", {
 			Title = "Wallpaper dim",
 			Min = 0,
 			Max = 1,
@@ -812,7 +806,7 @@ do
 			Callback = effects.setWallpaperDim,
 		})
 		pair(
-			theme,
+			backdrop,
 			"Apply wallpaper",
 			function()
 				wallpaper.Callback(wallpaper.Value)
@@ -822,7 +816,7 @@ do
 				wallpaper:SetValue("")
 			end
 		)
-		theme:AddDivider("icon")
+		custom:AddDivider("icon")
 		local function useIcon(value)
 			task.spawn(function()
 				local image, problem = X.resolveImage(value)
@@ -833,14 +827,14 @@ do
 				end
 			end)
 		end
-		local icon = localOnly(theme:AddInput("WindowIcon", {
+		local icon = localOnly(custom:AddInput("WindowIcon", {
 			Title = "Icon",
 			Label = false,
 			Placeholder = "image url or rbxassetid://...",
 			Callback = useIcon,
 		}))
 		pair(
-			theme,
+			custom,
 			"Apply icon",
 			function()
 				useIcon(icon.Value)
@@ -850,8 +844,8 @@ do
 				icon:SetValue("")
 			end
 		)
-		theme:AddDivider("pattern")
-		theme:AddDropdown("Pattern", {
+		backdrop:AddDivider("pattern")
+		backdrop:AddDropdown("Pattern", {
 			Title = "Pattern",
 			Values = X.PATTERNS,
 			Default = "None",
@@ -861,7 +855,7 @@ do
 			end,
 		})
 		local strength
-		theme:AddSlider("PatternStrength", {
+		backdrop:AddSlider("PatternStrength", {
 			Title = "Pattern strength",
 			Min = 3,
 			Max = 60,
@@ -876,12 +870,12 @@ do
 			end,
 		})
 
-		theme:AddDivider("your themes")
+		custom:AddDivider("your themes")
 		local themeName, themeCode = "", ""
 		local function snapshot()
 			local result = {}
 			for _, slot in ipairs(X.SLOTS) do
-				result[slot] = "#" .. (committed or X.colors)[slot]:ToHex()
+				result[slot] = "#" .. X.colors[slot]:ToHex()
 			end
 			return result
 		end
@@ -894,7 +888,7 @@ do
 			preset:SetValue(name)
 			configs.dirty()
 		end
-		theme:AddInput("ThemeName", {
+		custom:AddInput("ThemeName", {
 			Title = "Theme name",
 			Label = false,
 			Placeholder = "theme name",
@@ -904,7 +898,7 @@ do
 			end,
 		})
 		pair(
-			theme,
+			custom,
 			"Create theme",
 			function()
 				store(themeName, snapshot())
@@ -922,11 +916,11 @@ do
 				end)
 			end
 		)
-		theme:AddParagraph({ Content = "Create saves the active colours, not an unapplied preview." })
-		button(theme, "Copy theme code", function()
+		custom:AddParagraph({ Content = "Create saves the colours you see now." })
+		button(custom, "Copy theme code", function()
 			share(X.HttpService:JSONEncode({ Exorion = "theme", Colors = snapshot() }))
 		end)
-		theme:AddInput("ThemeCode", {
+		custom:AddInput("ThemeCode", {
 			Title = "Theme code",
 			Label = false,
 			Placeholder = "paste a theme code...",
@@ -935,7 +929,7 @@ do
 				themeCode = value
 			end,
 		})
-		button(theme, "Import theme code", function()
+		button(custom, "Import theme code", function()
 			assert(#themeCode <= 4096, "that code is too long")
 			local ok, document = pcall(function()
 				return X.HttpService:JSONDecode(themeCode)
@@ -959,9 +953,31 @@ do
 			store(themeName ~= "" and themeName or "Imported", colours)
 			notify("Theme imported.")
 		end)
-		button(theme, "Reset theme", function()
+		button(custom, "Reset theme", function()
 			applyPreset(preset.Value)
 			configs.dirty()
+		end)
+		-- a setting shows only while the thing it belongs to is on
+		local Options = library.Options
+		local function weathered()
+			return Options.Weather.Value ~= "Off"
+		end
+		X.showWhen({ "WeatherArea", "WeatherAmount", "WeatherSize" }, weathered)
+		X.showWhen("WeatherMinimized", function()
+			return weathered() and Options.WeatherArea.Value == "Whole screen"
+		end)
+		X.showWhen("WatermarkPosition", "Watermark")
+		X.showWhen("UISoundVolume", "UISounds")
+		X.showWhen("ExorionIslandShows", "ExorionIsland")
+		X.showWhen("GradientAngle", function()
+			return Options.AccentGradient.Value or Options.WindowGradient.Value
+		end)
+		X.showWhen("Shimmer", "AccentGradient")
+		X.showWhen("WallpaperDim", function()
+			return Options.Wallpaper.Value ~= ""
+		end)
+		X.showWhen("PatternStrength", function()
+			return Options.Pattern.Value ~= "None"
 		end)
 		-- marks the interface's own controls (see HostSavesSettings)
 		for index = before + 1, #library.order do

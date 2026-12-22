@@ -150,6 +150,7 @@ do
 	run(2)
 	local word, icon = labels("Wordmark"), labels("DiscordIcon")
 	assert(#word == 6 and #icon == 6, "a shape uses more labels than six")
+	assert(find(hero.Root, "Wordmark").Parent:IsA("CanvasGroup"), "the characters are drawn again in every frame")
 	assert(ink(word) > 200 and ink(icon) > 150, "the shapes are empty")
 	-- every label has all its lines (or rows would slide up) and no blanks to lay out at their ends
 	do
@@ -163,6 +164,17 @@ do
 	assert(icon[3].TextColor3 == library:GetPalette().Accent, "the icon does not take the accent")
 	library.Options.ThemeColor:SetValue("Mint")
 	assert(icon[3].TextColor3 == library:GetPalette().Accent, "the icon did not follow the theme")
+
+	-- while the menu still grows to its size the shapes stay away, and come back right after
+	do
+		local canvas = find(hero.Root, "Canvas")
+		window.uiScale.Scale = window.scale * 0.95
+		run(0.1)
+		assert(canvas.GroupTransparency == 1, "the shapes show at a size they do not fit")
+		window.uiScale.Scale = window.scale
+		run(0.5)
+		assert(canvas.GroupTransparency == 0, "the shapes did not come back")
+	end
 
 	-- nothing is redrawn while another tab is open or the menu is hidden
 	local watched = setmetatable({}, { __mode = "k" })

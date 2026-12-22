@@ -51,6 +51,7 @@ Press **Right Alt** to open the menu. Shipping a panel to other people? Use the 
 | **Short, calm cards** | Settings hide until they matter, changed ones get a dot, and any reset can be undone. |
 | **Borders and pets** | Three edge styles, and a slime or ghost that shows whether something is running. |
 | **Themes** | 14 presets, custom colours, wallpapers and Liquid Glass. |
+| **Quick bar** | Buttons over the game for phones: tap to switch, hold to aim. |
 | **Works anywhere** | Phone-sized controls, search, streamer mode and a performance saver. |
 
 ## Documentation

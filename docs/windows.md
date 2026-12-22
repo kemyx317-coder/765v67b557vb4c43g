@@ -78,3 +78,21 @@ Toggle key, auto hide, watermark, mobile button, custom cursor, dim background, 
 ## Guard
 
 The panel closes itself when a script explorer or remote spy is opened next to it. Pass `Guard = false` to `CreateWindow` to turn that off, for example while you are building a panel.
+
+## Quick bar
+
+A row of buttons over the game, for phones and for anyone who prefers buttons to keys. It shows by default on touch screens only.
+
+```lua
+window:AddQuickBar(section, {
+	Items = {
+		{ Name = "Fly", Icon = "move", Id = "Fly" }, -- flips that switch
+		{ Name = "Aim", Icon = "crosshair", Touch = true, Hold = function(down) end }, -- touch screens only, while held
+		{ Name = "Up", Icon = "chevron-up", When = "Fly", Hold = function(down) end }, -- only while Fly is on
+		{ Name = "Rejoin", Icon = "refresh", Run = function() end }, -- a press
+	},
+	Default = { "Aim", "Fly", "Up" },
+})
+```
+
+Its settings go into `section`. **Menu**, **Search** (the command bar) and **Stop all** are always on offer. Players choose the buttons, drag the bar by its dots and tap them to fold it.
