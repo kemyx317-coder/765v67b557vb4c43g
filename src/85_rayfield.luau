@@ -4,7 +4,7 @@
 --   Tab:CreateToggle({ Name = "Farm", CurrentValue = false, Flag = "Farm", Callback = function(v) end })
 -- draws with Exorion's own look, Settings tab and dashboard. A window created with
 -- `Title` (the native options) behaves exactly as before; only options that use `Name`
--- without `Title` take the Rayfield path. See v2\README.md, "Rayfield-style API".
+-- without `Title` take the Rayfield path. See docs/rayfield.md.
 do
 	local Tab = X.Tab
 	local NativeCreateWindow = Exorion.CreateWindow

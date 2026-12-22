@@ -7,13 +7,13 @@
 -- window:Start()
 --
 -- Every panel gets the same Settings tab and dashboard. Optional host hooks for a
--- panel that already has its own state (see v2\README.md):
+-- panel that already has its own state (see docs/hooks.md):
 --   Actions, ConfigIgnore, ReadOnly, OnPauseAll, OnUnload, OnConfigApply,
 --   Dashboard, TaskPriority, HostSavesSettings, InitialPreferences, LegacyConfigs, SkipAutoload,
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.11.0"
+	Exorion.Version = "2.11.1"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true

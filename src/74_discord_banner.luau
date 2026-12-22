@@ -8,7 +8,7 @@
 --   * it steps at most 20 times a second (8 on a slow device) and not at all while Home is off screen
 --   * Reduce UI motion and Performance saver show one still view
 do
-	-- bitmaps from assets/render_banner_shapes.html; one hex digit is four pixels, left to right.
+	-- bitmaps from tools/render_banner_shapes.html; one hex digit is four pixels, left to right.
 	-- depth: half the thickness, in bitmap pixels
 	local SHAPES = {
 		word = {

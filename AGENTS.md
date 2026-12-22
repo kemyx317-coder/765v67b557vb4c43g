@@ -24,7 +24,7 @@ section:AddSlider("CastDelay", { Title = "Cast delay", Min = 0, Max = 5, Default
 window:Start()
 ```
 
-For a panel that ships to users, load the library with the memory-only loader and backup addresses in the [README](README.md#loading-it-in-a-real-panel-memory-only), and check `library.IntegrationVersion == 1`. Never save the library to a file.
+For a panel that ships to users, load the library with the memory-only loader and backup addresses in the [getting started guide](docs/getting-started.md#loading-it-in-a-panel-you-ship), and check `library.IntegrationVersion == 1`. Never save the library to a file.
 
 ## API at a glance
 
@@ -137,7 +137,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/60_configs.luau` | Saving and configs. |
 | `src/69_task_priority.luau` | Optional Priority card. |
 | `src/70_settings.luau`, `75_home.luau`, `76_shortcuts.luau` | Settings, Home (the Discord banner across the top; Welcome, Server on the left; Game, Status, Tip on the right), pinned toggles and the error log. |
-| `src/74_discord_banner.luau` | The 3D character banner on Home (`window.DiscordBanner`). Its two shapes come from `assets/render_banner_shapes.html`. A tab with a `tab.hero` keeps that strip above both columns. |
+| `src/74_discord_banner.luau` | The 3D character banner on Home (`window.DiscordBanner`). Its two shapes come from `tools/render_banner_shapes.html`. A tab with a `tab.hero` keeps that strip above both columns. |
 | `src/77_island.luau` | The island pill. |
 | `src/78_session.luau` | Session recap and webhook. |
 | `src/80_library.luau` | `Exorion` itself and `CreateWindow`. |

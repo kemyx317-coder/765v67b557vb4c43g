@@ -12,7 +12,7 @@ import wave
 from pathlib import Path
 
 RATE = 44100
-OUT = Path(__file__).resolve().parent / "sounds"
+OUT = Path(__file__).resolve().parent.parent / "assets" / "sounds"
 
 
 def render(name, seconds, tones, noise, decay, level):

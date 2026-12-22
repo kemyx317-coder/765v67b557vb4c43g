@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
-ASSETS = Path(__file__).resolve().parent
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
 SIZE = 160
 SCALE = 2
 VIEW = 224

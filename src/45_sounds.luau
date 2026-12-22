@@ -1,5 +1,5 @@
 -- UI sounds: a soft click for buttons and toggles, a lighter tick for tabs, slider steps and
--- list choices. Rendered by assets/render_sounds.py, downloaded once into
+-- list choices. Rendered by tools/render_sounds.py, downloaded once into
 -- <assets>/sounds (ExorionHub/assets unless the panel names its own Hub). Needs writefile and getcustomasset; without them the panel stays silent.
 do
 	local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
