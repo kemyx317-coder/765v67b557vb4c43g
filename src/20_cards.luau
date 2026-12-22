@@ -53,15 +53,21 @@ do
 		end)
 	end
 
+	-- how much of the page the full-width banner above the columns takes (Tab.hero)
+	function Tab:_heroSpace()
+		return self.hero and self.hero.height + 10 or 0
+	end
+
 	function Tab:_canvas()
 		local scale = self.window.scale
+		local top = self:_heroSpace()
 		local first = self.layouts[1].AbsoluteContentSize.Y / scale
 		local second = self.layouts[2].AbsoluteContentSize.Y / scale
 		if self.single then
-			self.page.CanvasSize = UDim2.fromOffset(0, first + second + 20)
+			self.page.CanvasSize = UDim2.fromOffset(0, top + first + second + 20)
 			self.columns[1].Size = UDim2.new(1, -8, 0, first + 10)
 			self.columns[2].Size = UDim2.new(1, -8, 0, second + 10)
-			self.columns[2].Position = UDim2.fromOffset(0, first + 10)
+			self.columns[2].Position = UDim2.fromOffset(0, top + first + 10)
 			for _, column in ipairs(self.columns) do
 				column.CanvasSize = UDim2.fromOffset(0, 0)
 			end
@@ -75,7 +81,10 @@ do
 	function Tab:_arrange()
 		local window = self.window
 		local width = window.root.Size.X.Offset - (window.sidebarWidth or 176) - 20
-		local single = width < 480
+		local hero, top = self.hero, self:_heroSpace()
+		-- a short page (a phone held sideways) scrolls as one, so the banner never crowds out the cards
+		local height = window.root.Size.Y.Offset + (window.pages.Size.Y.Offset or 0)
+		local single = width < 480 or (hero ~= nil and height < 300)
 		local changed = self.single ~= single
 		self.single = single
 		self.page.ScrollingEnabled = single
@@ -89,11 +98,14 @@ do
 			self.page.CanvasPosition = Vector2.zero
 		end
 		if not self.single then
-			self.columns[1].Size = UDim2.new(0.5, -5, 1, 0)
-			self.columns[2].Size = UDim2.new(0.5, -5, 1, 0)
-			self.columns[2].Position = UDim2.new(0.5, 1, 0, 0)
+			self.columns[1].Size = UDim2.new(0.5, -5, 1, -top)
+			self.columns[2].Size = UDim2.new(0.5, -5, 1, -top)
+			self.columns[2].Position = UDim2.new(0.5, 1, 0, top)
 		end
-		self.columns[1].Position = UDim2.fromOffset(0, 0)
+		self.columns[1].Position = UDim2.fromOffset(0, top)
+		if hero then
+			hero.arrange(width - (single and 14 or 10))
+		end
 		self:_canvas()
 	end
 
@@ -339,6 +351,11 @@ do
 			section.stroke.Transparency = glass and 0.65 or 0.7
 			section.stroke.Thickness = 1
 			X.bind(section.stroke, "Color", window.effects and window.effects.edgeSlot() or "Outline")
+		end
+		for _, tab in ipairs(window.tabs) do
+			if tab.hero then
+				tab.hero.Root.BackgroundTransparency = transparency
+			end
 		end
 		-- Element glow lights only toggles and sliders
 		X.refreshElementGlow(window)

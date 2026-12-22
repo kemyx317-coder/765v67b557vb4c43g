@@ -353,6 +353,7 @@ do
 			Parent = options.Parent,
 			Request = options.Request,
 			Home = options.Home,
+			DiscordBanner = options.DiscordBanner,
 			-- one shared folder for every panel (see docs/saving.md)
 			Hub = options.Hub,
 			MigrateFrom = options.MigrateFrom,

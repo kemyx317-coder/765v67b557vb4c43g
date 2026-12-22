@@ -74,6 +74,51 @@ several:SetValues({ "Delta", "Echo" })
 | `Retain` | Keep saved names that are not in the list yet. |
 | `Label = false` | No title above the field. |
 
+## Player picker
+
+A dropdown of the players in the server, with their pictures. It follows joins and leaves on its own.
+
+```lua
+local target = section:AddPlayerPicker("Target", { Title = "Target", Callback = function(name) end })
+print(target:GetPlayer()) -- the Player, or nil when nobody is picked or they left
+```
+
+`Multi = true` picks several (`:GetPlayers()` lists the ones who are here). `IncludeSelf = true` adds the user. A pick is not saved unless you pass `Save = true`.
+
+## Range slider
+
+Two knobs for a lowest and a highest value. The value is `{ Min = number, Max = number }`.
+
+```lua
+section:AddRangeSlider("Distance", { Title = "Distance", Min = 0, Max = 100, Default = { 20, 60 }, Suffix = "studs", Callback = function(range)
+	print(range.Min, range.Max)
+end })
+```
+
+## Small tabs in a card
+
+```lua
+local tabs = section:AddTabs({ "Aim", "Checks" })
+tabs.Aim:AddToggle("Aim", { Title = "Aim" })
+tabs.Checks:AddSlider("Range", { Title = "Range", Min = 0, Max = 100 })
+tabs:Select("Checks")
+```
+
+Every page takes the same elements as a section. A page whose name is also a method, such as `Select`, is reached by number: `tabs.Pages[1]`.
+
+## Live list
+
+For drops, kills or players nearby. Call `Set` and `Add` as often as you like: rows are reused and redrawn at most five times a second.
+
+```lua
+local drops = section:AddList({ Title = "Drops", Rows = 5, Max = 100, Empty = "No drops yet", Callback = function(item) end })
+drops:Add({ Title = "Ruby", Detail = "x3", Icon = "gem", Color = "Accent" }) -- newest on top
+drops:Set({ "Coin", "Gem" })
+drops:Clear()
+```
+
+An item is a string or `{ Title, Detail, Image or Icon or Player, Color }`; `Color` is a theme slot. `Callback` runs when a row is clicked.
+
 ## Input
 
 ```lua

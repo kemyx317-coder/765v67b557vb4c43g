@@ -10,7 +10,7 @@ Users can **try** a theme and then apply or cancel it, edit every color, add gra
 
 Turn on **Liquid Glass** in **Settings → Theme** for translucent surfaces, soft reflections and theme-colored edges. It works with every preset. **Glass blur** (on by default) blurs the game view while the window is open; turn it off to keep the game sharp. Turning it off restores the normal surface look and your saved opacity settings.
 
-The built-in Aperture logo switches with the active or previewed preset. The 17 transparent PNGs are in `assets/aperture/` and are bundled at build time. s’s logo unless you pass a fixed `Logo` to `CreateWindow`. If local logo assets are unavailable, the existing letter or UI glyph is shown. To regenerate the PNGs after editing the preset colors, run `python assets/render_aperture.py` with Pillow installed.
+The built-in Aperture logo switches with the active or previewed preset. The 17 transparent PNGs are in `assets/aperture/`. Only the Exorion one travels inside the library; the others are downloaded once, when their theme is first used. s’s logo unless you pass a fixed `Logo` to `CreateWindow`. If local logo assets are unavailable, the existing letter or UI glyph is shown. To regenerate the PNGs after editing the preset colors, run `python assets/render_aperture.py` with Pillow installed.
 
 Set a first-run theme from your panel:
 

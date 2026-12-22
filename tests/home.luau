@@ -42,26 +42,26 @@ local function columnOf(window, title)
 	end
 end
 
--- places saved for the old Home (Community on the right, no homeLayout) are dropped once;
+-- places saved for the old Home (Server on the right, no homeLayout) are dropped once;
 -- folded cards stay folded
-seed = '{"layout":{"Home/Community":{"column":2,"order":30},"Home/Welcome":{"column":1,"order":10,"collapsed":true}}}'
+seed = '{"layout":{"Home/Server":{"column":2,"order":30},"Home/Welcome":{"column":1,"order":10,"collapsed":true}}}'
 do
 	local old = build()
 	local oldWindow = old:CreateWindow({ Title = "Old Home", Folder = "OldHome", Storage = storage })
 	oldWindow:Start()
-	local column = columnOf(oldWindow, "Community")
+	local column = columnOf(oldWindow, "Server")
 	local _, folded = columnOf(oldWindow, "Welcome")
-	assert(column == 1, "an old saved layout kept Community on the right")
+	assert(column == 1, "an old saved layout kept Server on the right")
 	assert(folded == true, "an old saved layout lost a folded card")
 	old:Destroy()
 end
 -- a layout saved for this Home is kept, moves included
-seed = '{"homeLayout":3,"layout":{"Home/Community":{"column":2,"order":30}}}'
+seed = '{"homeLayout":4,"layout":{"Home/Server":{"column":2,"order":30}}}'
 do
 	local current = build()
 	local currentWindow = current:CreateWindow({ Title = "New Home", Folder = "NewHome", Storage = storage })
 	currentWindow:Start()
-	assert(columnOf(currentWindow, "Community") == 2, "a current saved layout was ignored")
+	assert(columnOf(currentWindow, "Server") == 2, "a current saved layout was ignored")
 	current:Destroy()
 end
 seed = nil
@@ -93,31 +93,167 @@ do
 end
 
 local home = window.HomeTab
-assert(home and #home.sections == 5, "Home should have welcome, status, community, server and tip")
+assert(home and #home.sections == 4, "Home should have welcome, status, server and tip")
 assert(window.HomeBanner == nil, "Home should omit the game banner by default")
 assert(library.Options.ThemeColor.Value == "Exorion", "a fresh panel does not start on the Exorion theme")
--- Community shows the Discord server as a wide banner tinted by the theme's accent; offline
--- it keeps its plain words
+-- the Discord banner: across the top of Home, above both columns, drawn in a handful of labels
 do
-	local banner
-	for _, section in ipairs(home.sections) do
-		if section.title == "Community" then
-			for _, object in ipairs(section.Container:GetDescendants()) do
-				if object.Name == "BannerImage" then
-					banner = object
-				end
+	local hero = window.DiscordBanner
+	assert(hero and hero.Root.Parent == home.page, "Home has no Discord banner")
+	assert(home.columns[1].Position.Y.Offset == hero.height + 10, "the cards do not start under the banner")
+	local function find(root, name)
+		for _, object in ipairs(root:GetDescendants()) do
+			if object.Name == name then
+				return object
 			end
 		end
 	end
-	assert(banner and banner.Size.X.Scale == 1, "Community has no wide Discord banner")
-	assert(banner.ImageColor3 == library:GetPalette().Accent, "the Discord banner does not take the accent")
-	local words = {}
-	for _, object in ipairs(banner:GetChildren()) do
-		if object:IsA("TextLabel") then
-			table.insert(words, object.Text)
+	-- offline it keeps its plain words
+	assert(find(hero.Root, "BannerTitle").Text == "Exorion", "the banner's title changed")
+	assert(
+		find(hero.Root, "BannerSubtitle").Text == "Updates, support and new panels",
+		"the banner's words changed"
+	)
+
+	local heartbeat = game:GetService("RunService").Heartbeat
+	local clock = os.clock
+	local now = clock()
+	os = setmetatable({
+		clock = function()
+			return now
+		end,
+	}, { __index = os })
+	local writes = 0
+	local function run(seconds)
+		for _ = 1, seconds * 60 do
+			now += 1 / 60
+			heartbeat:Fire(1 / 60)
 		end
 	end
-	assert(table.concat(words, " / ") == "Discord / Updates, support and new panels", "Discord banner words changed")
+	local function labels(name)
+		local list = {}
+		for _, object in ipairs(find(hero.Root, name):GetChildren()) do
+			if object.Name == "Rows" then
+				table.insert(list, object)
+			end
+		end
+		return list
+	end
+	local function ink(list)
+		local total = 0
+		for _, object in ipairs(list) do
+			total += #object.Text:gsub("[ \n]", "")
+		end
+		return total
+	end
+	window:SelectTab(home, true)
+	run(2)
+	local word, icon = labels("Wordmark"), labels("DiscordIcon")
+	assert(#word == 6 and #icon == 6, "a shape uses more labels than six")
+	assert(ink(word) > 200 and ink(icon) > 150, "the shapes are empty")
+	-- every label has all its lines (or rows would slide up) and no blanks to lay out at their ends
+	do
+		local _, lines = word[1].Text:gsub("\n", "")
+		for _, object in ipairs(word) do
+			local _, count = object.Text:gsub("\n", "")
+			assert(count == lines and lines > 5, "a label lost lines: " .. count)
+			assert(not object.Text:find(" \n", 1, true), "blanks at the end of a line")
+		end
+	end
+	assert(icon[3].TextColor3 == library:GetPalette().Accent, "the icon does not take the accent")
+	library.Options.ThemeColor:SetValue("Mint")
+	assert(icon[3].TextColor3 == library:GetPalette().Accent, "the icon did not follow the theme")
+
+	-- nothing is redrawn while another tab is open or the menu is hidden
+	local watched = setmetatable({}, { __mode = "k" })
+	for _, object in ipairs(icon) do
+		watched[object] = object.Text
+	end
+	local function changed()
+		for object, text in pairs(watched) do
+			if object.Text ~= text then
+				return true
+			end
+		end
+		return false
+	end
+	window:SelectTab(window.tabs[2], true)
+	run(3)
+	assert(not changed(), "the banner runs behind another tab")
+	window:SelectTab(home, true)
+	window:SetVisible(false)
+	run(3)
+	assert(not changed(), "the banner runs while the menu is hidden")
+	window:SetVisible(true)
+	run(3)
+	assert(changed(), "the banner stands still on Home")
+
+	-- Reduce UI motion holds one view
+	library.Options.ExorionReduceMotion:SetValue(true)
+	run(2)
+	for _, object in ipairs(icon) do
+		watched[object] = object.Text
+	end
+	run(4)
+	assert(not changed(), "the banner moves with Reduce UI motion on")
+	library.Options.ExorionReduceMotion:SetValue(false)
+
+	-- a click copies the invite; letting go early keeps the icon; 6.7 seconds bursts it once
+	local press = { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector3.new(0, 0, 0) }
+	local hit = find(hero.Root, "IconHit")
+	local input = game:GetService("UserInputService")
+	local notes = 0
+	local notify = window.Notify
+	window.Notify = function(self, note)
+		notes += 1
+		return notify(self, note)
+	end
+	hit.InputBegan:Fire(press)
+	run(0.1)
+	input.InputEnded:Fire(press)
+	assert(notes == 1, "a click on the icon did not answer")
+	hit.InputBegan:Fire(press)
+	run(5)
+	input.InputEnded:Fire(press)
+	run(2)
+	assert(find(hero.Root, "DiscordIcon").Visible, "the icon burst before its time")
+	assert(icon[3].TextColor3 == library:GetPalette().Accent, "the icon did not cool down")
+	hit.InputBegan:Fire(press)
+	run(7)
+	assert(not find(hero.Root, "DiscordIcon").Visible, "the icon did not burst")
+	assert(find(hero.Root, "Burst"), "the burst has no pieces")
+	run(4)
+	assert(not find(hero.Root, "Burst"), "the burst was not cleaned up")
+	input.InputEnded:Fire(press)
+	assert(notes == 2, "the burst should say one thing: " .. notes)
+	-- it stays gone after the window is arranged again
+	window:Fit()
+	run(1)
+	assert(not find(hero.Root, "DiscordIcon").Visible, "the icon came back")
+
+	-- on a phone the banner scrolls with the page and never pushes the cards out
+	window.gui.AbsoluteSize = Vector2.new(375, 700)
+	window:Fit(true)
+	assert(home.single and home.columns[1].Position.Y.Offset == hero.height + 10, "phone layout lost the banner")
+	assert(not find(hero.Root, "Wordmark").Visible, "the wordmark runs into the words on a phone")
+	-- a sideways phone has room for both columns, until a large interface scale leaves none
+	input.TouchEnabled = true
+	window.gui.AbsoluteSize = Vector2.new(844, 390)
+	window:SetScale(1)
+	assert(not home.single, "a sideways phone lost its two columns")
+	window:SetScale(1.6)
+	assert(home.single, "a short page keeps two crowded columns under the banner")
+	input.TouchEnabled = false
+	window:SetScale(1)
+end
+-- a panel can leave it out
+do
+	local plain = build()
+	local plainWindow = plain:CreateWindow({ Title = "Plain", Folder = "Plain", Storage = storage, DiscordBanner = false })
+	plainWindow:Start()
+	assert(plainWindow.DiscordBanner == nil, "DiscordBanner = false still shows the banner")
+	assert(plainWindow.HomeTab.columns[1].Position.Y.Offset == 0, "an empty space was left for the banner")
+	plain:Destroy()
 end
 local input = library.Options.ExorionJoinJobId
 assert(input and input.Type == "Input", "join-by-Job-ID input missing")

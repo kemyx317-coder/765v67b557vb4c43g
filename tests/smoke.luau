@@ -33,6 +33,8 @@ for _, name in ipairs({
 	"Focused",
 	"FocusLost",
 	"TouchLongPress",
+	"PlayerAdded",
+	"PlayerRemoving",
 }) do
 	SIGNALS[name] = true
 end
@@ -216,6 +218,11 @@ local workspace = new("Workspace", "workspace", { CurrentCamera = camera })
 local game = new("DataModel", "game", { GameId = 1, PlaceId = 2, JobId = "job" })
 game._props.GetService = function(_, name)
 	return service(name)
+end
+-- offline, except for the theme logos
+game._props.HttpGet = function(_, address)
+	assert(address:find("/assets/aperture/%w+%.png$"), "offline")
+	return "\137PNG\r\n\26\n"
 end
 local players = service("Players")
 local player = new("Player", "tester123", { UserId = 42 })
@@ -420,7 +427,7 @@ set("ExorionHideOverlays", false)
 -- controls
 local settingsTab = window.tabs[4]
 check(
-	window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 5,
+	window.HomeTab == window.tabs[1] and #window.HomeTab.sections == 4,
 	"shared Home missing or has extra cards"
 )
 do
@@ -482,7 +489,7 @@ do
 		library.Options.ExorionShowActive == nil and library.Options.ExorionShowKeys == nil,
 		"the removed Running/Keybinds overlay switches are back"
 	)
-	-- Home has no Favorites or Quick actions cards; the profile column holds Welcome, Community, Server
+	-- Home has no Favorites or Quick actions cards; the profile column holds Welcome and Server
 	local columns = { {}, {} }
 	for _, section in ipairs(window.HomeTab.sections) do
 		table.insert(columns[section.column], section.title)
@@ -492,8 +499,7 @@ do
 		"the removed favorites are back"
 	)
 	check(
-		table.concat(columns[1], ",") == "Welcome,Community,Tip"
-			and table.concat(columns[2], ",") == "Status,Server",
+		table.concat(columns[1], ",") == "Welcome,Server" and table.concat(columns[2], ",") == "Status,Tip",
 		"Home layout changed: " .. table.concat(columns[1], ",") .. " | " .. table.concat(columns[2], ",")
 	)
 	window:SetPosition(roblox.Vector2.new(-900, 9999))
@@ -1253,8 +1259,10 @@ check(
 do
 	for _, tab in ipairs({ window.tabs[2], settingsTab, window.tabs[1] }) do
 		window:SelectTab(tab)
+		-- Home's columns start under its banner; every other tab starts at the top
+		local top = tab.hero and tab.hero.height + 10 or 0
 		check(
-			tab.page.Position.Y.Offset == 0 and tab.columns[2].Position.Y.Offset == 0,
+			tab.page.Position.Y.Offset == 0 and tab.columns[2].Position.Y.Offset == top,
 			"tab did not settle after opening: " .. tab.title
 		)
 		for _, section in ipairs(tab.sections) do

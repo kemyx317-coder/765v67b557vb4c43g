@@ -32,7 +32,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 
 | Call | Meaning |
 |---|---|
-| `Exorion:CreateWindow({ Title, Version, Folder, ToggleKey, Size, Logo, Footer, Home, HomeName, HomeDetail, HomeBanner, Settings, ... })` | Every option is optional. `Folder` must be unique per panel. Hooks such as `OnUnload`, `OnPauseAll`, `Dashboard`, `Actions`, `Storage` are in [docs/hooks.md](docs/hooks.md). |
+| `Exorion:CreateWindow({ Title, Version, Folder, ToggleKey, Size, Logo, Footer, Home, HomeName, HomeDetail, HomeBanner, DiscordBanner, Settings, ... })` | Every option is optional. `Folder` must be unique per panel. Hooks such as `OnUnload`, `OnPauseAll`, `Dashboard`, `Actions`, `Storage` are in [docs/hooks.md](docs/hooks.md). |
 | `window:AddTab({ Title, Icon, Group })` | `Group` is the sidebar heading (default `"Main"`). Icon names: [docs/tabs-and-sections.md](docs/tabs-and-sections.md). |
 | `window:Start()` | Once, last. |
 | `window:Notify({ Title, Content, Duration })` | Toast (4 s default). Repeats of the same message stack as "x2", "x3". |
@@ -60,6 +60,8 @@ For a panel that ships to users, load the library with the memory-only loader an
 | Toggle | `AddToggle(id, { Title, Default, Action, Risky, Callback })`; `toggle:AddKeybind(id, {...})`; `toggle:Settings(function(sub) ... end)` for a gear popout |
 | Slider | `AddSlider(id, { Title, Min, Max, Default, Rounding, Suffix })` |
 | Dropdown | `AddDropdown(id, { Title, Values, Default, Multi, Searchable, Display, AllowNull, Retain })`; `:SetValues(list)` |
+| Range slider, player picker | `AddRangeSlider(id, { Title, Min, Max, Default = { low, high }, Suffix })`; `AddPlayerPicker(id, { Title, Multi, IncludeSelf })` with `:GetPlayer()` |
+| Card tabs, live list | `AddTabs({ "Aim", "Checks" })`; `AddList({ Title, Rows, Max, Empty })` with `:Set`, `:Add`, `:Clear` |
 | Input | `AddInput(id, { Title, Placeholder, MaxLength, Numeric })` |
 | Keybind | `AddKeybind(id, { Title, Default, Pressed })` |
 | Color picker | `AddColorpicker(id, { Title, Default })` |
@@ -73,7 +75,7 @@ Value elements share `Title`, `Description` (tooltip), `Default`, `Callback(valu
 - `Style = "Wide"` (default): the image fills a 104 px row and the title and subtitle sit bottom-left on a dark fade. Use it at the top of a feature card, like a cover. The title is a short name ("Boss farm"), never a description; `Subtitle` is only for a short live fact.
 - `Style = "Compact"`: a 48 px square image with the words beside it. Use it for a status line such as a boss timer.
 - `Image` takes an asset id, `rbxassetid://`, `rbxthumb://` or a direct PNG/JPG link (downloaded once into `ExorionHub/assets/images/` and reused; change `?v=` in the link to replace it). The game's own pictures: `rbxthumb://type=GameThumbnail&id=<game.PlaceId>&w=768&h=432` (wide) and `rbxthumb://type=GameIcon&id=<game.GameId>&w=150&h=150` (square).
-- `Tint = "Accent"` multiplies a theme colour into the image: use a grayscale picture and it matches every theme and follows theme changes. The Community card's Discord banner works this way (`assets/discord-banner.png`, rendered by `assets/render_discord_banner.py`).
+- `Tint = "Accent"` multiplies a theme colour into the image: use a grayscale picture and it matches every theme and follows theme changes.
 - Banners do not react to clicks. Put the controls they describe right under them in the same card.
 
 ### Library
@@ -115,23 +117,25 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 - Add a test in `tests/smoke.luau` (or the matching test file) for every behaviour you change.
 - Anything new that has a visible surface joins Liquid Glass: `window.effects.addGlass(frame, radius, see)` for panels and popups, `window.effects.addGlassTile(frame)` for tiles. Put list layouts in an inner frame, since glass adds child frames.
 - Titles (window name, card titles, banner titles) use the display font: pass `Display = true` to `X.make` for any new title. Interactive controls call `X.playSound(window, "click")` (buttons, switches) or `"tick"` (tabs, slider steps, list choices).
-- Motion stays calm: Quint or Sine easing, no bounce or overshoot, no looping motion except a live status light. Respect `X.instant` (Reduce UI motion) and `window.saver` (Performance saver).
+- Motion stays calm: Quint or Sine easing, no bounce or overshoot, no looping motion except a live status light and the Discord banner on Home. Respect `X.instant` (Reduce UI motion) and `window.saver` (Performance saver).
 - Bump `Exorion.Version` in `src/80_library.luau` for every published change, and update `docs/` and this file when the API changes.
 
 | Path | What it is |
 |---|---|
 | `src/00_core.luau` | Helpers, themes, icons. |
-| `src/05_logo.luau` | The Aperture logo per theme (PNGs from `assets/aperture/`, bundled by `build.ps1`). |
+| `src/05_logo.luau` | The Aperture logo per theme (PNGs from `assets/aperture/`; `build.ps1` bundles only the default, the rest download when their theme is used). |
 | `src/10_window.luau` | Window, sidebar, tabs, popups, search, tooltips. |
 | `src/20_cards.luau` | Tabs' pages and sections (cards). |
-| `src/30_controls.luau` | Every element, banners included. |
+| `src/30_controls.luau` | The basic elements, banners included. |
+| `src/31_more_controls.luau` | Range slider, player picker, card tabs, live list. |
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
 | `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
 | `src/45_sounds.luau` | UI sounds (`X.playSound(window, "click" or "tick")`), downloaded from `assets/sounds/`. |
 | `src/48_*`, `49_*`, `50_dashboard.luau`, `69_dashboard_editor.luau` | Dashboard. |
 | `src/60_configs.luau` | Saving and configs. |
 | `src/69_task_priority.luau` | Optional Priority card. |
-| `src/70_settings.luau`, `75_home.luau`, `76_shortcuts.luau` | Settings, Home (Welcome, Community, Server on the left; Game, Status, Tip on the right), pinned toggles and the error log. |
+| `src/70_settings.luau`, `75_home.luau`, `76_shortcuts.luau` | Settings, Home (the Discord banner across the top; Welcome, Server on the left; Game, Status, Tip on the right), pinned toggles and the error log. |
+| `src/74_discord_banner.luau` | The 3D character banner on Home (`window.DiscordBanner`). Its two shapes come from `assets/render_banner_shapes.html`. A tab with a `tab.hero` keeps that strip above both columns. |
 | `src/77_island.luau` | The island pill. |
 | `src/78_session.luau` | Session recap and webhook. |
 | `src/80_library.luau` | `Exorion` itself and `CreateWindow`. |

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="96" alt="Exorion logo">
+  <img src="assets/aperture/Exorion.png" width="96" alt="Exorion logo">
 </p>
 
 <h1 align="center">Exorion UI</h1>
@@ -109,6 +109,8 @@ section:AddDropdown("Mode", { Title = "Mode", Values = { "Nearest", "Lowest" }, 
 | Toggle | `AddToggle(id, { Title, Default, Action, Callback })` |
 | Slider | `AddSlider(id, { Title, Min, Max, Default, Rounding, Suffix })` |
 | Dropdown | `AddDropdown(id, { Title, Values, Default, Multi, Searchable })` |
+| Range slider, player picker | `AddRangeSlider(id, { Title, Min, Max, Default = { low, high }, Suffix })`; `AddPlayerPicker(id, { Title, Multi, IncludeSelf })` with `:GetPlayer()` |
+| Card tabs, live list | `AddTabs({ "Aim", "Checks" })`; `AddList({ Title, Rows, Max, Empty })` with `:Set`, `:Add`, `:Clear` |
 | Input | `AddInput(id, { Title, Placeholder, MaxLength, Numeric })` |
 | Keybind | `AddKeybind(id, { Title, Default, Pressed })` |
 | Color picker | `AddColorpicker(id, { Title, Default })` |
@@ -229,7 +231,7 @@ A script using every element: [`examples/quickstart.luau`](examples/quickstart.l
 | Saving between sessions | `readfile`, `writefile`, `isfile`, `makefolder`, `isfolder`, `listfiles` (`delfile` to delete) | settings last for the session |
 | Copy buttons | `setclipboard` | a notice says it is unavailable |
 | Webhook (only if you add the tabs) | `request` or `http_request` | the status says it cannot send |
-| UI sounds, Discord banner, image links | `writefile`, `getcustomasset` | silent, plain banner |
+| UI sounds, image links | `writefile`, `getcustomasset` | silent, no picture |
 
 Phone and tablet layouts are covered by automated tests but have had little testing on real devices.
 
@@ -243,7 +245,7 @@ Phone and tablet layouts are covered by automated tests but have had little test
 | `AGENTS.md` | One-page guide for AI assistants: the API, the rules, common mistakes and how to change the library. |
 | `examples/` | `quickstart.luau` and the demo panel `demo.luau`. |
 | `tests/` | Offline tests, run by the build with [Lune](https://github.com/lune-org/lune). `readme.luau` runs the code samples from this README, so they cannot go stale. |
-| `assets/` | The logo, the 17 Aperture logo PNGs that are bundled at build time (`render_aperture.py` regenerates them with Pillow), the grayscale Discord banner that Home downloads and tints (`render_discord_banner.py`), and the UI sounds in `sounds/` (`render_sounds.py`). |
+| `assets/` | The logo, the 17 Aperture logo PNGs, of which only the default is bundled (`render_aperture.py` regenerates them with Pillow), the shapes of the Discord banner on Home (`render_banner_shapes.html`), the Discord picture that versions before 2.10 download (`render_discord_banner.py`), and the UI sounds in `sounds/` (`render_sounds.py`). |
 | `build.ps1`, `check.luau`, `selene.toml`, `stylua.toml` | The build and its checks. |
 
 ## Building

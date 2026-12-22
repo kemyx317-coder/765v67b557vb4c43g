@@ -178,12 +178,19 @@ do
 			paintLogo(logoViews[1])
 		end
 		self:BindLogo(self.brandImage, letter)
-		scope:Add(X.paint(function()
+		local function paintLogos()
 			self.logo = options.Logo or (X.logo and X.logo.asset(X.logoTheme)) or nil
 			for _, view in ipairs(logoViews) do
 				paintLogo(view)
 			end
-		end))
+		end
+		scope:Add(X.paint(paintLogos))
+		-- a theme's logo that had to be downloaded
+		X.logo.changed = function()
+			if not scope.dead then
+				paintLogos()
+			end
+		end
 		self.brandText = X.make("Frame", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(58, 10),

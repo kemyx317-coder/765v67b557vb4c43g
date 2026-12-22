@@ -5,6 +5,7 @@ do
 	local KINDS = {
 		Toggle = "boolean",
 		Slider = "number",
+		Range = "table",
 		Dropdown = true,
 		Input = "string",
 		Keybind = "string",

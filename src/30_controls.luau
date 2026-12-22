@@ -3,6 +3,13 @@
 do
 	local Section = X.Section
 
+	-- a word after a number gets a space ("30 min", "50 studs"); symbols and single letters stay
+	-- attached ("50%", "1.5x", "5s")
+	function X.unit(suffix)
+		suffix = tostring(suffix or "")
+		return suffix:match("^%a%a") and " " .. suffix or suffix
+	end
+
 	-- one row inside a card (or inside a gear popout)
 	local function row(section, height, title, description)
 		section.count += 1
@@ -430,13 +437,18 @@ do
 		local minimum, maximum = config.Min or 0, config.Max or 100
 		assert(maximum >= minimum, "slider needs Max at least Min: " .. tostring(id))
 		local decimals = config.Rounding or 0
-		local suffix = config.Suffix or ""
+		local suffix = X.unit(config.Suffix)
+		-- the box is as wide as its longest value: "1000 studs" needs more room than "50%"
+		local longest = math.max(#tostring(minimum), #tostring(maximum))
+			+ (decimals > 0 and decimals + 1 or 0)
+			+ (utf8.len(suffix) or #suffix)
+		local boxWidth = math.clamp(longest * 7 + 14, 62, 112)
 		local frame = row(self, 40, config.Title, config.Description)
-		label(frame, config.Title, { Size = UDim2.new(1, -72, 0, 20) })
+		label(frame, config.Title, { Size = UDim2.new(1, -boxWidth - 10, 0, 20) })
 		local valueBox = field(frame, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromOffset(62, 20),
+			Size = UDim2.fromOffset(boxWidth, 20),
 			TextSize = 12,
 			Weight = Enum.FontWeight.Medium,
 			Theme = { BackgroundColor3 = "Element", TextColor3 = "DimText" },
@@ -710,18 +722,33 @@ do
 						BackgroundTransparency = selected and 0 or 1,
 						Theme = { BackgroundColor3 = "Hover" },
 					})
+					-- Image(value): a small round picture in front of the words
+					local picture = config.Image and config.Image(name)
+					local indent = picture and 34 or 9
+					if picture then
+						X.round(
+							X.make("ImageLabel", {
+								Name = "Picture",
+								Image = picture,
+								AnchorPoint = Vector2.new(0, 0.5),
+								Position = UDim2.new(0, 8, 0.5, 0),
+								Size = UDim2.fromOffset(20, 20),
+							}, item),
+							10
+						)
+					end
 					local words = label(item, caption, {
-						Position = UDim2.fromOffset(9, 0),
-						Size = UDim2.new(1, -34, 1, 0),
+						Position = UDim2.fromOffset(indent, 0),
+						Size = UDim2.new(1, -25 - indent, 1, 0),
 						Theme = { TextColor3 = selected and "Accent" or "Text" },
 					})
 					if entering and count <= 9 and not X.instant then
 						words.TextTransparency = 1
-						words.Position = UDim2.fromOffset(20, 0)
+						words.Position = UDim2.fromOffset(indent + 11, 0)
 						task.delay(count * 0.03, function()
 							if words.Parent then
 								words.TextTransparency = 0
-								X.tween(words, 0.25, { Position = UDim2.fromOffset(9, 0) })
+								X.tween(words, 0.25, { Position = UDim2.fromOffset(indent, 0) })
 							end
 						end)
 					end
@@ -755,7 +782,7 @@ do
 				end
 			end
 			if count == 0 then
-				label(list, query == "" and "No options" or "No matches", {
+				label(list, query == "" and (config.EmptyText or "No options") or "No matches", {
 					TextXAlignment = Enum.TextXAlignment.Center,
 					Size = UDim2.new(1, 0, 0, itemHeight),
 					Theme = { TextColor3 = "DimText" },
@@ -1449,4 +1476,6 @@ do
 	end
 
 	Section.AddColorPicker = Section.AddColorpicker
+	-- shared with 31_more_controls.luau
+	X.controls = { row = row, label = label, field = field, outline = outline, option = option }
 end
