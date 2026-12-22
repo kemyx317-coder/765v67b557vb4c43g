@@ -376,6 +376,7 @@ do
 			return button
 		end
 		windowButton("Close", "x", 12, function()
+			X.playSound(self, "close")
 			self:Dialog({
 				Title = "Unload " .. self.title,
 				Content = "Stop all features and close the interface?",
@@ -765,6 +766,9 @@ do
 
 	function Window:SetVisible(visible)
 		local opening = visible == true and not self.visible
+		if self.ready and self.visible ~= (visible == true) then
+			X.playSound(self, opening and "open" or "close")
+		end
 		self.visible = visible == true
 		self.root.Visible = self.visible
 		if self.effects and self.effects.refreshBlur then
@@ -1039,6 +1043,7 @@ do
 		X.list(stack, 8, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
 		local live, order = {}, 0
 		function self:Notify(config)
+			X.playSound(self, "notice")
 			if self.scope.dead then
 				return nil
 			end
@@ -1508,7 +1513,7 @@ do
 		tab.page.Position = UDim2.fromOffset(0, 0)
 		tab:_arrange()
 		if previous ~= tab and not instant then
-			X.playSound(self, "tick")
+			X.playSound(self, "tab")
 			-- the accent bar glides from the old tab to this one
 			self:_placeIndicator(true)
 			tab:_enter()

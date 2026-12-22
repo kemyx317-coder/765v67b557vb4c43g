@@ -25,6 +25,7 @@ for _, name in ipairs({
 	"RenderStepped",
 	"Destroying",
 	"DescendantAdded",
+	"ChildAdded",
 	"InputBegan",
 	"InputChanged",
 	"InputEnded",

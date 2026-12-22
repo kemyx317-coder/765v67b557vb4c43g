@@ -13,7 +13,7 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.12.0"
+	Exorion.Version = "2.13.0"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
@@ -40,10 +40,16 @@ do
 		if type(getgenv) == "function" then
 			local env = getgenv()
 			local key = INSTANCE .. (options.Folder or "ExorionPanel")
-			if env[key] and env[key] ~= self then
+			if env[key] then
 				pcall(env[key].Destroy, env[key])
 			end
-			env[key] = self
+			-- other scripts can read this, so it can only close the panel, not reach into it
+			self.envHandle = {
+				Destroy = function()
+					self:Destroy()
+				end,
+			}
+			env[key] = self.envHandle
 			self.envKey = key
 		end
 		-- logos and downloaded images go in <Hub>/assets when the panel names a Hub
@@ -120,6 +126,7 @@ do
 			end
 			self.ready = true
 			self.configs.ready = true
+			X.guard(Exorion, self, options)
 			self:SelectTab(selected or 1, true)
 			self:Fit()
 			local hide = Exorion.Options.AutoHide
@@ -158,7 +165,7 @@ do
 			partial.scope:Destroy()
 		end
 		self.Window = nil
-		if self.envKey and getgenv()[self.envKey] == self then
+		if self.envKey and getgenv()[self.envKey] == self.envHandle then
 			getgenv()[self.envKey] = nil
 		end
 		error(result, 0)
@@ -237,7 +244,7 @@ do
 		if window then
 			window:Destroy()
 		end
-		if self.envKey and getgenv()[self.envKey] == self then
+		if self.envKey and getgenv()[self.envKey] == self.envHandle then
 			getgenv()[self.envKey] = nil
 		end
 		table.clear(self.Options)

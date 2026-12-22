@@ -382,6 +382,59 @@ do
 	assert(speed.Value == 33 and #window:ChangedSettings() == changed, "undo after reset all")
 end
 
+-- ---- guard: a renamed Dex window closes the panel, ordinary windows do not ----
+do
+	local core = game:GetService("CoreGui")
+	local function gui(name, tree)
+		local screen = Instance.new("ScreenGui")
+		screen.Name = name
+		local function fill(parent, items)
+			for child, inside in pairs(items) do
+				local object = Instance.new("Frame")
+				object.Name = child
+				object.Parent = parent
+				fill(object, inside)
+			end
+		end
+		fill(screen, tree)
+		screen.Parent = core
+		core.ChildAdded:Fire(screen) -- the fake engine does not announce new children
+		return screen
+	end
+	gui("Window", { Main = { Content = {}, TopBar = { Title = {} } } })
+	gui("Shop", { Main = { Content = {}, TopBar = { Title = {}, Close = {} } } })
+	task.wait(2.2)
+	assert(not library.Unloaded, "an ordinary window closed the panel")
+
+	local guarded = build()
+	local closed = false
+	local other = guarded:CreateWindow({
+		Title = "Guard",
+		Folder = "Guard",
+		Storage = storage,
+		OnUnload = function()
+			closed = true
+		end,
+	})
+	other:AddTab({ Title = "Main", Group = "Main" })
+	other:Start()
+	task.wait(0.1)
+	assert(not closed, "the guard closed a clean start")
+	local handle = getgenv()["ExorionUI_instanceGuard"]
+	assert(handle and handle.Options == nil and handle.Window == nil, "the shared handle exposes the panel")
+	local dex = gui("abc", {
+		Main = {
+			Content = {},
+			Outlines = {},
+			ResizeControls = {},
+			TopBar = { Title = {}, Close = {}, Minimize = {} },
+		},
+	})
+	task.wait(0.7)
+	assert(closed and guarded.Unloaded, "a renamed explorer went unnoticed")
+	dex:Destroy()
+end
+
 assert(#library.Errors == 0, "errors: " .. tostring(library.Errors[1] and library.Errors[1].message))
 library:Destroy()
 

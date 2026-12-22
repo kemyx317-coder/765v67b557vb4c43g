@@ -376,7 +376,7 @@ do
 		-- the switch dips while pressed and springs back, like a physical key
 		X.pressable(window.scope, hit, X.make("UIScale", { Name = "PressMotion", Scale = 1 }, box), 0.93)
 		window.scope:Connect(hit.Activated, function()
-			X.playSound(window, "click")
+			X.playSound(window, self2.Value and "off" or "on")
 			self2:SetValue(not self2.Value)
 		end)
 		local gear

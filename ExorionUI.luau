@@ -1333,6 +1333,7 @@ scope:Connect(button.Activated, action)
 return button
 end
 windowButton("Close", "x", 12, function()
+X.playSound(self, "close")
 self:Dialog({
 Title = "Unload " .. self.title,
 Content = "Stop all features and close the interface?",
@@ -1685,6 +1686,9 @@ self.restore.Visible = self.mobileButton and not self.visible
 end
 function Window:SetVisible(visible)
 local opening = visible == true and not self.visible
+if self.ready and self.visible ~= (visible == true) then
+X.playSound(self, opening and "open" or "close")
+end
 self.visible = visible == true
 self.root.Visible = self.visible
 if self.effects and self.effects.refreshBlur then
@@ -1936,6 +1940,7 @@ Size = UDim2.new(0, 280, 1, -28),
 X.list(stack, 8, { VerticalAlignment = Enum.VerticalAlignment.Bottom })
 local live, order = {}, 0
 function self:Notify(config)
+X.playSound(self, "notice")
 if self.scope.dead then
 return nil
 end
@@ -2381,7 +2386,7 @@ X.stopMotion(tab.columns[2])
 tab.page.Position = UDim2.fromOffset(0, 0)
 tab:_arrange()
 if previous ~= tab and not instant then
-X.playSound(self, "tick")
+X.playSound(self, "tab")
 self:_placeIndicator(true)
 tab:_enter()
 else
@@ -3223,7 +3228,7 @@ initialized, previous = true, value
 end)
 X.pressable(window.scope, hit, X.make("UIScale", { Name = "PressMotion", Scale = 1 }, box), 0.93)
 window.scope:Connect(hit.Activated, function()
-X.playSound(window, "click")
+X.playSound(window, self2.Value and "off" or "on")
 self2:SetValue(not self2.Value)
 end)
 local gear
@@ -5892,8 +5897,17 @@ end
 end
 do
 local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
-local VERSION = 1
-local GAP = { click = 0.03, tick = 0.045 } -- the shortest time between two of the same
+local VERSION = 4
+local SOUNDS = {
+click = { 0.5, 0.03 },
+tick = { 0.35, 0.045 },
+tab = { 0.4, 0.05 },
+on = { 0.5, 0.03 },
+off = { 0.45, 0.03 },
+open = { 0.45, 0.2 },
+close = { 0.4, 0.2 },
+notice = { 0.35, 0.6 },
+}
 local function fetch(name)
 if type(getcustomasset or getsynasset) ~= "function" or type(writefile) ~= "function" then
 return nil
@@ -5915,7 +5929,7 @@ function X.sounds(window)
 local state = { enabled = true, volume = 0.5, objects = {}, last = {} }
 window.sounds = state
 task.spawn(function()
-for name in pairs(GAP) do
+for name in pairs(SOUNDS) do
 local asset = fetch(name)
 if asset and window.gui and window.gui.Parent then
 state.objects[name] =
@@ -5936,13 +5950,115 @@ if not sound or state.volume <= 0 then
 return
 end
 local now = os.clock()
-if now - (state.last[name] or 0) < GAP[name] then
+if now - (state.last[name] or 0) < SOUNDS[name][2] then
 return
 end
 state.last[name] = now
-sound.Volume = (name == "tick" and 0.35 or 0.5) * state.volume
+sound.Volume = SOUNDS[name][1] * state.volume
 sound.TimePosition = 0
 sound:Play()
+end
+end
+do
+local GLOBALS = { "SimpleSpy", "SimpleSpyExecuted", "Cobalt", "CobaltInitialized", "dex_ui" }
+local NAMES = { Dex = true, DexGui = true, SimpleSpy3 = true }
+local function has(parent, ...)
+for _, name in ipairs({ ... }) do
+if not parent:FindFirstChild(name) then
+return false
+end
+end
+return true
+end
+local function isTool(gui)
+if not gui:IsA("ScreenGui") then
+return false
+end
+if NAMES[gui.Name] or gui.Name:sub(1, 5) == "_DPP_" then
+return true
+end
+local main = gui:FindFirstChild("Main")
+local bar = main and main:FindFirstChild("TopBar")
+if
+bar
+and has(main, "Content", "Outlines", "ResizeControls")
+and has(bar, "Title", "Close", "Minimize")
+then
+return true
+end
+local button = gui:FindFirstChild("OpenButton")
+if button and button:IsA("TextButton") and button.Text == "Dex" and has(button, "MainFrame") then
+return true
+end
+for _, background in ipairs(gui:GetChildren()) do
+for _, panel in ipairs(background:GetChildren()) do
+for _, object in ipairs(panel:GetChildren()) do
+if object:IsA("TextButton") and object.Text == "SimpleSpy" then
+return true
+end
+end
+end
+end
+return false
+end
+local function spyRunning()
+local env = type(getgenv) == "function" and getgenv() or nil
+for _, key in ipairs(env and GLOBALS or {}) do
+if rawget(env, key) then
+return true
+end
+end
+return false
+end
+function X.guard(library, window, options)
+if options.Guard == false then
+return
+end
+local function close()
+if library.Unloaded then
+return
+end
+library:Destroy()
+pcall(function()
+game:GetService("StarterGui"):SetCore("SendNotification", {
+Title = "Exorion",
+Text = "Closed: a script explorer or spy was opened. Close it and run Exorion again.",
+Duration = 12,
+})
+end)
+end
+local function check(gui)
+local ok, found = pcall(function()
+return isTool(gui) or spyRunning()
+end)
+if ok and found then
+close()
+end
+end
+local holders = {}
+pcall(function()
+holders[1] = game:GetService("CoreGui")
+local hidden = type(gethui) == "function" and gethui()
+if hidden and hidden ~= holders[1] then
+table.insert(holders, hidden)
+end
+end)
+for _, holder in ipairs(holders) do
+pcall(function()
+window.scope:Connect(holder.ChildAdded, function(gui)
+for _, wait in ipairs({ 0, 0.5, 2 }) do
+task.delay(wait, function()
+if not library.Unloaded then
+check(gui)
+end
+end)
+end
+end)
+for _, gui in ipairs(holder:GetChildren()) do
+task.defer(check, gui)
+end
+end)
+end
 end
 end
 do
@@ -12277,7 +12393,7 @@ end
 end
 end
 do
-Exorion.Version = "2.12.0"
+Exorion.Version = "2.13.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}
@@ -12301,10 +12417,15 @@ end
 if type(getgenv) == "function" then
 local env = getgenv()
 local key = INSTANCE .. (options.Folder or "ExorionPanel")
-if env[key] and env[key] ~= self then
+if env[key] then
 pcall(env[key].Destroy, env[key])
 end
-env[key] = self
+self.envHandle = {
+Destroy = function()
+self:Destroy()
+end,
+}
+env[key] = self.envHandle
 self.envKey = key
 end
 X.assetFolder = type(options.Hub) == "string"
@@ -12374,6 +12495,7 @@ run(step[1], step[2])
 end
 self.ready = true
 self.configs.ready = true
+X.guard(Exorion, self, options)
 self:SelectTab(selected or 1, true)
 self:Fit()
 local hide = Exorion.Options.AutoHide
@@ -12409,7 +12531,7 @@ if partial then
 partial.scope:Destroy()
 end
 self.Window = nil
-if self.envKey and getgenv()[self.envKey] == self then
+if self.envKey and getgenv()[self.envKey] == self.envHandle then
 getgenv()[self.envKey] = nil
 end
 error(result, 0)
@@ -12474,7 +12596,7 @@ end
 if window then
 window:Destroy()
 end
-if self.envKey and getgenv()[self.envKey] == self then
+if self.envKey and getgenv()[self.envKey] == self.envHandle then
 getgenv()[self.envKey] = nil
 end
 table.clear(self.Options)

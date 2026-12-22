@@ -1,11 +1,20 @@
--- UI sounds: a soft click for buttons and toggles, a lighter tick for tabs, slider steps and
--- list choices. Rendered by tools/render_sounds.py, downloaded once into
+-- UI sounds: one small family of glassy taps. Rendered by tools/render_sounds.py, downloaded once into
 -- <assets>/sounds (ExorionHub/assets unless the panel names its own Hub). Needs writefile and getcustomasset; without them the panel stays silent.
 do
 	local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
 	-- raise it when the sound files change, so panels download the new ones
-	local VERSION = 1
-	local GAP = { click = 0.03, tick = 0.045 } -- the shortest time between two of the same
+	local VERSION = 4
+	-- how loud each one is, and the shortest time between two of the same
+	local SOUNDS = {
+		click = { 0.5, 0.03 },
+		tick = { 0.35, 0.045 },
+		tab = { 0.4, 0.05 },
+		on = { 0.5, 0.03 },
+		off = { 0.45, 0.03 },
+		open = { 0.45, 0.2 },
+		close = { 0.4, 0.2 },
+		notice = { 0.35, 0.6 },
+	}
 
 	local function fetch(name)
 		if type(getcustomasset or getsynasset) ~= "function" or type(writefile) ~= "function" then
@@ -30,7 +39,7 @@ do
 		local state = { enabled = true, volume = 0.5, objects = {}, last = {} }
 		window.sounds = state
 		task.spawn(function()
-			for name in pairs(GAP) do
+			for name in pairs(SOUNDS) do
 				local asset = fetch(name)
 				if asset and window.gui and window.gui.Parent then
 					state.objects[name] =
@@ -45,7 +54,7 @@ do
 		end)
 	end
 
-	-- name: "click" or "tick". Quietly does nothing when sounds are off or missing.
+	-- name: one of SOUNDS. Quietly does nothing when sounds are off or missing.
 	function X.playSound(window, name)
 		local state = window and window.sounds
 		local sound = state and state.enabled and state.objects[name]
@@ -53,11 +62,11 @@ do
 			return
 		end
 		local now = os.clock()
-		if now - (state.last[name] or 0) < GAP[name] then
+		if now - (state.last[name] or 0) < SOUNDS[name][2] then
 			return
 		end
 		state.last[name] = now
-		sound.Volume = (name == "tick" and 0.35 or 0.5) * state.volume
+		sound.Volume = SOUNDS[name][1] * state.volume
 		sound.TimePosition = 0
 		sound:Play()
 	end

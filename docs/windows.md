@@ -59,3 +59,7 @@ window:Dialog({
 ## Menu settings your users get
 
 Toggle key, auto hide, watermark, mobile button, custom cursor, dim background, weather, draggable cards, collapse sidebar, reduce UI motion, **performance saver**, **streamer mode**, UI scale, font, **title font** for the window name, card titles and banner titles (the same as the text by default; Michroma, Montserrat, Oswald, Titillium Web, Sarpanch, Jura, Zekton, Builder Extended, Denk One, Fredoka One or Press Start 2P), a **keybind list** (off by default: a small panel over the game with every bound key, the dot lit while that feature is on; drag it by its title) and **UI sounds** with a volume (a soft click on buttons and switches, a tick on tabs, sliders and lists; on by default).
+
+## Guard
+
+The panel closes itself when a script explorer or remote spy is opened next to it. Pass `Guard = false` to `CreateWindow` to turn that off, for example while you are building a panel.
