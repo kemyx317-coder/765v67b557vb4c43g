@@ -143,7 +143,7 @@ do
 
 		local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 2 })
 		tip:AddParagraph({
-			Content = "Search finds controls across every tab. Pin toggles to the island in Settings → Quick access.",
+			Content = "Press Ctrl+K anywhere, type a setting and press Enter. Pin toggles to the island in Settings → Quick access.",
 		})
 
 		local started, nextUpdate = os.clock(), 0

@@ -253,6 +253,18 @@ do
 				end
 			end)
 		end
+		-- the command bar can press it too
+		local pressables = section.window.pressables or {}
+		section.window.pressables = pressables
+		table.insert(pressables, {
+			title = tostring(config.Title or "Button"),
+			section = section,
+			object = object,
+			risky = config.Risky == true,
+			fire = function()
+				handle:Fire()
+			end,
+		})
 		function handle:SetTitle(text)
 			object.Text = text
 		end
@@ -551,7 +563,7 @@ do
 			lastRatio = ratio
 			valueBox.Text = text(value)
 		end)
-		self2.Min, self2.Max = minimum, maximum
+		self2.Min, self2.Max, self2.Unit = minimum, maximum, X.unit(config.Suffix)
 		-- a host whose limits follow the game moves them here; the value is kept inside
 		function self2:SetRange(low, high)
 			if not (X.finite(low) and X.finite(high) and high >= low) then

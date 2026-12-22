@@ -615,6 +615,9 @@ do
 		self.scale = scale
 		X.stopMotion(self.uiScale)
 		self.uiScale.Scale = scale
+		if self.pullouts then
+			self.pullouts.Refresh()
+		end
 		self.root.Size = UDim2.fromOffset(size.X, size.Y)
 		self:_layout()
 		if center or not self.position then
@@ -822,8 +825,12 @@ do
 		end
 		local control = X.Input:IsKeyDown(Enum.KeyCode.LeftControl)
 			or X.Input:IsKeyDown(Enum.KeyCode.RightControl)
-		if control and input.KeyCode == Enum.KeyCode.K and self.visible then
-			self.search:CaptureFocus()
+		if control and input.KeyCode == Enum.KeyCode.K then
+			if self.commands and self.commands.enabled then
+				self.commands:Open()
+			elseif self.visible then
+				self.search:CaptureFocus()
+			end
 		elseif self.toggleKey and input.KeyCode == self.toggleKey and not (processed and self.modal) then
 			self:Toggle()
 		end
@@ -1646,7 +1653,10 @@ do
 
 	function Window:Reveal(entry)
 		local section = entry.section
-		self:SelectTab(section.tab, true)
+		-- a card pulled out of the menu is on screen already
+		if not section.out then
+			self:SelectTab(section.tab, true)
+		end
 		section:SetCollapsed(false)
 		task.delay(0.05, function()
 			if self.scope.dead or not entry.row.Parent then

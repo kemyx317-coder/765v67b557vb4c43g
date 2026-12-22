@@ -382,6 +382,185 @@ do
 	assert(speed.Value == 33 and #window:ChangedSettings() == changed, "undo after reset all")
 end
 
+-- ---- command bar ----
+do
+	local cards = window:AddTab({ Title = "Movement", Group = "Main" })
+	local card = cards:AddSection("Flying")
+	local fly = card:AddToggle("CbFly", { Title = "Soar", Action = true })
+	local speed = card:AddSlider("CbSpeed", { Title = "Soar speed", Min = 0, Max = 200, Default = 50 })
+	local mode = card:AddDropdown("CbMode", { Title = "Soar mode", Values = { "Glide", "Velocity" }, Default = "Velocity" })
+	local pressed, danger = 0, 0
+	card:AddButton({
+		Title = "Land here",
+		Callback = function()
+			pressed += 1
+		end,
+	})
+	card:AddButton({
+		Title = "Wipe data",
+		Risky = true,
+		Callback = function()
+			danger += 1
+		end,
+	})
+	local hidden = window:AddTab({ Title = "Secret", Group = "Main" })
+	hidden:AddSection("Secret"):AddToggle("CbSecret", { Title = "Hidden switch" })
+	hidden:SetHidden(true)
+
+	local commands = window.commands
+	local function first(text)
+		return commands:Find(text)[1]
+	end
+	-- types into the open bar and presses Enter
+	local function enter(text)
+		commands:Open()
+		assert(commands:IsOpen(), "the command bar did not open")
+		commands.field.Text = text
+		commands.field:GetPropertyChangedSignal("Text"):Fire()
+		commands.field.FocusLost:Fire(true)
+		assert(not commands:IsOpen(), "the command bar stayed open")
+	end
+	card:AddToggle("CbSound", { Title = "Sound alarm" })
+	local own = commands:Find("sound")
+	assert(own[1].title == "Sound alarm", "a library setting came before a feature: " .. own[1].title)
+	assert(first("soar").title == "Soar", "the exact name is not first: " .. first("soar").title)
+	window:SetVisible(false)
+	enter("soar")
+	assert(fly.Value == true and not window.visible, "a switch did not flip with the menu hidden")
+	enter("soar on")
+	assert(fly.Value == true, "on switched it off")
+	enter("soar off")
+	assert(fly.Value == false, "off did not switch it off")
+	enter("soar speed 80")
+	assert(speed.Value == 80, "the number was not set: " .. speed.Value)
+	enter("soar speed 9999")
+	assert(speed.Value == 200, "a number past the end was not kept in range")
+	enter("soar mode gli")
+	assert(mode.Value == "Glide", "the choice was not picked")
+	enter("land here")
+	assert(pressed == 1, "the button was not pressed")
+	enter("wipe")
+	assert(danger == 0 and window.visible, "a risky button was pressed from the command bar")
+	enter("movement")
+	assert(window.selected == cards, "the tab did not open")
+	assert(#commands:Find("hidden switch") == 0, "a hidden tab shows up")
+	assert(#commands:Find("qqqq") == 0 and #commands:Find("") > 0, "empty searches")
+	assert(first("").title == "Movement", "the last command is not first")
+	fly:SetValue(true)
+	enter("stop all")
+	assert(fly.Value == false, "stop all left a feature on")
+	-- arrows move the choice around the list
+	commands:Open("soar")
+	commands:Move(-1)
+	assert(commands.picked == #commands.results, "up from the first does not reach the last")
+	commands:Move(1)
+	assert(commands.picked == 1, "down from the last does not reach the first")
+	commands:Close()
+	commands.enabled = false
+	commands:Open()
+	assert(not commands:IsOpen(), "a switched off command bar opened")
+	commands.enabled = true
+end
+
+-- ---- pull-out cards ----
+do
+	local input = game:GetService("UserInputService")
+	local cards = window:AddTab({ Title = "Pull", Group = "Main" })
+	local card = cards:AddSection({ Title = "Puller", Column = 1 })
+	local other = cards:AddSection({ Title = "Other", Column = 1 })
+	local switch = card:AddToggle("PuSwitch", { Title = "Pulled switch" })
+	local choice = card:AddDropdown("PuChoice", { Title = "Pulled choice", Values = { "A", "B" } })
+	local pull = window.pullouts
+	local header = card.Root:FindFirstChild("Header")
+	local mouse = { UserInputType = Enum.UserInputType.MouseMovement, Position = Vector3.new(0, 0, 0) }
+	-- drags the header from one point to another
+	local function drag(x1, y1, x2, y2)
+		local press = { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector3.new(x1, y1, 0) }
+		header.InputBegan:Fire(press)
+		mouse.Position = Vector3.new(x2, y2, 0)
+		input.InputChanged:Fire(mouse)
+		input.InputEnded:Fire(press)
+	end
+	window.gui.AbsoluteSize = Vector2.new(1920, 1080)
+	window:Fit()
+	window.root.AbsolutePosition, window.root.AbsoluteSize = Vector2.new(500, 200), Vector2.new(800, 520)
+	local corner = header:FindFirstChild("PullOut")
+	corner.AbsolutePosition = Vector2.new(5000, 5000)
+
+	drag(600, 300, 700, 320)
+	assert(not card.out, "a drop inside the menu pulled the card out")
+	cards:ResetLayout()
+	drag(600, 300, 1500, 400)
+	assert(card.out and card.Root:IsDescendantOf(card.out.frame), "the card did not leave the menu")
+	assert(#window.gui:GetDescendants() > 0 and not card.Root:IsDescendantOf(window.root), "it is still in the menu")
+	assert(card.pullIcon.ImageTransparency == 0, "a pulled card shows no way back")
+	assert(card.out.stub.Parent == cards.columns[1], "no row was left behind")
+
+	-- it works with the menu hidden, and its dropdown opens
+	window:SetVisible(false)
+	switch:SetValue(true)
+	assert(switch.Value == true, "a pulled switch stopped working")
+	local field = choice.Frame:FindFirstChild("Field")
+	field.Activated:Fire()
+	assert(#window.popups == 1 and X == nil, "a pulled dropdown did not open")
+	game:GetService("RunService").RenderStepped:Fire(1 / 60)
+	assert(#window.popups == 1, "the dropdown closed by itself while the menu is hidden")
+	window:ClosePopups()
+
+	-- moved by its header, kept on the screen, lined up with a near edge
+	local before = card.out.at
+	drag(1500, 400, 1400, 450)
+	assert(card.out.at == before + Vector2.new(-100, 50), "it did not follow the pointer: " .. tostring(card.out.at))
+	drag(1500, 400, 9000, 9000)
+	assert(card.out.at.X < 1920 and card.out.at.Y < 1080, "it left the screen")
+	drag(1500, 400, -9000, -9000)
+	assert(card.out.at == Vector2.new(6, 6), "it did not stop at the corner")
+
+	-- the place is saved, and comes back in the next session
+	window:SetVisible(true)
+	window.configs.saveLibrary()
+	-- the second panel would close this one: they share a folder
+	local env, shared = getgenv(), "ExorionUI_instanceElements"
+	local mine = env[shared]
+	env[shared] = nil
+	local again = build()
+	local next = again:CreateWindow({ Title = "Elements", Folder = "Elements", Storage = storage })
+	local nextTab = next:AddTab({ Title = "Pull", Group = "Main" })
+	local nextCard = nextTab:AddSection({ Title = "Puller", Column = 1 })
+	local nextOther = nextTab:AddSection({ Title = "Other", Column = 1 })
+	next:Start()
+	assert(nextCard.out and nextCard.out.at == Vector2.new(6, 6), "the pulled card did not come back")
+	assert(not nextOther.out, "a card that was not pulled came out")
+	again:Destroy()
+	env[shared] = mine
+
+	-- back in its tab, in its old place
+	card.out.stub.Activated:Fire()
+	assert(not card.out and card.Root.Parent == cards.columns[1], "the card did not go back")
+	assert(card.Root.LayoutOrder < other.Root.LayoutOrder, "it lost its place")
+	assert(cards.columns[1]:FindFirstChild("PulledRow") == nil, "the row stayed behind")
+	-- the corner button, and Reset layout
+	corner.Activated:Fire()
+	assert(card.out, "the corner button does nothing")
+	cards:ResetLayout()
+	assert(not card.out and card.Root.Parent == cards.columns[1], "reset layout left the card out")
+	-- a hidden card hides its window
+	pull.Out(card, Vector2.new(300, 300))
+	card.Root.Visible = false
+	card.Root:GetPropertyChangedSignal("Visible"):Fire()
+	assert(card.out.frame.Visible == false, "a hidden card left an empty window")
+	card.Root.Visible = true
+	card.Root:GetPropertyChangedSignal("Visible"):Fire()
+	-- a phone keeps one card out
+	window.gui.AbsoluteSize = Vector2.new(400, 700)
+	window:Fit()
+	pull.Out(other, Vector2.new(20, 20))
+	assert(other.out and not card.out and #pull.list == 1, "a phone shows more than one pulled card")
+	pull.Back(other)
+	window.gui.AbsoluteSize = Vector2.new(1920, 1080)
+	window:Fit()
+end
+
 -- ---- guard: a renamed Dex window closes the panel, ordinary windows do not ----
 do
 	local core = game:GetService("CoreGui")

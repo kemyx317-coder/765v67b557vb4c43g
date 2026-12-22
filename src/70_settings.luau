@@ -438,6 +438,14 @@ do
 				window.keyList:SetEnabled(value)
 			end,
 		}))
+		localOnly(menu:AddToggle("CommandBar", {
+			Title = "Command bar",
+			Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
+			Default = true,
+			Callback = function(value)
+				window.commands.enabled = value
+			end,
+		}))
 		localOnly(menu:AddToggle("UISounds", {
 			Title = "UI sounds",
 			Description = "A soft click on buttons and switches, a tick on tabs and sliders.",

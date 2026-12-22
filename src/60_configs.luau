@@ -693,6 +693,7 @@ do
 					column = section.column,
 					order = section.Root.LayoutOrder,
 					collapsed = section.collapsed,
+					out = window.pullouts.Saved(section),
 				}
 			end
 			replace(
@@ -801,6 +802,12 @@ do
 					end)
 					tab:_renumber()
 					tab:_arrange()
+					for _, section in ipairs(sections) do
+						local saved = document.layout[section.key]
+						if type(saved) == "table" then
+							window.pullouts.Restore(section, saved.out)
+						end
+					end
 				end
 			end
 		end

@@ -13,7 +13,7 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.13.1"
+	Exorion.Version = "2.15.0"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
@@ -61,12 +61,14 @@ do
 		self.Window = window
 		X.effects(window)
 		X.sounds(window)
+		X.pullouts(window)
 		-- the floating mobile button joins the Liquid Glass look
 		window.effects.addGlass(window.restore, 14, 0.12)
 		X.dashboard(window)
 		X.island(self, window)
 		X.keyList(self, window)
 		X.optionTools(self, window, options)
+		X.commandBar(self, window)
 		self.request = options.Request
 		self.Streamer = false
 		window.recap = X.recap(self, window)

@@ -117,7 +117,9 @@ do
 	end
 
 	function Section:GetScroller()
-		return self.tab.single and self.tab.page or self.tab.columns[self.column]
+		return self.out and self.out.scroll
+			or self.tab.single and self.tab.page
+			or self.tab.columns[self.column]
 	end
 
 	function Tab:_renumber()
@@ -127,6 +129,9 @@ do
 				if section.column == side then
 					order += 1
 					section.Root.LayoutOrder = order * 10
+					if section.out then
+						section.out.stub.LayoutOrder = order * 10
+					end
 				end
 			end
 		end
@@ -139,7 +144,8 @@ do
 		local position = #list + 1
 		for index, other in ipairs(list) do
 			if other.column == column then
-				local middle = other.Root.AbsolutePosition.Y + other.Root.AbsoluteSize.Y / 2
+				local shown = other.out and other.out.stub or other.Root
+				local middle = shown.AbsolutePosition.Y + shown.AbsoluteSize.Y / 2
 				if y < middle then
 					position = index
 					break
@@ -158,6 +164,7 @@ do
 			return a.created < b.created
 		end)
 		for _, section in ipairs(self.sections) do
+			self.window.pullouts.Back(section, true)
 			section.column = section.homeColumn
 			section.Root.Parent = self.columns[section.column]
 			section:SetCollapsed(section.startCollapsed)
@@ -210,10 +217,13 @@ do
 			end)
 		end
 		-- the pointer brightens the outline a step
+		local hover
 		window.scope:Connect(root.MouseEnter, function()
+			hover(true)
 			X.tween(section.stroke, 0.25, { Transparency = 0.45 })
 		end)
 		window.scope:Connect(root.MouseLeave, function()
+			hover(false)
 			X.bind(section.stroke, "Color", effects and effects.edgeSlot() or "Outline")
 			X.tween(section.stroke, 0.35, { Transparency = effects and effects.glassOn and 0.65 or 0.7 })
 		end)
@@ -242,11 +252,39 @@ do
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Position = UDim2.fromOffset(34, 0),
-			Size = UDim2.new(1, -66, 1, 0),
+			Size = UDim2.new(1, -92, 1, 0),
 			Theme = { TextColor3 = "Text" },
 		}, header)
 		section.chevron =
 			X.icon(header, "chevron-down", 14, "DimText", { Position = UDim2.new(1, -26, 0.5, -7) })
+		-- sends the card out of the menu, or back into its tab
+		local pull = X.make("TextButton", {
+			Name = "PullOut",
+			BackgroundTransparency = 1,
+			Position = UDim2.new(1, -58, 0, 0),
+			Size = UDim2.new(0, 28, 1, 0),
+			ZIndex = 3,
+		}, header)
+		section.pullIcon = X.icon(pull, "maximize", 13, "DimText", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+		})
+		window:Tooltip(pull, "Keep on screen, or put back")
+		local hovered = false
+		local function showPull()
+			section.pullIcon.ImageTransparency = (hovered or section.out or window:TouchTarget()) and 0 or 1
+		end
+		section.showPull = showPull
+		window:TrackTouch(pull, showPull)
+		function hover(on)
+			hovered = on
+			showPull()
+		end
+		window.scope:Connect(pull.Activated, function()
+			X.playSound(window, "click")
+			window.pullouts.Switch(section)
+			showPull()
+		end)
 
 		local body = X.make("Frame", {
 			Name = "Body",
@@ -264,12 +302,25 @@ do
 		section:SetCollapsed(section.startCollapsed)
 
 		-- tap collapses; dragging the header moves the card
-		local dragging, moved, ghost, at
-		X.drag(window.scope, header, function()
+		local dragging, moved, ghost, at, start, last
+		X.drag(window.scope, header, function(input)
+			-- the corner button is not a handle
+			if X.inside(pull, input.Position) then
+				return false
+			end
 			dragging, moved = false, false
+			start = section.out and section.out.at
 		end, function(delta, point)
-			at = point
+			at, last = point, delta
 			if not window.draggableCards or delta.Magnitude < 8 then
+				return
+			end
+			if start then
+				if not dragging then
+					dragging, moved = true, true
+					window:ClosePopups()
+				end
+				window.pullouts.Move(section, start, delta)
 				return
 			end
 			if not dragging then
@@ -291,6 +342,7 @@ do
 				)
 				root.BackgroundTransparency = 0.6
 			end
+			ghost.Text = window.pullouts.Outside(point) and "Let go to keep it on screen" or title
 			local origin = window.tipLayer.AbsolutePosition
 			ghost.Position =
 				UDim2.fromOffset(point.X - origin.X - ghost.Size.X.Offset / 2, point.Y - origin.Y - 18)
@@ -299,13 +351,20 @@ do
 				return
 			end
 			dragging = false
+			if start then
+				window.pullouts.Move(section, start, last, true)
+				return
+			end
 			self.page.ScrollingEnabled = self.single
 			for _, scroll in ipairs(self.columns) do
 				scroll.ScrollingEnabled = not self.single
 			end
 			ghost:Destroy()
 			root.BackgroundTransparency = window.cardTransparency or 0
-			if not cancelled and at then
+			if not cancelled and at and window.pullouts.Outside(at) then
+				window.pullouts.Drop(section, at)
+				showPull()
+			elseif not cancelled and at then
 				local middle = self.page.AbsolutePosition.X + self.page.AbsoluteSize.X / 2
 				local target = self.single and section.column or (at.X < middle and 1 or 2)
 				self:Move(section, target, at.Y)

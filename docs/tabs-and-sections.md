@@ -31,3 +31,9 @@ local other = tab:AddSection({ Title = "Display", Icon = "list", Column = 2, Col
 | `section:SetVisible(bool)` | Show or hide the card. |
 
 Columns, order and folded cards are remembered between sessions.
+
+## Pull-out cards
+
+Users drag a card out of the menu, or press the button in its corner, and it stays on screen as its own small window, also while the menu is hidden. The real card moves, so every control and every handle keeps working. A row in the tab puts it back, and the place is saved. A phone keeps one card out at a time.
+
+From code: `window.pullouts.Out(section, Vector2.new(x, y))` and `window.pullouts.Back(section)`. Do not look for a section by its parent; keep the handle `AddSection` returned.

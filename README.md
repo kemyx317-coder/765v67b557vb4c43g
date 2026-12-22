@@ -43,6 +43,8 @@ Press **Right Alt** to open the menu. Shipping a panel to other people? Use the 
 | | |
 |---|---|
 | **Every control you need** | Toggles, sliders, range sliders, dropdowns, player pickers, inputs, keybinds, colours, banners, live lists and small tabs inside a card. |
+| **Command bar** | Ctrl+K anywhere: type `fly` or `speed 80` and press Enter. |
+| **Pull-out cards** | Drag a card out of the menu and it stays on screen while you play. |
 | **Exorion Island** | A pill at the top of the screen that shows what is running, with stop, resume, rejoin and server hop. |
 | **Live dashboard** | Cards for targets, progress, stats and materials that users move and resize. |
 | **Saves itself** | Named configs, autoload, and short codes to share a setup with a friend. |

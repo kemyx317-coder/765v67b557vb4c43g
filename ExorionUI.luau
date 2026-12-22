@@ -1546,6 +1546,9 @@ end
 self.scale = scale
 X.stopMotion(self.uiScale)
 self.uiScale.Scale = scale
+if self.pullouts then
+self.pullouts.Refresh()
+end
 self.root.Size = UDim2.fromOffset(size.X, size.Y)
 self:_layout()
 if center or not self.position then
@@ -1740,8 +1743,12 @@ return
 end
 local control = X.Input:IsKeyDown(Enum.KeyCode.LeftControl)
 or X.Input:IsKeyDown(Enum.KeyCode.RightControl)
-if control and input.KeyCode == Enum.KeyCode.K and self.visible then
+if control and input.KeyCode == Enum.KeyCode.K then
+if self.commands and self.commands.enabled then
+self.commands:Open()
+elseif self.visible then
 self.search:CaptureFocus()
+end
 elseif self.toggleKey and input.KeyCode == self.toggleKey and not (processed and self.modal) then
 self:Toggle()
 end
@@ -2510,7 +2517,9 @@ end)
 end
 function Window:Reveal(entry)
 local section = entry.section
+if not section.out then
 self:SelectTab(section.tab, true)
+end
 section:SetCollapsed(false)
 task.delay(0.05, function()
 if self.scope.dead or not entry.row.Parent then
@@ -2656,7 +2665,9 @@ self.page.Position = UDim2.fromOffset(0, 8)
 X.tween(self.page, 0.18, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
 end
 function Section:GetScroller()
-return self.tab.single and self.tab.page or self.tab.columns[self.column]
+return self.out and self.out.scroll
+or self.tab.single and self.tab.page
+or self.tab.columns[self.column]
 end
 function Tab:_renumber()
 for side = 1, 2 do
@@ -2665,6 +2676,9 @@ for _, section in ipairs(self.sections) do
 if section.column == side then
 order += 1
 section.Root.LayoutOrder = order * 10
+if section.out then
+section.out.stub.LayoutOrder = order * 10
+end
 end
 end
 end
@@ -2675,7 +2689,8 @@ table.remove(list, table.find(list, section))
 local position = #list + 1
 for index, other in ipairs(list) do
 if other.column == column then
-local middle = other.Root.AbsolutePosition.Y + other.Root.AbsoluteSize.Y / 2
+local shown = other.out and other.out.stub or other.Root
+local middle = shown.AbsolutePosition.Y + shown.AbsoluteSize.Y / 2
 if y < middle then
 position = index
 break
@@ -2693,6 +2708,7 @@ table.sort(self.sections, function(a, b)
 return a.created < b.created
 end)
 for _, section in ipairs(self.sections) do
+self.window.pullouts.Back(section, true)
 section.column = section.homeColumn
 section.Root.Parent = self.columns[section.column]
 section:SetCollapsed(section.startCollapsed)
@@ -2739,10 +2755,13 @@ task.defer(effects.frost, object)
 end
 end)
 end
+local hover
 window.scope:Connect(root.MouseEnter, function()
+hover(true)
 X.tween(section.stroke, 0.25, { Transparency = 0.45 })
 end)
 window.scope:Connect(root.MouseLeave, function()
+hover(false)
 X.bind(section.stroke, "Color", effects and effects.edgeSlot() or "Outline")
 X.tween(section.stroke, 0.35, { Transparency = effects and effects.glassOn and 0.65 or 0.7 })
 end)
@@ -2769,11 +2788,38 @@ Display = true,
 TextXAlignment = Enum.TextXAlignment.Left,
 TextTruncate = Enum.TextTruncate.AtEnd,
 Position = UDim2.fromOffset(34, 0),
-Size = UDim2.new(1, -66, 1, 0),
+Size = UDim2.new(1, -92, 1, 0),
 Theme = { TextColor3 = "Text" },
 }, header)
 section.chevron =
 X.icon(header, "chevron-down", 14, "DimText", { Position = UDim2.new(1, -26, 0.5, -7) })
+local pull = X.make("TextButton", {
+Name = "PullOut",
+BackgroundTransparency = 1,
+Position = UDim2.new(1, -58, 0, 0),
+Size = UDim2.new(0, 28, 1, 0),
+ZIndex = 3,
+}, header)
+section.pullIcon = X.icon(pull, "maximize", 13, "DimText", {
+AnchorPoint = Vector2.new(0.5, 0.5),
+Position = UDim2.fromScale(0.5, 0.5),
+})
+window:Tooltip(pull, "Keep on screen, or put back")
+local hovered = false
+local function showPull()
+section.pullIcon.ImageTransparency = (hovered or section.out or window:TouchTarget()) and 0 or 1
+end
+section.showPull = showPull
+window:TrackTouch(pull, showPull)
+function hover(on)
+hovered = on
+showPull()
+end
+window.scope:Connect(pull.Activated, function()
+X.playSound(window, "click")
+window.pullouts.Switch(section)
+showPull()
+end)
 local body = X.make("Frame", {
 Name = "Body",
 BackgroundTransparency = 1,
@@ -2788,12 +2834,24 @@ table.insert(self.sections, section)
 table.insert(window.sections, section)
 self:_renumber()
 section:SetCollapsed(section.startCollapsed)
-local dragging, moved, ghost, at
-X.drag(window.scope, header, function()
+local dragging, moved, ghost, at, start, last
+X.drag(window.scope, header, function(input)
+if X.inside(pull, input.Position) then
+return false
+end
 dragging, moved = false, false
+start = section.out and section.out.at
 end, function(delta, point)
-at = point
+at, last = point, delta
 if not window.draggableCards or delta.Magnitude < 8 then
+return
+end
+if start then
+if not dragging then
+dragging, moved = true, true
+window:ClosePopups()
+end
+window.pullouts.Move(section, start, delta)
 return
 end
 if not dragging then
@@ -2815,6 +2873,7 @@ Theme = { BackgroundColor3 = "Element", TextColor3 = "Accent" },
 )
 root.BackgroundTransparency = 0.6
 end
+ghost.Text = window.pullouts.Outside(point) and "Let go to keep it on screen" or title
 local origin = window.tipLayer.AbsolutePosition
 ghost.Position =
 UDim2.fromOffset(point.X - origin.X - ghost.Size.X.Offset / 2, point.Y - origin.Y - 18)
@@ -2823,13 +2882,20 @@ if not dragging then
 return
 end
 dragging = false
+if start then
+window.pullouts.Move(section, start, last, true)
+return
+end
 self.page.ScrollingEnabled = self.single
 for _, scroll in ipairs(self.columns) do
 scroll.ScrollingEnabled = not self.single
 end
 ghost:Destroy()
 root.BackgroundTransparency = window.cardTransparency or 0
-if not cancelled and at then
+if not cancelled and at and window.pullouts.Outside(at) then
+window.pullouts.Drop(section, at)
+showPull()
+elseif not cancelled and at then
 local middle = self.page.AbsolutePosition.X + self.page.AbsoluteSize.X / 2
 local target = self.single and section.column or (at.X < middle and 1 or 2)
 self:Move(section, target, at.Y)
@@ -3112,6 +3178,17 @@ error(problem, 0)
 end
 end)
 end
+local pressables = section.window.pressables or {}
+section.window.pressables = pressables
+table.insert(pressables, {
+title = tostring(config.Title or "Button"),
+section = section,
+object = object,
+risky = config.Risky == true,
+fire = function()
+handle:Fire()
+end,
+})
 function handle:SetTitle(text)
 object.Text = text
 end
@@ -3396,7 +3473,7 @@ end
 lastRatio = ratio
 valueBox.Text = text(value)
 end)
-self2.Min, self2.Max = minimum, maximum
+self2.Min, self2.Max, self2.Unit = minimum, maximum, X.unit(config.Suffix)
 function self2:SetRange(low, high)
 if not (X.finite(low) and X.finite(high) and high >= low) then
 return false
@@ -5042,6 +5119,216 @@ if type(rule.condition) == "function" or rule.condition[option.Id] ~= nil then
 show(library, rule)
 end
 end
+end
+end
+do
+local EDGE = 6 -- kept free along the screen's edges
+local SNAP = 18
+local AWAY = 0.45 -- how see-through a card is while the pointer is elsewhere
+function X.pullouts(window)
+local self = { list = {} }
+window.pullouts = self
+local layer = X.make("Frame", {
+Name = "PulledCards",
+BackgroundTransparency = 1,
+Size = UDim2.fromScale(1, 1),
+ZIndex = 6,
+}, window.gui)
+local function changed()
+if window.onLayout then
+window.onLayout()
+end
+end
+local function put(out, at, snap)
+local view = window:Viewport()
+local size = Vector2.new(out.frame.Size.X.Offset, out.frame.Size.Y.Offset) * window.scale
+local function axis(value, length, total)
+local last = math.max(EDGE, total - length - EDGE)
+value = math.clamp(value, EDGE, last)
+if snap and value - EDGE < SNAP then
+return EDGE
+elseif snap and last - value < SNAP then
+return last
+end
+return value
+end
+out.at = Vector2.new(axis(at.X, size.X, view.X), axis(at.Y, size.Y, view.Y))
+out.frame.Position = UDim2.fromOffset(out.at.X, out.at.Y)
+end
+local function fit(out)
+local height = out.section.Root.AbsoluteSize.Y / window.scale
+local most = window:Viewport().Y * 0.6 / window.scale
+out.frame.Size = UDim2.fromOffset(out.width, math.max(36, math.min(height, most)))
+out.scroll.CanvasSize = UDim2.fromOffset(0, height)
+out.scroll.ScrollingEnabled = height > most
+put(out, out.wanted)
+end
+local function fade(out, away)
+if window.effects.glassOn or window:TouchTarget() then
+away = false
+end
+local rest = window.effects.glassOn and out.section.Root.BackgroundTransparency
+or window.cardTransparency
+or 0
+X.tween(out.section.Root, 0.25, { BackgroundTransparency = away and AWAY or rest })
+X.tween(out.frame, 0.25, { BackgroundTransparency = away and 1 or 0.08 })
+end
+function self.Back(section, quiet)
+local out = section.out
+if not out then
+return
+end
+window:ClosePopups()
+section.out = nil
+table.remove(self.list, table.find(self.list, out))
+X.stopMotion(section.Root)
+if not window.effects.glassOn then
+section.Root.BackgroundTransparency = window.cardTransparency or 0
+end
+section.Root.Parent = section.tab.columns[section.column]
+out.scope:Destroy()
+section.tab:_renumber()
+section.tab:_canvas()
+section.pullIcon.Image = X.iconId("maximize")
+section.showPull()
+if not quiet then
+changed()
+end
+end
+function self.Out(section, at, quiet)
+if section.out then
+put(section.out, at, true)
+return
+end
+window:ClosePopups()
+if window:IsNarrow() then
+while self.list[1] do
+self.Back(self.list[1].section, true)
+end
+end
+local root = section.Root
+local wide = root.AbsoluteSize.X / window.scale
+local out = {
+section = section,
+scope = X.scope(),
+width = math.clamp(wide > 0 and math.floor(wide) or 280, 230, 300),
+wanted = at,
+}
+section.out = out
+table.insert(self.list, out)
+out.frame = X.round(
+X.make("Frame", {
+Name = "Pulled_" .. section.title,
+Size = UDim2.fromOffset(out.width, 40),
+BackgroundTransparency = 0.08,
+Visible = root.Visible,
+Theme = { BackgroundColor3 = "Background" },
+}, layer),
+12
+)
+out.zoom = X.make("UIScale", { Scale = window.scale }, out.frame)
+out.scroll = X.make("ScrollingFrame", {
+BackgroundTransparency = 1,
+Size = UDim2.fromScale(1, 1),
+CanvasSize = UDim2.fromOffset(0, 0),
+ScrollBarImageTransparency = 0.3,
+Theme = { ScrollBarImageColor3 = "Outline" },
+}, out.frame)
+out.stub = X.round(
+X.make("TextButton", {
+Name = "PulledRow",
+Text = "Put back: " .. section.title,
+TextSize = 12,
+TextTruncate = Enum.TextTruncate.AtEnd,
+Size = UDim2.new(1, 0, 0, window:TouchTarget() or 34),
+LayoutOrder = root.LayoutOrder,
+BackgroundTransparency = 0.5,
+Theme = { BackgroundColor3 = "Panel", TextColor3 = "DimText" },
+}, root.Parent),
+10
+)
+out.scope:Add(out.frame)
+out.scope:Add(out.stub)
+out.scope:Connect(out.stub.Activated, function()
+X.playSound(window, "click")
+self.Back(section)
+end)
+root.Parent = out.scroll
+section.pullIcon.Image = X.iconId("x")
+section.showPull()
+out.scope:Connect(root:GetPropertyChangedSignal("AbsoluteSize"), function()
+fit(out)
+end)
+out.scope:Connect(root:GetPropertyChangedSignal("Visible"), function()
+out.frame.Visible = root.Visible
+out.stub.Visible = root.Visible
+end)
+out.scope:Connect(out.scroll:GetPropertyChangedSignal("CanvasPosition"), function()
+window:ClosePopups()
+end)
+out.scope:Connect(out.frame.MouseEnter, function()
+fade(out, false)
+end)
+out.scope:Connect(out.frame.MouseLeave, function()
+fade(out, true)
+end)
+fit(out)
+put(out, at, true)
+out.wanted = out.at
+section.tab:_canvas()
+if not quiet then
+X.pop(out.zoom, 0.94, window.scale, 0.2)
+changed()
+end
+end
+function self.Move(section, start, delta, ended)
+local out = section.out
+put(out, start + Vector2.new(delta.X, delta.Y), ended)
+out.wanted = out.at
+if ended then
+changed()
+end
+end
+function self.Switch(section)
+if section.out then
+self.Back(section)
+return
+end
+local root, view = window.root, window:Viewport()
+local origin = layer.AbsolutePosition
+local left = root.AbsolutePosition.X - origin.X
+local right = left + root.AbsoluteSize.X
+local width = section.Root.AbsoluteSize.X
+local y = section.Root.AbsolutePosition.Y - origin.Y
+local x = view.X - right >= left and right + 10 or left - width - 10
+self.Out(section, Vector2.new(x, y))
+end
+function self.Drop(section, point)
+local origin = layer.AbsolutePosition
+local width = section.Root.AbsoluteSize.X
+self.Out(section, Vector2.new(point.X - origin.X - width / 2, point.Y - origin.Y - 18))
+end
+function self.Outside(point)
+return not X.inside(window.root, point)
+end
+function self.Refresh()
+for _, out in ipairs(self.list) do
+X.stopMotion(out.zoom)
+out.zoom.Scale = window.scale
+fit(out)
+end
+end
+function self.Saved(section)
+local out, view = section.out, window:Viewport()
+return out and { x = out.wanted.X / view.X, y = out.wanted.Y / view.Y } or nil
+end
+function self.Restore(section, saved)
+if type(saved) == "table" and X.finite(saved.x) and X.finite(saved.y) then
+local view = window:Viewport()
+self.Out(section, Vector2.new(saved.x * view.X, saved.y * view.Y), true)
+end
+end
+return self
 end
 end
 do
@@ -8490,6 +8777,7 @@ layout[section.key] = {
 column = section.column,
 order = section.Root.LayoutOrder,
 collapsed = section.collapsed,
+out = window.pullouts.Saved(section),
 }
 end
 replace(
@@ -8592,6 +8880,12 @@ return x < y
 end)
 tab:_renumber()
 tab:_arrange()
+for _, section in ipairs(sections) do
+local saved = document.layout[section.key]
+if type(saved) == "table" then
+window.pullouts.Restore(section, saved.out)
+end
+end
 end
 end
 end
@@ -9369,6 +9663,14 @@ Description = "A small list over the game of every bound key. Drag it by its tit
 Default = false,
 Callback = function(value)
 window.keyList:SetEnabled(value)
+end,
+}))
+localOnly(menu:AddToggle("CommandBar", {
+Title = "Command bar",
+Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
+Default = true,
+Callback = function(value)
+window.commands.enabled = value
 end,
 }))
 localOnly(menu:AddToggle("UISounds", {
@@ -10702,7 +11004,7 @@ end)
 end)
 local tip = tab:AddSection({ Title = "Tip", Icon = "lightbulb", Column = 2 })
 tip:AddParagraph({
-Content = "Search finds controls across every tab. Pin toggles to the island in Settings → Quick access.",
+Content = "Press Ctrl+K anywhere, type a setting and press Enter. Pin toggles to the island in Settings → Quick access.",
 })
 local started, nextUpdate = os.clock(), 0
 window.scope:Connect(X.RunService.Heartbeat, function()
@@ -12420,7 +12722,461 @@ end
 end
 end
 do
-Exorion.Version = "2.13.1"
+local ROWS = 7
+local ROW = 40
+local FIELD = 46
+local function score(words, title, place)
+title, place = " " .. title:lower(), " " .. place:lower()
+local total = 0
+for index, word in ipairs(words) do
+local at = title:find(" " .. word, 1, true)
+if at then
+total += at == 1 and index == 1 and 12 or 8
+elseif #word > 1 and title:find(word, 1, true) then
+total += 4
+elseif place:find(" " .. word, 1, true) then
+total += 2
+else
+return nil
+end
+end
+return total - #title * 0.02
+end
+local function split(text)
+local words = {}
+for word in text:lower():gmatch("%S+") do
+table.insert(words, word)
+end
+return words
+end
+function X.commandBar(library, window)
+local scope = window.scope
+local bar = { enabled = true, recent = {}, rows = {}, picked = 1, results = {} }
+window.commands = bar
+local function show(target)
+local section = target.section
+if not section.out then
+window:SetVisible(true)
+end
+if section.popout or not target.row then
+window:SelectTab(section.tab, true)
+else
+window:Reveal({ section = section, row = target.row })
+end
+end
+local function say(text)
+window:Notify({ Title = window.title, Content = text, Duration = 2 })
+end
+local function place(section)
+return section.tab.title .. " > " .. tostring(section.title)
+end
+local function shown(option, value)
+if option.Type == "Slider" then
+return tostring(value) .. (option.Unit or "")
+end
+return tostring(value)
+end
+local function all()
+local list = {
+{
+key = "stop",
+title = "Stop all",
+place = "Switch every feature off",
+run = function()
+library:PauseAll()
+say("Everything is off")
+end,
+},
+{
+key = "menu",
+title = window.visible and "Hide menu" or "Open menu",
+place = "Menu",
+run = function()
+window:Toggle()
+end,
+},
+}
+for _, tab in ipairs(window.tabs) do
+if not tab.hidden then
+table.insert(list, {
+key = "tab " .. tab.title,
+title = tab.title,
+place = "Open tab",
+hint = "Open",
+run = function()
+window:SetVisible(true)
+window:SelectTab(tab)
+end,
+})
+end
+end
+for _, id in ipairs(library.order) do
+local option = library.Options[id]
+local section = option and option.Section
+if section and section.tab and not section.tab.hidden then
+local entry = {
+key = "option " .. tostring(id),
+title = option.Title,
+place = place(section),
+option = option,
+target = { section = section, row = option.Frame },
+}
+if option.Type == "Toggle" then
+entry.hint = option.Value and "On" or "Off"
+entry.on = option.Value == true
+entry.run = function(wanted)
+if wanted == nil then
+wanted = not option.Value
+end
+if option:SetValue(wanted) then
+X.playSound(window, wanted and "on" or "off")
+say(option.Title .. (wanted and " is on" or " is off"))
+else
+say("Could not switch " .. option.Title)
+end
+end
+elseif option.Type == "Slider" or (option.Type == "Dropdown" and not option.Multi) then
+entry.hint = option.Value ~= nil and shown(option, option.Value) or "Show"
+end
+table.insert(list, entry)
+end
+end
+for _, item in ipairs(window.pressables or {}) do
+local section = item.section
+if item.object.Parent and section.tab and not section.tab.hidden then
+table.insert(list, {
+key = "button " .. place(section) .. item.title,
+title = item.title,
+place = place(section),
+hint = item.risky and "Show" or "Press",
+target = { section = section, row = item.object.Parent },
+run = not item.risky and item.fire or nil,
+})
+end
+end
+for _, entry in ipairs(list) do
+entry.run = entry.run or function()
+show(entry.target)
+end
+end
+return list
+end
+local function withValue(entry, words, results)
+local option = entry.option
+if not option or #words < 2 then
+return
+end
+local last = words[#words]
+local head = table.move(words, 1, #words - 1, 1, {})
+local fit = score(head, entry.title, entry.place)
+if option.Type == "Toggle" and fit and (last == "on" or last == "off") then
+table.insert(results, {
+key = entry.key,
+title = entry.title,
+place = entry.place,
+hint = "Turn " .. last,
+fit = fit + 20,
+run = function()
+entry.run(last == "on")
+end,
+})
+elseif option.Type == "Slider" and fit and tonumber(last) then
+table.insert(results, {
+key = entry.key,
+title = entry.title,
+place = entry.place,
+hint = "Set to " .. last,
+fit = fit + 20,
+run = function()
+if option:SetValue(tonumber(last)) then
+X.playSound(window, "click")
+say(option.Title .. ": " .. shown(option, option.Value))
+end
+end,
+})
+elseif option.Type == "Dropdown" and not option.Multi then
+for _, value in ipairs(option.Values or {}) do
+local name = tostring(value)
+local best = score(words, entry.title .. " " .. name, "")
+if best and (" " .. name:lower()):find(" " .. last, 1, true) then
+table.insert(results, {
+key = entry.key,
+title = entry.title .. ": " .. name,
+place = entry.place,
+hint = "Choose",
+fit = best + 6,
+run = function()
+if option:SetValue(value) then
+X.playSound(window, "click")
+say(option.Title .. ": " .. name)
+end
+end,
+})
+end
+end
+end
+end
+function bar:Find(text)
+local words = split(text)
+local entries, results = all(), {}
+if #words == 0 then
+local seen = {}
+local function add(entry)
+if not seen[entry.key] and #results < ROWS then
+seen[entry.key] = true
+table.insert(results, entry)
+end
+end
+for _, key in ipairs(self.recent) do
+for _, entry in ipairs(entries) do
+if entry.key == key then
+add(entry)
+end
+end
+end
+for _, entry in ipairs(entries) do
+if entry.on and entry.option.Action then
+add(entry)
+end
+end
+for _, entry in ipairs(entries) do
+add(entry)
+end
+return results
+end
+for index, entry in ipairs(entries) do
+local fit = score(words, entry.title, entry.place)
+local section = entry.target and entry.target.section
+if fit and section and section.tab == window.SettingsTab then
+fit -= 3
+end
+if fit then
+entry.fit = fit + (table.find(self.recent, entry.key) and 1 or 0)
+table.insert(results, entry)
+end
+withValue(entry, words, results)
+entry.at = index
+end
+table.sort(results, function(a, b)
+if a.fit == b.fit then
+return a.title < b.title
+end
+return a.fit > b.fit
+end)
+for index = #results, ROWS + 1, -1 do
+results[index] = nil
+end
+return results
+end
+local shade, box, field, list
+local function paint()
+for index, row in ipairs(bar.rows) do
+local picked = index == bar.picked
+row.button.BackgroundTransparency = picked and 0 or 1
+row.mark.Visible = picked
+end
+end
+local function run(entry)
+if not entry then
+return
+end
+local at = table.find(bar.recent, entry.key)
+if at then
+table.remove(bar.recent, at)
+end
+table.insert(bar.recent, 1, entry.key)
+bar.recent[ROWS - 2] = nil
+bar:Close()
+X.call("command bar", entry.run)
+end
+local function refresh()
+bar.results, bar.picked = bar:Find(field.Text), 1
+for _, row in ipairs(bar.rows) do
+row.button:Destroy()
+end
+table.clear(bar.rows)
+for index, entry in ipairs(bar.results) do
+local button = X.round(
+X.make("TextButton", {
+Name = "Command",
+LayoutOrder = index,
+Size = UDim2.new(1, 0, 0, ROW - 2),
+Theme = { BackgroundColor3 = "Element" },
+}, list),
+7
+)
+local mark = X.round(
+X.make("Frame", {
+AnchorPoint = Vector2.new(0, 0.5),
+Position = UDim2.new(0, 0, 0.5, 0),
+Size = UDim2.fromOffset(3, 18),
+Theme = { BackgroundColor3 = "Accent" },
+}, button),
+2
+)
+X.make("TextLabel", {
+Text = entry.title,
+Weight = Enum.FontWeight.Medium,
+TextXAlignment = Enum.TextXAlignment.Left,
+TextTruncate = Enum.TextTruncate.AtEnd,
+Position = UDim2.fromOffset(12, 3),
+Size = UDim2.new(1, -132, 0, 17),
+Theme = { TextColor3 = "Text" },
+}, button)
+X.make("TextLabel", {
+Text = entry.place,
+TextSize = 11,
+TextXAlignment = Enum.TextXAlignment.Left,
+TextTruncate = Enum.TextTruncate.AtEnd,
+Position = UDim2.fromOffset(12, 20),
+Size = UDim2.new(1, -132, 0, 14),
+Theme = { TextColor3 = "DimText" },
+}, button)
+X.make("TextLabel", {
+Text = entry.hint or "",
+TextSize = 12,
+TextXAlignment = Enum.TextXAlignment.Right,
+TextTruncate = Enum.TextTruncate.AtEnd,
+AnchorPoint = Vector2.new(1, 0),
+Position = UDim2.new(1, -12, 0, 0),
+Size = UDim2.new(0, 104, 1, 0),
+Theme = { TextColor3 = entry.on and "Accent" or "DimText" },
+}, button)
+button.MouseEnter:Connect(function()
+bar.picked = index
+paint()
+end)
+button.Activated:Connect(function()
+run(entry)
+end)
+bar.rows[index] = { button = button, mark = mark }
+end
+bar.empty.Visible = #bar.results == 0
+box.Size = UDim2.fromOffset(bar.width, FIELD + math.max(1, #bar.results) * ROW + 10)
+paint()
+end
+function bar:Move(step)
+if #self.results > 0 then
+self.picked = (self.picked - 1 + step) % #self.results + 1
+paint()
+end
+end
+function bar:Run()
+run(self.results[self.picked])
+end
+function bar:IsOpen()
+return shade ~= nil
+end
+function bar:Close()
+if shade then
+local old = shade
+shade = nil
+window.commandOpen = false
+table.clear(self.rows)
+field:ReleaseFocus()
+old:Destroy()
+end
+end
+function bar:Open(text)
+if shade or not self.enabled or window.modal or window.capturing or scope.dead then
+return
+end
+window:ClosePopups()
+window.commandOpen = true
+local view = window:Viewport()
+local scale = math.max(0.6, window.scale or 1)
+self.width = math.min(460, (view.X - 24) / scale)
+shade = X.make("TextButton", {
+Name = "CommandBar",
+Size = UDim2.fromScale(1, 1),
+BackgroundTransparency = 1,
+}, window.modalLayer)
+shade.Activated:Connect(function()
+bar:Close()
+end)
+box = X.round(
+X.make("TextButton", {
+Name = "Box",
+AnchorPoint = Vector2.new(0.5, 0),
+Position = UDim2.new(0.5, 0, 0, math.floor(view.Y * 0.16)),
+Size = UDim2.fromOffset(self.width, FIELD),
+Theme = { BackgroundColor3 = "Panel" },
+}, shade),
+12
+)
+X.stroke(box, "Outline")
+window.effects.glassSurface(box, 0.12)
+local zoom = X.make("UIScale", { Scale = scale }, box)
+X.pop(zoom, 0.95, scale, 0.2)
+X.icon(box, "search", 16, "DimText", { Position = UDim2.fromOffset(16, 15) })
+field = X.make("TextBox", {
+Name = "CommandField",
+PlaceholderText = "Type a setting, like fly or speed 80",
+Text = "",
+TextSize = 15,
+ClearTextOnFocus = false,
+TextXAlignment = Enum.TextXAlignment.Left,
+Position = UDim2.fromOffset(42, 0),
+Size = UDim2.new(1, -56, 0, FIELD),
+Theme = { TextColor3 = "Text", PlaceholderColor3 = "DimText" },
+}, box)
+X.make("Frame", {
+Position = UDim2.fromOffset(12, FIELD - 1),
+Size = UDim2.new(1, -24, 0, 1),
+BackgroundTransparency = 0.36,
+Theme = { BackgroundColor3 = "Outline" },
+}, box)
+list = X.make("Frame", {
+BackgroundTransparency = 1,
+Position = UDim2.fromOffset(6, FIELD + 5),
+Size = UDim2.new(1, -12, 1, -FIELD - 8),
+}, box)
+X.list(list, 2)
+self.empty = X.make("TextLabel", {
+Text = "Nothing found",
+Visible = false,
+Position = UDim2.fromOffset(0, FIELD + 5),
+Size = UDim2.new(1, 0, 0, ROW - 2),
+Theme = { TextColor3 = "DimText" },
+}, box)
+self.field = field
+field.Text = text or ""
+field:GetPropertyChangedSignal("Text"):Connect(refresh)
+field.FocusLost:Connect(function(enter, input)
+if enter then
+bar:Run()
+elseif input and input.KeyCode == Enum.KeyCode.Escape then
+bar:Close()
+end
+end)
+refresh()
+local mine = shade
+task.defer(function()
+if shade == mine then
+field:CaptureFocus()
+end
+end)
+end
+scope:Connect(X.Input.InputBegan, function(input)
+if not shade or input.UserInputType ~= Enum.UserInputType.Keyboard then
+return
+end
+if input.KeyCode == Enum.KeyCode.Down then
+bar:Move(1)
+elseif input.KeyCode == Enum.KeyCode.Up then
+bar:Move(-1)
+elseif input.KeyCode == Enum.KeyCode.Escape then
+bar:Close()
+end
+end)
+scope:Add(function()
+bar:Close()
+end)
+return bar
+end
+end
+do
+Exorion.Version = "2.15.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}
@@ -12463,11 +13219,13 @@ local window = X.createWindow(self, options)
 self.Window = window
 X.effects(window)
 X.sounds(window)
+X.pullouts(window)
 window.effects.addGlass(window.restore, 14, 0.12)
 X.dashboard(window)
 X.island(self, window)
 X.keyList(self, window)
 X.optionTools(self, window, options)
+X.commandBar(self, window)
 self.request = options.Request
 self.Streamer = false
 window.recap = X.recap(self, window)

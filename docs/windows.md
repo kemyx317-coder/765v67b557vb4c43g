@@ -52,13 +52,28 @@ window:Dialog({
 ## Built into every window
 
 - **Home** (unless `Home = false`): the Discord banner across the top, Welcome and Tip on the left, Game, Status and Server on the right. The banner draws the EXORION wordmark and the Discord icon as 3D shapes made of characters, in the theme's colours, with the server's name and live member count (read from the invite when the panel starts; without HTTP it shows plain words). Clicking the icon or **Copy invite** copies the invite. It pauses whenever Home is not on the screen and stands still with **Reduce UI motion** or **Performance saver**.
-- **Search** in the header (Ctrl+K while the menu is open).
+- **Search** in the header over every tab.
 - Drag cards by their header; resize the window from the bottom-right dots.
 - While the menu is open, the dashboard and Island are hidden. Users can turn this off in **Settings → Menu**.
 
 ## Menu settings your users get
 
 Toggle key, auto hide, watermark, mobile button, custom cursor, dim background, weather, draggable cards, collapse sidebar, reduce UI motion, **performance saver**, **streamer mode**, UI scale, font, **title font** for the window name, card titles and banner titles (the same as the text by default; Michroma, Montserrat, Oswald, Titillium Web, Sarpanch, Jura, Zekton, Builder Extended, Denk One, Fredoka One or Press Start 2P), a **keybind list** (off by default: a small panel over the game with every bound key, the dot lit while that feature is on; drag it by its title) and **UI sounds** with a volume (a soft click on buttons and switches, a tick on tabs, sliders and lists; on by default).
+
+## Command bar
+
+**Ctrl+K** opens it anywhere, also while the menu is hidden. It finds every setting, button and tab by itself; a panel does not have to register anything.
+
+| Typed | Result |
+|---|---|
+| `fly` | Flips the switch; `fly on` and `fly off` set it |
+| `fly speed 80` | Sets the slider, kept inside its limits |
+| `mode glide` | Picks that choice in the dropdown |
+| `land` | Presses the button; `Risky` buttons are only shown, never pressed |
+| `movement` | Opens the tab |
+| `stop all` | Switches every feature off |
+
+`window.commands:Open("text")` opens it from code. Users switch it off in **Settings > Menu**; then Ctrl+K goes to the search box again.
 
 ## Guard
 

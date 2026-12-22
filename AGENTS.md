@@ -38,6 +38,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 | `window:Notify({ Title, Content, Duration })` | Toast (4 s default). Repeats of the same message stack as "x2", "x3". |
 | `window:Dialog({ Title, Content, Buttons = { { Title, Callback } } })` | Modal; the last button is highlighted. |
 | `window:SetVisible(bool)`, `window:Toggle()`, `window:SelectTab(tabOrIndex)` | Menu control. |
+| `window.commands:Open(text)` | The command bar (Ctrl+K). It finds every element by itself; give buttons and settings clear titles. |
 | `window:AddSessionTabs()` | Optional Session tab; only **before** `Start`. |
 | `window.HomeWelcome:SetName(text)` | Name on the Home card (e.g. a Discord name from a key system). Streamer mode hides it. |
 | `window.HomeBanner` | The game banner on Home (a banner handle, see below). `HomeBanner = false` removes it. |
@@ -130,6 +131,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/30_controls.luau` | The basic elements, banners included. |
 | `src/31_more_controls.luau` | Range slider, player picker, card tabs, live list. |
 | `src/32_option_tools.luau` | Defaults, changed dots, reset menu, undo and `ShowWhen`. |
+| `src/33_pullouts.luau` | Cards pulled out of the menu (`window.pullouts`). |
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
 | `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
 | `src/45_sounds.luau` | UI sounds (`X.playSound(window, name)`), downloaded from `assets/sounds/`; drawn by `tools/render_sounds.py`. |
@@ -141,6 +143,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/74_discord_banner.luau` | The 3D character banner on Home (`window.DiscordBanner`). Its two shapes come from `tools/render_banner_shapes.html`. A tab with a `tab.hero` keeps that strip above both columns. |
 | `src/77_island.luau` | The island pill. |
 | `src/78_session.luau` | Session recap and webhook. |
+| `src/79_command_bar.luau` | The Ctrl+K command bar (`window.commands`). |
 | `src/80_library.luau` | `Exorion` itself and `CreateWindow`. |
 | `tests/` | Offline tests against a fake engine. |
 | `examples/` | `quickstart.luau` (every element) and `demo.luau` (built into `dist/ExorionDemo.luau`). |
