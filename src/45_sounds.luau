@@ -16,6 +16,12 @@ do
 		close = { 0.4, 0.2 },
 		notice = { 0.35, 0.6 },
 	}
+	-- what the pet says; only the chosen pet's three files are downloaded
+	local VOICES = {
+		petHello = { 0.5, 0.45, "hello" },
+		petHappy = { 0.45, 1.5, "happy" },
+		petSleep = { 0.35, 5, "sleep" },
+	}
 	X.SOUND_SETS = { "Soft", "Crisp", "Glass" }
 
 	local function fetch(set, name)
@@ -38,7 +44,7 @@ do
 	end
 
 	function X.sounds(window)
-		local state = { enabled = true, volume = 0.5, set = "Soft", objects = {}, last = {} }
+		local state = { enabled = true, pets = true, volume = 0.5, set = "Soft", objects = {}, last = {} }
 		window.sounds = state
 		local turn = 0
 		-- loads one set; a newer call takes over from one that is still downloading
@@ -65,6 +71,27 @@ do
 				end
 			end)
 		end
+		-- loads the voice of one pet, or drops it with nil. Yields while it downloads
+		local voiceOf
+		function state.usePet(kind)
+			voiceOf = kind
+			for key in pairs(VOICES) do
+				if state.objects[key] then
+					state.objects[key]:Destroy()
+					state.objects[key] = nil
+				end
+			end
+			for key, spec in pairs(kind and VOICES or {}) do
+				local asset = fetch("pets", kind:lower() .. "-" .. spec[3])
+				if voiceOf ~= kind or not (window.gui and window.gui.Parent) then
+					return
+				end
+				if asset then
+					state.objects[key] =
+						X.make("Sound", { Name = "Exorion_" .. key, SoundId = asset }, window.gui)
+				end
+			end
+		end
 		-- the saved choice arrives at Start; only load the default when nothing asked for a set
 		task.defer(function()
 			if turn == 0 then
@@ -73,25 +100,30 @@ do
 		end)
 		window.scope:Add(function()
 			turn += 1
+			voiceOf = nil
 			for _, sound in pairs(state.objects) do
 				sound:Destroy()
 			end
 		end)
 	end
 
-	-- name: one of SOUNDS. Quietly does nothing when sounds are off or missing.
+	-- name: one of SOUNDS or VOICES. Quietly does nothing when sounds are off or missing.
 	function X.playSound(window, name)
 		local state = window and window.sounds
 		local sound = state and state.enabled and state.objects[name]
 		if not sound or state.volume <= 0 then
 			return
 		end
+		local spec = SOUNDS[name] or VOICES[name]
+		if VOICES[name] and not state.pets then
+			return
+		end
 		local now = os.clock()
-		if now - (state.last[name] or 0) < SOUNDS[name][2] then
+		if now - (state.last[name] or -math.huge) < spec[2] then
 			return
 		end
 		state.last[name] = now
-		sound.Volume = SOUNDS[name][1] * state.volume
+		sound.Volume = spec[1] * state.volume
 		sound.TimePosition = 0
 		sound:Play()
 	end

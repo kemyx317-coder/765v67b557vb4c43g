@@ -337,7 +337,8 @@ do
 				Size = UDim2.fromOffset(11, 11),
 				Theme = { BackgroundColor3 = "DimText" },
 			}, box),
-			6
+			6,
+			true
 		)
 		local title = label(hit, config.Title, {
 			Size = UDim2.new(1, -42, 1, 0),
@@ -496,7 +497,8 @@ do
 				Size = UDim2.fromOffset(12, 12),
 				Theme = { BackgroundColor3 = "Text" },
 			}, track),
-			6
+			6,
+			true
 		)
 		-- Element glow: light along the filled part (under the track) and around the knob
 		local filled = 0

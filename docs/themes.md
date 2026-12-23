@@ -12,7 +12,7 @@ Users can **try** a theme and then apply or cancel it, edit every color, add an 
 
 ## Pet
 
-**Settings > Menu > Sound & pet** puts a **Cat**, **Slime**, **Orbit** (in the theme's colour) or **Ghost** on the top edge of the menu; while the menu is hidden it sits beside the island. It sleeps while nothing runs, moves while a feature does, and cheers when a feature starts or when you click it. The same page picks the UI **sound style**: Soft, Crisp or Glass.
+**Settings > Menu > Sound & pet** puts a **Cat**, **Slime**, **Orbit** (in the theme's colour) or **Ghost** on the top edge of the menu; while the menu is hidden it sits beside the island. It sleeps while nothing runs, moves while a feature does, and cheers when a feature starts or when you click it. The same page picks the UI **sound style**: Soft, Crisp or Glass. Each pet has a voice of its own (hello, happy, sleepy); **Pet sounds** switches it off.
 
 Make it cheer at good news with `window:Notify({ Title = "Rare fruit", Content = name, Good = true })`, or `window.pet.Cheer()`. `CreateWindow({ Pet = "Slime" })` picks one for new users.
 

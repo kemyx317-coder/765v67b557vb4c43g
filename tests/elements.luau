@@ -717,6 +717,37 @@ do
 	window:Notify({ Title = "News", Content = "a rare fruit", Good = true })
 	run(0.5)
 	assert(pet.frame == 5, "it missed the good news")
+	-- its voice: happy at good news, sleepy once per nap, silent when switched off
+	do
+		local said = {}
+		local function voice(key)
+			window.sounds.objects[key] = {
+				Destroy = function() end,
+				Play = function()
+					table.insert(said, key)
+				end,
+			}
+		end
+		voice("petHappy")
+		voice("petSleep")
+		run(12)
+		assert(table.concat(said, ",") == "petSleep", "wrong sounds while dozing off: " .. table.concat(said, ","))
+		pet.Cheer()
+		assert(said[2] == "petHappy", "it cheers without a sound")
+		library.Options.ExorionPetSounds:SetValue(false)
+		run(3)
+		pet.Cheer()
+		assert(#said == 2, "it talks with Pet sounds off")
+		library.Options.ExorionPetSounds:SetValue(true)
+	end
+	-- Sharp reaches the knobs, and Soft brings them back round
+	do
+		local knob = find(window.gui, "SwitchThumb"):FindFirstChildOfClass("UICorner")
+		library.Options.ExorionCorners:SetValue("Sharp")
+		assert(knob.CornerRadius.Offset < 3, "the switch knob stays round on Sharp")
+		library.Options.ExorionCorners:SetValue("Soft")
+		assert(knob.CornerRadius.Offset == 6, "the switch knob did not get round again")
+	end
 	pick:SetValue("Ghost")
 	assert(find(window.gui, "Pet") == slime and pet.kind == "Ghost", "the ghost needs its own objects")
 	assert(find(slime, "Details").ImageRectOffset.Y == 288, "the ghost shows the slime's picture")

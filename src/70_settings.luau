@@ -483,6 +483,14 @@ do
 				window.sounds.volume = value / 100
 			end,
 		}))
+		localOnly(fun:AddToggle("ExorionPetSounds", {
+			Title = "Pet sounds",
+			Description = "It says hello, cheers when a feature starts, and dozes off",
+			Default = true,
+			Callback = function(value)
+				window.sounds.pets = value
+			end,
+		}))
 		localOnly(fun:AddDropdown("ExorionSoundStyle", {
 			Title = "Sound style",
 			Values = X.SOUND_SETS,
@@ -1020,7 +1028,10 @@ do
 			return weathered() and Options.WeatherArea.Value == "Whole screen"
 		end)
 		X.showWhen("WatermarkPosition", "Watermark")
-		X.showWhen("UISoundVolume", "UISounds")
+		X.showWhen({ "UISoundVolume", "ExorionSoundStyle" }, "UISounds")
+		X.showWhen("ExorionPetSounds", function()
+			return Options.UISounds.Value and Options.ExorionPet.Value ~= "None"
+		end)
 		X.showWhen("ExorionIslandShows", "ExorionIsland")
 		X.showWhen("GradientAngle", "AccentGradient")
 		X.showWhen("WallpaperDim", function()

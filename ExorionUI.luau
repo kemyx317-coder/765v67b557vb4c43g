@@ -516,10 +516,11 @@ end
 X.CORNER_STYLES = { "Soft", "Round", "Sharp" }
 local CORNER_SCALE = { Soft = 1, Round = 1.6, Sharp = 0.3 }
 X.cornerScale = 1
-function X.round(object, radius)
+function X.round(object, radius, follows)
 radius = radius or 7
 local size = object.Size
-local circle = size
+local circle = not follows
+and size
 and size.X.Scale == 0
 and size.Y.Scale == 0
 and size.X.Offset > 0
@@ -3293,7 +3294,8 @@ Name = "SwitchThumb",
 Size = UDim2.fromOffset(11, 11),
 Theme = { BackgroundColor3 = "DimText" },
 }, box),
-6
+6,
+true
 )
 local title = label(hit, config.Title, {
 Size = UDim2.new(1, -42, 1, 0),
@@ -3445,7 +3447,8 @@ AnchorPoint = Vector2.new(0.5, 0.5),
 Size = UDim2.fromOffset(12, 12),
 Theme = { BackgroundColor3 = "Text" },
 }, track),
-6
+6,
+true
 )
 local filled = 0
 local fillLight = glowHalo(window, hit, {
@@ -4455,7 +4458,8 @@ Size = UDim2.fromOffset(12, 12),
 ZIndex = 2,
 Theme = { BackgroundColor3 = "Text" },
 }, track),
-6
+6,
+true
 )
 end
 local function text(value)
@@ -6425,6 +6429,7 @@ local self = { kind = "None" }
 window.pet = self
 local body, details, button, art
 local cheering, awakeSince, running, nextLook, nextStep = 0, os.clock(), false, 0, 0
+local asleep = false
 local function paint()
 if not button then
 return
@@ -6488,13 +6493,15 @@ ZIndex = zindex,
 end
 body, details = picture("Body", 1), picture("Details", 2)
 button.Activated:Connect(function()
-X.playSound(window, "tick")
-self.Cheer()
+self.Cheer("petHello")
 end)
 end
-function self.Cheer()
+function self.Cheer(voice)
 if button then
-cheering, awakeSince, nextStep = os.clock() + CHEER, os.clock(), 0
+cheering, awakeSince, nextStep, asleep = os.clock() + CHEER, os.clock(), 0, false
+if voice ~= false and button.Visible then
+X.playSound(window, voice or "petHappy")
+end
 end
 end
 function self.Set(kind)
@@ -6503,7 +6510,9 @@ if kind == self.kind then
 return
 end
 self.kind, self.frame = kind, nil
+local picked = window.ready
 if kind == "None" then
+task.spawn(window.sounds.usePet, nil)
 if button then
 button:Destroy()
 button = nil
@@ -6521,7 +6530,11 @@ paint()
 place()
 self.frame = nil
 show(AWAKE, 0)
-self.Cheer()
+self.Cheer(false)
+window.sounds.usePet(kind)
+if picked and self.kind == kind and button and button.Visible then
+X.playSound(window, "petHello")
+end
 end)
 end
 window.scope:Connect(X.RunService.Heartbeat, function()
@@ -6537,7 +6550,7 @@ if running and not before then
 self.Cheer()
 end
 if running then
-awakeSince = now
+awakeSince, asleep = now, false
 end
 end
 place()
@@ -6555,6 +6568,10 @@ local low = floats and math.floor(now * 3) % 2 == 1 or (not floats and beat < 0.
 show(not still and low and BREATH or AWAKE, still and 0 or beat)
 nextStep = now + (still and 0.4 or 1 / 30)
 elseif now - awakeSince > TIRED then
+if not asleep then
+asleep = true
+X.playSound(window, "petSleep")
+end
 show(ASLEEP + (still and 0 or math.floor(now) % 2), 0)
 nextStep = now + 0.25
 else
@@ -6941,6 +6958,11 @@ open = { 0.45, 0.2 },
 close = { 0.4, 0.2 },
 notice = { 0.35, 0.6 },
 }
+local VOICES = {
+petHello = { 0.5, 0.45, "hello" },
+petHappy = { 0.45, 1.5, "happy" },
+petSleep = { 0.35, 5, "sleep" },
+}
 X.SOUND_SETS = { "Soft", "Crisp", "Glass" }
 local function fetch(set, name)
 if type(getcustomasset or getsynasset) ~= "function" or type(writefile) ~= "function" then
@@ -6960,7 +6982,7 @@ end)
 return ok and asset or nil
 end
 function X.sounds(window)
-local state = { enabled = true, volume = 0.5, set = "Soft", objects = {}, last = {} }
+local state = { enabled = true, pets = true, volume = 0.5, set = "Soft", objects = {}, last = {} }
 window.sounds = state
 local turn = 0
 function state.use(set)
@@ -6986,6 +7008,26 @@ end
 end
 end)
 end
+local voiceOf
+function state.usePet(kind)
+voiceOf = kind
+for key in pairs(VOICES) do
+if state.objects[key] then
+state.objects[key]:Destroy()
+state.objects[key] = nil
+end
+end
+for key, spec in pairs(kind and VOICES or {}) do
+local asset = fetch("pets", kind:lower() .. "-" .. spec[3])
+if voiceOf ~= kind or not (window.gui and window.gui.Parent) then
+return
+end
+if asset then
+state.objects[key] =
+X.make("Sound", { Name = "Exorion_" .. key, SoundId = asset }, window.gui)
+end
+end
+end
 task.defer(function()
 if turn == 0 then
 state.use("Soft")
@@ -6993,6 +7035,7 @@ end
 end)
 window.scope:Add(function()
 turn += 1
+voiceOf = nil
 for _, sound in pairs(state.objects) do
 sound:Destroy()
 end
@@ -7004,12 +7047,16 @@ local sound = state and state.enabled and state.objects[name]
 if not sound or state.volume <= 0 then
 return
 end
+local spec = SOUNDS[name] or VOICES[name]
+if VOICES[name] and not state.pets then
+return
+end
 local now = os.clock()
-if now - (state.last[name] or 0) < SOUNDS[name][2] then
+if now - (state.last[name] or -math.huge) < spec[2] then
 return
 end
 state.last[name] = now
-sound.Volume = SOUNDS[name][1] * state.volume
+sound.Volume = spec[1] * state.volume
 sound.TimePosition = 0
 sound:Play()
 end
@@ -10483,6 +10530,14 @@ Callback = function(value)
 window.sounds.volume = value / 100
 end,
 }))
+localOnly(fun:AddToggle("ExorionPetSounds", {
+Title = "Pet sounds",
+Description = "It says hello, cheers when a feature starts, and dozes off",
+Default = true,
+Callback = function(value)
+window.sounds.pets = value
+end,
+}))
 localOnly(fun:AddDropdown("ExorionSoundStyle", {
 Title = "Sound style",
 Values = X.SOUND_SETS,
@@ -11009,7 +11064,10 @@ X.showWhen("WeatherMinimized", function()
 return weathered() and Options.WeatherArea.Value == "Whole screen"
 end)
 X.showWhen("WatermarkPosition", "Watermark")
-X.showWhen("UISoundVolume", "UISounds")
+X.showWhen({ "UISoundVolume", "ExorionSoundStyle" }, "UISounds")
+X.showWhen("ExorionPetSounds", function()
+return Options.UISounds.Value and Options.ExorionPet.Value ~= "None"
+end)
 X.showWhen("ExorionIslandShows", "ExorionIsland")
 X.showWhen("GradientAngle", "AccentGradient")
 X.showWhen("WallpaperDim", function()
@@ -14046,7 +14104,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.21.0"
+Exorion.Version = "2.22.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

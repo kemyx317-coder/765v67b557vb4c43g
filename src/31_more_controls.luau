@@ -53,7 +53,8 @@ do
 					ZIndex = 2,
 					Theme = { BackgroundColor3 = "Text" },
 				}, track),
-				6
+				6,
+				true
 			)
 		end
 		local function text(value)

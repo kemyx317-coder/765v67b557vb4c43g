@@ -559,15 +559,16 @@ do
 	end
 
 	-- corner styles. A scaled corner keeps the radius it was made with in its name ("R7"), so a new
-	-- style never drifts; round things (dots, knobs, avatars) are left round
+	-- style never drifts; round things (dots, avatars) are left round, unless `follows` is set (knobs)
 	X.CORNER_STYLES = { "Soft", "Round", "Sharp" }
 	local CORNER_SCALE = { Soft = 1, Round = 1.6, Sharp = 0.3 }
 	X.cornerScale = 1
 
-	function X.round(object, radius)
+	function X.round(object, radius, follows)
 		radius = radius or 7
 		local size = object.Size
-		local circle = size
+		local circle = not follows
+			and size
 			and size.X.Scale == 0
 			and size.Y.Scale == 0
 			and size.X.Offset > 0

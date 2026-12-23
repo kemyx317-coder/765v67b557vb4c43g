@@ -1,5 +1,5 @@
--- The pet: a small animal on the top edge of the menu, or beside the island while the menu is
--- hidden (Settings > Menu > Pet, off by default). It sleeps while nothing runs, moves while a
+-- The pet: a small companion on the top edge of the menu, or beside the island while the menu is
+-- hidden (Settings > Menu > Sound & pet, off by default). It sleeps while nothing runs, moves while a
 -- feature does, and jumps for joy when one is switched on, when it is clicked, and at good news
 -- (window:Notify({ ..., Good = true }) or window.pet.Cheer()).
 -- Two images from one sheet (assets/pets-v2.png, drawn by tools/render_pets.py), downloaded once: the
@@ -55,6 +55,7 @@ do
 		window.pet = self
 		local body, details, button, art
 		local cheering, awakeSince, running, nextLook, nextStep = 0, os.clock(), false, 0, 0
+		local asleep = false
 
 		local function paint()
 			if not button then
@@ -125,14 +126,17 @@ do
 			end
 			body, details = picture("Body", 1), picture("Details", 2)
 			button.Activated:Connect(function()
-				X.playSound(window, "tick")
-				self.Cheer()
+				self.Cheer("petHello")
 			end)
 		end
 
-		function self.Cheer()
+		-- voice: what it says, "petHappy" unless told otherwise; false for nothing
+		function self.Cheer(voice)
 			if button then
-				cheering, awakeSince, nextStep = os.clock() + CHEER, os.clock(), 0
+				cheering, awakeSince, nextStep, asleep = os.clock() + CHEER, os.clock(), 0, false
+				if voice ~= false and button.Visible then
+					X.playSound(window, voice or "petHappy")
+				end
 			end
 		end
 		function self.Set(kind)
@@ -141,7 +145,10 @@ do
 				return
 			end
 			self.kind, self.frame = kind, nil
+			-- it greets you when you pick it, not every time a panel starts
+			local picked = window.ready
 			if kind == "None" then
+				task.spawn(window.sounds.usePet, nil)
 				if button then
 					button:Destroy()
 					button = nil
@@ -160,7 +167,11 @@ do
 				place()
 				self.frame = nil
 				show(AWAKE, 0)
-				self.Cheer()
+				self.Cheer(false)
+				window.sounds.usePet(kind)
+				if picked and self.kind == kind and button and button.Visible then
+					X.playSound(window, "petHello")
+				end
 			end)
 		end
 
@@ -177,7 +188,7 @@ do
 					self.Cheer()
 				end
 				if running then
-					awakeSince = now
+					awakeSince, asleep = now, false
 				end
 			end
 			place()
@@ -197,6 +208,10 @@ do
 				show(not still and low and BREATH or AWAKE, still and 0 or beat)
 				nextStep = now + (still and 0.4 or 1 / 30)
 			elseif now - awakeSince > TIRED then
+				if not asleep then
+					asleep = true
+					X.playSound(window, "petSleep")
+				end
 				show(ASLEEP + (still and 0 or math.floor(now) % 2), 0)
 				nextStep = now + 0.25
 			else
