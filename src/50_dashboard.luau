@@ -79,6 +79,9 @@ do
 		if window.effects then
 			window.effects.addGlass(panel, 12, "float")
 		end
+		if window.borders then
+			window.borders.Attach(panel, 12)
+		end
 
 		local function text(parent, properties)
 			local base = {
@@ -220,7 +223,7 @@ do
 				heading = text(frame, {
 					Text = title,
 					Weight = Enum.FontWeight.SemiBold,
-					TextSize = 12,
+					TextSize = 14,
 					Position = UDim2.fromOffset(12, 8),
 					Size = UDim2.new(1, -24, 0, 16),
 				})
@@ -251,9 +254,17 @@ do
 			image.Image = asset or ""
 		end
 
+		-- the tile in front of a card's title
+		local TITLE_AT = 37
+		local function badge(parent, name)
+			local icon = X.iconTile(parent, name, 20, 13, UDim2.fromOffset(10, 6))
+			icon.Name = "Icon"
+			return icon
+		end
 		local function groupHeader(heading, title, icon, asset)
 			setIcon(icon, asset)
-			local offset = asset and 32 or 12
+			icon.Parent.Visible = asset ~= nil
+			local offset = asset and TITLE_AT or 12
 			heading.Position = UDim2.fromOffset(offset, 8)
 			heading.Size = UDim2.new(1, -offset - 12, 0, 16)
 			heading.Text = title
@@ -261,6 +272,9 @@ do
 
 		-- target and generic model preview share one viewport.
 		local targetCard, targetTitle = card(1, 224, "Target", "PreviewCard")
+		badge(targetCard, "target")
+		targetTitle.Position = UDim2.fromOffset(TITLE_AT, 8)
+		targetTitle.Size = UDim2.new(1, -TITLE_AT - 12, 0, 16)
 		local view = X.round(
 			X.make("Frame", {
 				Name = "PreviewStage",
@@ -309,7 +323,9 @@ do
 
 		-- segments
 		local segmentCard, segmentTitle = card(2, 66, "Progress", "SegmentsCard")
-		segmentTitle.Size = UDim2.new(1, -96, 0, 16)
+		badge(segmentCard, "gauge")
+		segmentTitle.Position = UDim2.fromOffset(TITLE_AT, 8)
+		segmentTitle.Size = UDim2.new(1, -96 - TITLE_AT + 12, 0, 16)
 		local segmentCount = text(segmentCard, {
 			TextXAlignment = Enum.TextXAlignment.Right,
 			TextSize = 12,
@@ -372,7 +388,7 @@ do
 			return {
 				frame = frame,
 				heading = heading,
-				icon = optionalIcon(frame, 12, 9, 14),
+				icon = badge(frame, "layers"),
 				rows = {},
 				headline = text(frame, {
 					Weight = Enum.FontWeight.SemiBold,
@@ -468,6 +484,9 @@ do
 		end
 
 		local healthRow = barRow(card(9, 46, "", "HealthCard"))
+		badge(healthRow.frame, "heart")
+		healthRow.title.Position = UDim2.fromOffset(TITLE_AT, 8)
+		healthRow.title.Size = UDim2.new(0.58, -16 - TITLE_AT + 12, 0, 16)
 		local progressRows, materialCards = {}, {}
 		local function createProgress(index)
 			return barRow(card(10 + index, 46, "", "ProgressCard"))
@@ -475,7 +494,7 @@ do
 
 		local function createMaterial(index)
 			local frame, heading = card(20 + index, 44, "", "MaterialCard")
-			return { frame = frame, heading = heading, icon = optionalIcon(frame, 12, 9, 14), rows = {} }
+			return { frame = frame, heading = heading, icon = badge(frame, "layers"), rows = {} }
 		end
 
 		local function drawMaterial(slot, entry)

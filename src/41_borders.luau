@@ -1,4 +1,4 @@
--- Border styles for the window, the pulled-out cards and the island (Settings > Theme > Border).
+-- Border styles for the window, the pulled-out cards, the island and the dashboard (Settings > Theme > Border).
 -- One extra outline per surface, drawn over its hairline edge. A style only turns or fades a
 -- gradient on that outline, and nothing runs while the style stands still or nothing is shown.
 do

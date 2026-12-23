@@ -783,7 +783,7 @@ do
 		X.showWhen("LiquidGlassBlurStrength", { LiquidGlass = true, LiquidGlassBlur = true })
 		looks:AddDropdown("ExorionBorder", {
 			Title = "Border",
-			Description = "The edge of the menu, the island and pulled-out cards. Alive glows while a feature runs.",
+			Description = "The edge of the menu, the island, the dashboard and pulled-out cards. Alive glows while a feature runs.",
 			Values = X.BORDERS,
 			Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
 			Callback = window.borders.Set,

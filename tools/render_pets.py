@@ -1,4 +1,4 @@
-"""Draw the pets (assets/pets-v2.png). Requires Pillow and numpy.
+"""Draw the pets (assets/pets-v3.png). Requires Pillow and numpy.
 
 Six 96x96 frames across: awake, breathing in, blinking, asleep, asleep, happy.
 Two rows per pet, in this order: slime, ghost, cat, orbit. The first row is what the library
@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-OUT = Path(__file__).resolve().parent.parent / "assets" / "pets-v2.png"
+OUT = Path(__file__).resolve().parent.parent / "assets" / "pets-v3.png"
 FRAME = 96
 SCALE = 4  # drawn large, then scaled down for smooth edges
 SIZE = FRAME * SCALE
@@ -117,11 +117,9 @@ def arc_points(pose, cx, cy, half, rise):
     return pose.path([(cx + half * (2 * t - 1), cy - rise * (1 - (2 * t - 1) ** 2)) for t in np.linspace(0, 1, 12)])
 
 
-def shadow(body, pose, width=30):
-    """A soft contact shadow, only where the pet itself is not."""
-    spread = width * (1 - pose.lift / 40)
-    mask = ellipse(px(48 - spread, FLOOR - 3, 48 + spread, FLOOR + 4)).filter(ImageFilter.GaussianBlur(2 * SCALE))
-    return paint(ImageChops.subtract(mask, body), (0, 0, 0), 110)
+def clear():
+    """No shadow: the pet sits on the menu's edge, where one would hang in the air."""
+    return Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 
 
 def face(pose, mood, y, gap=13, eye=(5.2, 7), mouth=True, cheeks=True):
@@ -171,7 +169,7 @@ def zzz(step):
 def slime(pose, mood, step):
     outline = [(48, 24), (67, 33), (78, 55), (82, 78), (70, 89), (48, 90), (26, 89), (14, 78), (18, 55), (29, 33)]
     mask = shape(lambda d: d.polygon(pose.path(curve(outline)), fill=255))
-    details = over(shadow(mask, pose, 36), gloss(pose, 27, 35, 15, 9))
+    details = over(clear(), gloss(pose, 27, 35, 15, 9))
     details = over(details, face(pose, mood, 60))
     return shaded(mask), details
 
@@ -186,7 +184,7 @@ def ghost(pose, mood, step):
         x = 48 + side * 31
         arm = ellipse(float_up.box(x - 7, 50 + raised, x + 7, 62 + raised))
         mask = ImageChops.lighter(mask, arm)
-    details = over(shadow(mask, float_up, 24), gloss(float_up, 29, 25, 13, 8))
+    details = over(clear(), gloss(float_up, 29, 25, 13, 8))
     details = over(details, face(float_up, mood, 46))
     return shaded(mask, base=200, lift=55, rim=60), details
 
@@ -205,7 +203,7 @@ def cat(pose, mood, step):
     layer = shaded(ImageChops.lighter(body, tail), base=165, lift=55)
     layer = over(layer, shaded(ImageChops.lighter(skull, ears)))
     layer.putalpha(mask)
-    details = shadow(mask, pose, 32)
+    details = clear()
     for side in (-1, 1):
         inner = [(48 + side * 26, 40), (48 + side * 28, 24), (48 + side * 16, 33)]
         details = over(details, paint(shape(lambda d: d.polygon(pose.path(curve(inner, 16)), fill=255)), (255, 150, 180), 215, soft=0.5))
@@ -241,7 +239,7 @@ def orbit(pose, mood, step):
     mask = ImageChops.lighter(ImageChops.lighter(shell, pods), antenna)
     layer = shaded(mask, base=180, lift=75)
 
-    details = shadow(mask, hover, 22)
+    details = clear()
     screen = ellipse(hover.box(27, 33, 69, 75))
     details = over(details, paint(screen, (16, 20, 34)))
     details = over(details, paint(ImageChops.subtract(ellipse(hover.box(25.5, 31.5, 70.5, 76.5)), screen), (8, 10, 18), 150, soft=0.4))
@@ -289,7 +287,7 @@ for pet, draw in enumerate(PETS):
         sheet.paste(details, (index * FRAME, pet * FRAME * 2 + FRAME))
         drawn.append((pet, index, body, details))
 sheet.save(OUT, optimize=True)
-print(f"Rendered assets/pets-v2.png {sheet.size}, {OUT.stat().st_size} bytes")
+print(f"Rendered assets/pets-v3.png {sheet.size}, {OUT.stat().st_size} bytes")
 
 if len(sys.argv) > 1:  # how the library shows them: the first row tinted, the second on top
     tints = [(76, 155, 240), (226, 236, 250), (240, 120, 150), (150, 130, 245)]

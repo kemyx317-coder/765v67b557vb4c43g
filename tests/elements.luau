@@ -767,7 +767,16 @@ do
 	local pick = library.Options.ExorionBorder
 	assert(pick and pick.Value == "None" and not borders.list[1].frame.Visible, "a border shows by default")
 	local count = #borders.list
-	assert(count == 4, "window, sidebar, island and quick bar should have one: " .. count)
+	assert(count == 5, "window, sidebar, dashboard, island and quick bar should have one: " .. count)
+	do
+		local board = window.backLayer:FindFirstChild("Dashboard"):FindFirstChild("DashboardPanel")
+		assert(board and board:FindFirstChild("Border"), "the dashboard has no border style")
+		local tiles = 0
+		for _, object in ipairs(board:GetDescendants()) do
+			tiles += object.Name == "CardIconTile" and 1 or 0
+		end
+		assert(tiles >= 3, "the dashboard's cards have no icon tiles: " .. tiles)
+	end
 	for _, style in ipairs({ "Flow", "Alive", "Frost" }) do
 		pick:SetValue(style)
 		for _, entry in ipairs(borders.list) do

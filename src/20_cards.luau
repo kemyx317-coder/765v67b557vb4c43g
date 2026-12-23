@@ -237,14 +237,8 @@ do
 		window:TrackTouch(header, function(touch)
 			header.Size = UDim2.new(1, 0, 0, touch or 40)
 		end)
-		-- a plain icon in the text colour, a step softer than the title so the title leads,
-		-- lined up with the card's 12 px inset
-		X.icon(header, spec.Icon or "layers", 16, "Text", {
-			Name = "CardIcon",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 12, 0.5, 0),
-			ImageTransparency = 0.2,
-		})
+		-- the icon in the accent colour on a tinted tile, so every card is easy to spot
+		X.iconTile(header, spec.Icon or "layers", 26, 16, UDim2.new(0, 9, 0.5, -13))
 		X.make("TextLabel", {
 			Text = title,
 			TextSize = 14,
@@ -252,8 +246,8 @@ do
 			Display = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(34, 0),
-			Size = UDim2.new(1, -92, 1, 0),
+			Position = UDim2.fromOffset(43, 0),
+			Size = UDim2.new(1, -101, 1, 0),
 			Theme = { TextColor3 = "Text" },
 		}, header)
 		section.chevron =

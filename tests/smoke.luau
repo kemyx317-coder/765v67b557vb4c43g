@@ -222,7 +222,7 @@ game._props.GetService = function(_, name)
 end
 -- offline, except for the theme logos and the pet sheet
 game._props.HttpGet = function(_, address)
-	assert(address:find("/assets/aperture/%w+%.png$") or address:find("/assets/pets%-v2%.png$"), "offline")
+	assert(address:find("/assets/aperture/%w+%.png$") or address:find("/assets/pets%-v3%.png$"), "offline")
 	return "\137PNG\r\n\26\n"
 end
 local players = service("Players")

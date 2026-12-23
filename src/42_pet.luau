@@ -2,7 +2,7 @@
 -- hidden (Settings > Menu > Sound & pet, off by default). It sleeps while nothing runs, moves while a
 -- feature does, and jumps for joy when one is switched on, when it is clicked, and at good news
 -- (window:Notify({ ..., Good = true }) or window.pet.Cheer()).
--- Two images from one sheet (assets/pets-v2.png, drawn by tools/render_pets.py), downloaded once: the
+-- Two images from one sheet (assets/pets-v3.png, drawn by tools/render_pets.py), downloaded once: the
 -- body takes the theme's colour, the details keep theirs.
 do
 	local ROWS = { Slime = 0, Ghost = 1, Cat = 2, Orbit = 3 }
@@ -10,7 +10,7 @@ do
 	local FRAME = 96
 	local STEP = 16 -- a jump is measured in sixteenths of the pet's height
 	local ON_MENU, BY_ISLAND = 56, 40 -- size in pixels
-	local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v2.png"
+	local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v3.png"
 	-- the floating ones bob instead of hopping
 	local FLOATS = { Ghost = true, Orbit = true }
 	local AWAKE, BREATH, BLINK, ASLEEP, HAPPY = 0, 1, 2, 3, 5
@@ -35,7 +35,7 @@ do
 		if not asset then
 			local ok, result = pcall(function()
 				local folder = X.assetDir()
-				local path = folder .. "/pets-v2.png"
+				local path = folder .. "/pets-v3.png"
 				if not (isfile and isfile(path)) then
 					X.makeFolders(folder)
 					-- selene: allow(incorrect_standard_library_use)

@@ -718,6 +718,27 @@ do
 		return X.make("ImageLabel", base, parent)
 	end
 
+	-- an accent icon on a tinted tile: marks a card, in the menu and on the dashboard
+	function X.iconTile(parent, name, size, iconSize, position)
+		local tile = X.round(
+			X.make("Frame", {
+				Name = "CardIconTile",
+				Position = position,
+				Size = UDim2.fromOffset(size, size),
+				BackgroundTransparency = 0.82,
+				Theme = { BackgroundColor3 = "Accent" },
+			}, parent),
+			7
+		)
+		X.stroke(tile, "Accent", 0.65)
+		return X.icon(tile, name, iconSize, "Accent", {
+			Name = "CardIcon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+		}),
+			tile
+	end
+
 	-- ---- motion ----
 	X.instant = false
 	function X.stopMotion(object)

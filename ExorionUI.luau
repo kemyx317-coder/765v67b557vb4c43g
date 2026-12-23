@@ -663,6 +663,25 @@ base[key] = value
 end
 return X.make("ImageLabel", base, parent)
 end
+function X.iconTile(parent, name, size, iconSize, position)
+local tile = X.round(
+X.make("Frame", {
+Name = "CardIconTile",
+Position = position,
+Size = UDim2.fromOffset(size, size),
+BackgroundTransparency = 0.82,
+Theme = { BackgroundColor3 = "Accent" },
+}, parent),
+7
+)
+X.stroke(tile, "Accent", 0.65)
+return X.icon(tile, name, iconSize, "Accent", {
+Name = "CardIcon",
+AnchorPoint = Vector2.new(0.5, 0.5),
+Position = UDim2.fromScale(0.5, 0.5),
+}),
+tile
+end
 X.instant = false
 function X.stopMotion(object)
 local motion = motions[object]
@@ -2811,12 +2830,7 @@ LayoutOrder = 1,
 window:TrackTouch(header, function(touch)
 header.Size = UDim2.new(1, 0, 0, touch or 40)
 end)
-X.icon(header, spec.Icon or "layers", 16, "Text", {
-Name = "CardIcon",
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 12, 0.5, 0),
-ImageTransparency = 0.2,
-})
+X.iconTile(header, spec.Icon or "layers", 26, 16, UDim2.new(0, 9, 0.5, -13))
 X.make("TextLabel", {
 Text = title,
 TextSize = 14,
@@ -2824,8 +2838,8 @@ Weight = Enum.FontWeight.SemiBold,
 Display = true,
 TextXAlignment = Enum.TextXAlignment.Left,
 TextTruncate = Enum.TextTruncate.AtEnd,
-Position = UDim2.fromOffset(34, 0),
-Size = UDim2.new(1, -92, 1, 0),
+Position = UDim2.fromOffset(43, 0),
+Size = UDim2.new(1, -101, 1, 0),
 Theme = { TextColor3 = "Text" },
 }, header)
 section.chevron =
@@ -6391,7 +6405,7 @@ X.PETS = { "None", "Cat", "Slime", "Ghost", "Orbit" }
 local FRAME = 96
 local STEP = 16 -- a jump is measured in sixteenths of the pet's height
 local ON_MENU, BY_ISLAND = 56, 40 -- size in pixels
-local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v2.png"
+local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v3.png"
 local FLOATS = { Ghost = true, Orbit = true }
 local AWAKE, BREATH, BLINK, ASLEEP, HAPPY = 0, 1, 2, 3, 5
 local CHEER = 1.3 -- seconds
@@ -6411,7 +6425,7 @@ local function sheet()
 if not asset then
 local ok, result = pcall(function()
 local folder = X.assetDir()
-local path = folder .. "/pets-v2.png"
+local path = folder .. "/pets-v3.png"
 if not (isfile and isfile(path)) then
 X.makeFolders(folder)
 local bytes = game:HttpGet(SHEET)
@@ -7790,6 +7804,9 @@ local edge = X.stroke(panel, "Outline", 0.35)
 if window.effects then
 window.effects.addGlass(panel, 12, "float")
 end
+if window.borders then
+window.borders.Attach(panel, 12)
+end
 local function text(parent, properties)
 local base = {
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -7922,7 +7939,7 @@ if title then
 heading = text(frame, {
 Text = title,
 Weight = Enum.FontWeight.SemiBold,
-TextSize = 12,
+TextSize = 14,
 Position = UDim2.fromOffset(12, 8),
 Size = UDim2.new(1, -24, 0, 16),
 })
@@ -7950,14 +7967,24 @@ local function setIcon(image, asset)
 image.Visible = asset ~= nil
 image.Image = asset or ""
 end
+local TITLE_AT = 37
+local function badge(parent, name)
+local icon = X.iconTile(parent, name, 20, 13, UDim2.fromOffset(10, 6))
+icon.Name = "Icon"
+return icon
+end
 local function groupHeader(heading, title, icon, asset)
 setIcon(icon, asset)
-local offset = asset and 32 or 12
+icon.Parent.Visible = asset ~= nil
+local offset = asset and TITLE_AT or 12
 heading.Position = UDim2.fromOffset(offset, 8)
 heading.Size = UDim2.new(1, -offset - 12, 0, 16)
 heading.Text = title
 end
 local targetCard, targetTitle = card(1, 224, "Target", "PreviewCard")
+badge(targetCard, "target")
+targetTitle.Position = UDim2.fromOffset(TITLE_AT, 8)
+targetTitle.Size = UDim2.new(1, -TITLE_AT - 12, 0, 16)
 local view = X.round(
 X.make("Frame", {
 Name = "PreviewStage",
@@ -8003,7 +8030,9 @@ Size = UDim2.new(1, -24, 0, 18),
 })
 local targetBar, targetTrack = bar(targetCard, UDim2.fromOffset(12, 192), "Risky")
 local segmentCard, segmentTitle = card(2, 66, "Progress", "SegmentsCard")
-segmentTitle.Size = UDim2.new(1, -96, 0, 16)
+badge(segmentCard, "gauge")
+segmentTitle.Position = UDim2.fromOffset(TITLE_AT, 8)
+segmentTitle.Size = UDim2.new(1, -96 - TITLE_AT + 12, 0, 16)
 local segmentCount = text(segmentCard, {
 TextXAlignment = Enum.TextXAlignment.Right,
 TextSize = 12,
@@ -8063,7 +8092,7 @@ local frame, heading = card(2 + index, 32, "", "ListCard")
 return {
 frame = frame,
 heading = heading,
-icon = optionalIcon(frame, 12, 9, 14),
+icon = badge(frame, "layers"),
 rows = {},
 headline = text(frame, {
 Weight = Enum.FontWeight.SemiBold,
@@ -8153,13 +8182,16 @@ local ratio = D.ratio(entry.value, entry.max)
 return ratio and ratio <= 0.3 and "Risky" or "Accent"
 end
 local healthRow = barRow(card(9, 46, "", "HealthCard"))
+badge(healthRow.frame, "heart")
+healthRow.title.Position = UDim2.fromOffset(TITLE_AT, 8)
+healthRow.title.Size = UDim2.new(0.58, -16 - TITLE_AT + 12, 0, 16)
 local progressRows, materialCards = {}, {}
 local function createProgress(index)
 return barRow(card(10 + index, 46, "", "ProgressCard"))
 end
 local function createMaterial(index)
 local frame, heading = card(20 + index, 44, "", "MaterialCard")
-return { frame = frame, heading = heading, icon = optionalIcon(frame, 12, 9, 14), rows = {} }
+return { frame = frame, heading = heading, icon = badge(frame, "layers"), rows = {} }
 end
 local function drawMaterial(slot, entry)
 groupHeader(slot.heading, entry.title, slot.icon, entry.icon)
@@ -10821,7 +10853,7 @@ X.showWhen("LiquidGlassBlur", "LiquidGlass")
 X.showWhen("LiquidGlassBlurStrength", { LiquidGlass = true, LiquidGlassBlur = true })
 looks:AddDropdown("ExorionBorder", {
 Title = "Border",
-Description = "The edge of the menu, the island and pulled-out cards. Alive glows while a feature runs.",
+Description = "The edge of the menu, the island, the dashboard and pulled-out cards. Alive glows while a feature runs.",
 Values = X.BORDERS,
 Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
 Callback = window.borders.Set,
@@ -14104,7 +14136,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.22.0"
+Exorion.Version = "2.22.1"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}
