@@ -503,13 +503,14 @@ do
 	local TEXTUAL = { TextLabel = true, TextButton = true, TextBox = true }
 
 	-- properties.Theme = { BackgroundColor3 = "Panel" }; properties.Weight picks the font weight;
-	-- properties.Display = true makes it a title in the display font
+	-- properties.Display = true makes it a title in the display font;
+	-- properties.Face is a Font of its own that no font setting changes
 	function X.make(class, properties, parent)
 		local object = Instance.new(class)
 		for key, value in pairs(DEFAULTS[class] or {}) do
 			object[key] = value
 		end
-		local slots, weight, display = nil, Enum.FontWeight.Regular, false
+		local slots, weight, display, face = nil, Enum.FontWeight.Regular, false, nil
 		for key, value in pairs(properties or {}) do
 			if key == "Theme" then
 				slots = value
@@ -517,6 +518,8 @@ do
 				weight = value
 			elseif key == "Display" then
 				display = value == true
+			elseif key == "Face" then
+				face = value
 			else
 				object[key] = value
 			end
@@ -525,8 +528,12 @@ do
 			-- every text size in the library is a design size; this makes them all a little bigger
 			object.TextSize = math.floor(object.TextSize * X.TEXT_SCALE + 0.5)
 			watch(object)
-			texts[object] = weight
-			object.FontFace = Font.new(X.fontFamily, weight)
+			if face then
+				object.FontFace = face
+			else
+				texts[object] = weight
+				object.FontFace = Font.new(X.fontFamily, weight)
+			end
 			if display then
 				displays[object] = object.TextSize
 				object.FontFace = Font.new(X.displayFamily or X.fontFamily, weight)

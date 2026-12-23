@@ -1372,7 +1372,7 @@ do
 	end
 
 	-- an image with a title, at the top of a card or between its controls.
-	-- Style "Wide": the image fills the row and the words sit bottom-left on a dark fade.
+	-- Style "Wide": the image fills the row; the title stands on its left in big slanted capitals.
 	-- Style "Compact": a small square image with the words beside it.
 	-- Image: an asset id, rbxassetid://, rbxthumb:// or a direct PNG/JPG link.
 	-- Tint: a theme slot (e.g. "Accent") multiplied into the image, so one grayscale picture
@@ -1409,7 +1409,7 @@ do
 				Theme = { TextColor3 = "DimText" },
 			})
 		else
-			-- a dark fade under the words keeps them readable on any picture
+			-- a dark fade behind the words keeps them readable on any picture
 			shade = X.round(
 				X.make("Frame", {
 					BackgroundColor3 = Color3.new(0, 0, 0),
@@ -1418,23 +1418,28 @@ do
 				8
 			)
 			X.make("UIGradient", {
-				Rotation = 90,
 				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 1),
-					NumberSequenceKeypoint.new(0.4, 1),
-					NumberSequenceKeypoint.new(1, 0.3),
+					NumberSequenceKeypoint.new(0, 0.2),
+					NumberSequenceKeypoint.new(0.45, 0.55),
+					NumberSequenceKeypoint.new(1, 1),
 				}),
 			}, shade)
 			local white = Color3.new(1, 1, 1)
 			title = label(image, "", {
 				Name = "BannerTitle",
-				Weight = Enum.FontWeight.Medium,
-				Display = true,
 				TextColor3 = white,
+				TextSize = 24,
+				TextScaled = true,
+				-- its own lettering, whatever font the theme or the user picked
+				Face = Font.new(
+					"rbxasset://fonts/families/Montserrat.json",
+					Enum.FontWeight.ExtraBold,
+					Enum.FontStyle.Italic
+				),
 				Theme = {},
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 12, 1, -26),
-				Size = UDim2.new(1, -24, 0, 18),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 16, 0.5, 0),
+				Size = UDim2.new(1, -32, 0, 28),
 			})
 			subtitle = label(image, "", {
 				Name = "BannerSubtitle",
@@ -1442,27 +1447,28 @@ do
 				TextColor3 = white,
 				TextTransparency = 0.25,
 				Theme = {},
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 12, 1, -10),
-				Size = UDim2.new(1, -24, 0, 16),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 16, 0.5, 18),
+				Size = UDim2.new(1, -32, 0, 16),
 			})
 		end
 		local handle = { Type = "Banner", Frame = frame, Root = frame, Image = image }
-		-- without a subtitle the title drops to where the subtitle would be
+		-- without a subtitle the title takes the middle
 		local function place()
 			local shown = subtitle.Text ~= ""
 			subtitle.Visible = shown
 			if compact then
 				title.Position = UDim2.fromOffset(60, shown and 10 or 19)
 			else
-				title.Position = UDim2.new(0, 12, 1, shown and -26 or -10)
+				title.Position = UDim2.new(0, 16, 0.5, shown and -8 or 0)
 				if shade then
 					shade.Visible = title.Text ~= "" or shown
 				end
 			end
 		end
 		function handle:SetTitle(text)
-			title.Text = tostring(text or "")
+			text = tostring(text or "")
+			title.Text = compact and text or text:upper()
 			place()
 		end
 		function handle:SetSubtitle(text)

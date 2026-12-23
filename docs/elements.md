@@ -203,7 +203,7 @@ section:AddBanner({ Title = "Boss timer", Subtitle = "Next spawn in 4 min", Styl
 
 | Option | Meaning |
 |---|---|
-| `Style` | `"Wide"` (default): the image fills a 104 px row and the words sit bottom-left on a dark fade. `"Compact"`: a 48 px square image with the words beside it (56 px row). |
+| `Style` | `"Wide"` (default): the image fills a 104 px row and the title stands on its left in big slanted capitals on a dark fade. `"Compact"`: a 48 px square image with the words beside it (56 px row). |
 | `Title`, `Subtitle` | The words. Keep the title a short name ("Boss farm"); `Subtitle` is for a short live fact. `Description` also works for `Subtitle`. |
 | `Image` | Optional. Without it the row shows the element colour. A link is downloaded once into `ExorionHub/assets/images/` (or the panel's own `Hub` folder) and reused on later starts; add `?v=2` to the link when the picture changes. Needs `writefile` and `getcustomasset`. |
 | `Height` | Optional row height in pixels. |

@@ -471,7 +471,7 @@ local object = Instance.new(class)
 for key, value in pairs(DEFAULTS[class] or {}) do
 object[key] = value
 end
-local slots, weight, display = nil, Enum.FontWeight.Regular, false
+local slots, weight, display, face = nil, Enum.FontWeight.Regular, false, nil
 for key, value in pairs(properties or {}) do
 if key == "Theme" then
 slots = value
@@ -479,6 +479,8 @@ elseif key == "Weight" then
 weight = value
 elseif key == "Display" then
 display = value == true
+elseif key == "Face" then
+face = value
 else
 object[key] = value
 end
@@ -486,8 +488,12 @@ end
 if TEXTUAL[class] then
 object.TextSize = math.floor(object.TextSize * X.TEXT_SCALE + 0.5)
 watch(object)
+if face then
+object.FontFace = face
+else
 texts[object] = weight
 object.FontFace = Font.new(X.fontFamily, weight)
+end
 if display then
 displays[object] = object.TextSize
 object.FontFace = Font.new(X.displayFamily or X.fontFamily, weight)
@@ -4296,23 +4302,27 @@ Size = UDim2.fromScale(1, 1),
 8
 )
 X.make("UIGradient", {
-Rotation = 90,
 Transparency = NumberSequence.new({
-NumberSequenceKeypoint.new(0, 1),
-NumberSequenceKeypoint.new(0.4, 1),
-NumberSequenceKeypoint.new(1, 0.3),
+NumberSequenceKeypoint.new(0, 0.2),
+NumberSequenceKeypoint.new(0.45, 0.55),
+NumberSequenceKeypoint.new(1, 1),
 }),
 }, shade)
 local white = Color3.new(1, 1, 1)
 title = label(image, "", {
 Name = "BannerTitle",
-Weight = Enum.FontWeight.Medium,
-Display = true,
 TextColor3 = white,
+TextSize = 24,
+TextScaled = true,
+Face = Font.new(
+"rbxasset://fonts/families/Montserrat.json",
+Enum.FontWeight.ExtraBold,
+Enum.FontStyle.Italic
+),
 Theme = {},
-AnchorPoint = Vector2.new(0, 1),
-Position = UDim2.new(0, 12, 1, -26),
-Size = UDim2.new(1, -24, 0, 18),
+AnchorPoint = Vector2.new(0, 0.5),
+Position = UDim2.new(0, 16, 0.5, 0),
+Size = UDim2.new(1, -32, 0, 28),
 })
 subtitle = label(image, "", {
 Name = "BannerSubtitle",
@@ -4320,9 +4330,9 @@ TextSize = 12,
 TextColor3 = white,
 TextTransparency = 0.25,
 Theme = {},
-AnchorPoint = Vector2.new(0, 1),
-Position = UDim2.new(0, 12, 1, -10),
-Size = UDim2.new(1, -24, 0, 16),
+AnchorPoint = Vector2.new(0, 0.5),
+Position = UDim2.new(0, 16, 0.5, 18),
+Size = UDim2.new(1, -32, 0, 16),
 })
 end
 local handle = { Type = "Banner", Frame = frame, Root = frame, Image = image }
@@ -4332,14 +4342,15 @@ subtitle.Visible = shown
 if compact then
 title.Position = UDim2.fromOffset(60, shown and 10 or 19)
 else
-title.Position = UDim2.new(0, 12, 1, shown and -26 or -10)
+title.Position = UDim2.new(0, 16, 0.5, shown and -8 or 0)
 if shade then
 shade.Visible = title.Text ~= "" or shown
 end
 end
 end
 function handle:SetTitle(text)
-title.Text = tostring(text or "")
+text = tostring(text or "")
+title.Text = compact and text or text:upper()
 place()
 end
 function handle:SetSubtitle(text)
@@ -13995,7 +14006,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.18.0"
+Exorion.Version = "2.19.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

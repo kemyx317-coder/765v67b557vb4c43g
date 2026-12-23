@@ -1830,7 +1830,7 @@ do
 	check(wide.Image.Image == "rbxassetid://123", "banner image id not resolved")
 	check(wide.Frame.Size.Y.Offset == 104, "wide banner has the wrong height")
 	local titleOnImage = wide.Image:FindFirstChild("BannerTitle")
-	check(titleOnImage and titleOnImage.Text == "Fishing bot", "wide banner title is not on the picture")
+	check(titleOnImage and titleOnImage.Text == "FISHING BOT", "wide banner title is not on the picture")
 	local small =
 		section:AddBanner({ Title = "Boss", Style = "Compact", Image = "rbxthumb://type=Asset&id=1" })
 	check(small.Frame.Size.Y.Offset == 56, "compact banner has the wrong height")
