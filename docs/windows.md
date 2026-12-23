@@ -13,7 +13,7 @@ Every option is optional.
 | `Hub` | string | | One shared folder for every panel, e.g. `ExorionHub`. Saves go to `<Hub>/<Folder>/`, logos and images to `<Hub>/assets/`. See [Saving](saving.md). |
 | `MigrateFrom` | string | | Only with `Hub`: the panel's old `Folder`. Its configs are copied once into the new place. |
 | `ToggleKey` | `Enum.KeyCode` | `RightAlt` | Opens and closes the menu. |
-| `Size` | `UDim2` (offsets) | 820 × 520 | Starting size. |
+| `Size` | `UDim2` (offsets) | 840 × 520 | Starting size. |
 | `AutoScale` | boolean | `true` | Scale with the screen. |
 | `Logo` | asset string | Exorion logo | Image next to the title. |
 | `Footer` | table | | `{ Label, Value, Name, Callback }` for the profile area. |

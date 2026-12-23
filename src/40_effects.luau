@@ -138,12 +138,12 @@ do
 	-- theme's own dark (or light) colours, so small text stays readable over a bright game.
 	-- Nothing else sets a glass transparency.
 	X.GLASS = {
-		window = 0.2,
-		sidebar = 0.2, -- over its own plate, so it reads as solid
-		card = 0.4, -- cards, over the window
-		tile = 0.5, -- small cards on the island and dashboard
+		window = 0.12,
+		sidebar = 0.1, -- over its own plate, so it reads as solid
+		card = 0.28, -- cards, over the window
+		tile = 0.4, -- small cards on the island and dashboard
 		tileHover = 0.25,
-		control = 0.35, -- buttons, boxes and switched-off switches
+		control = 0.3, -- buttons, boxes and switched-off switches
 		-- what sits right on the game: island, dashboard, quick bar, key list. Nearly solid, since the
 		-- blur never reaches the game's own 2D text behind them
 		float = 0.04,
@@ -151,8 +151,8 @@ do
 		dialog = 0.08,
 		notice = 0.12,
 		sheen = 0.95,
-		sidebarSheen = 0.87, -- the sidebar carries the stronger tinted reflection
-		sidebarBand = 0.93,
+		sidebarSheen = 0.92, -- the sidebar carries the stronger tinted reflection
+		sidebarBand = 0.96,
 	}
 
 	function X.effects(window)

@@ -5,7 +5,7 @@ do
 	Window.__index = Window
 
 	local RAISE = 12
-	local SIDEBAR, HEADER = 176, 52
+	local SIDEBAR, HEADER = 196, 52
 
 	function X.createWindow(library, options)
 		local self = setmetatable({
@@ -26,7 +26,7 @@ do
 			visible = true,
 			draggableCards = true,
 			sidebarCollapsed = false,
-			baseSize = Vector2.new(820, 520),
+			baseSize = Vector2.new(840, 520),
 		}, Window)
 		if options.Size then
 			self.baseSize = Vector2.new(options.Size.X.Offset, options.Size.Y.Offset)
@@ -1275,7 +1275,7 @@ do
 	-- final state is set at once (layout passes, resizing, startup).
 	local function showTabButton(tab, shown, animate, step, count)
 		local button = tab.button
-		local full = tab.fullHeight or 32
+		local full = tab.fullHeight or 34
 		if tab.slide then
 			for _, running in ipairs(tab.slide) do
 				if running.Cancel then
@@ -1378,18 +1378,18 @@ do
 		group.header = X.make("TextButton", {
 			Name = "Group_" .. name,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, -4, 0, 34),
+			Size = UDim2.new(1, -4, 0, 38),
 			LayoutOrder = group.order,
 		}, self.tabList)
 		-- a group name is a quiet label above its tabs, smaller than the tabs themselves
 		X.make("TextLabel", {
 			Text = name,
-			TextSize = 12,
-			Weight = Enum.FontWeight.Medium,
+			TextSize = 16,
+			Weight = Enum.FontWeight.Bold,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(10, 2),
+			Position = UDim2.fromOffset(10, 3),
 			Size = UDim2.new(1, -34, 1, 0),
-			Theme = { TextColor3 = "DimText" },
+			Theme = { TextColor3 = "Text" },
 		}, group.header)
 		group.chevron = X.icon(group.header, "chevron-down", 12, "DimText", {
 			Position = UDim2.new(1, -20, 0.5, -5),
@@ -1435,7 +1435,7 @@ do
 			X.make("TextButton", {
 				Name = "Tab_" .. config.Title,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -4, 0, 32),
+				Size = UDim2.new(1, -4, 0, 34),
 				ClipsDescendants = true, -- so the button can slide shut without its content spilling out
 				LayoutOrder = group.order + #group.tabs,
 				Theme = { BackgroundColor3 = "Element" },
@@ -1443,15 +1443,16 @@ do
 			8
 		)
 		tab.icon =
-			X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 8) })
+			X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 9) })
 		self:TrackTouch(tab.button, function(touch)
-			local height = touch or 32
+			local height = touch or 34
 			tab.fullHeight = height
 			tab.button.Size = UDim2.new(1, -4, 0, height)
 			tab.icon.Position = UDim2.fromOffset(13, (height - 16) / 2)
 		end)
 		tab.label = X.make("TextLabel", {
 			Text = config.Title,
+			TextSize = 14,
 			Weight = Enum.FontWeight.Medium,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,

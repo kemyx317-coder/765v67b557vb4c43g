@@ -998,7 +998,7 @@ do
 local Window = {}
 Window.__index = Window
 local RAISE = 12
-local SIDEBAR, HEADER = 176, 52
+local SIDEBAR, HEADER = 196, 52
 function X.createWindow(library, options)
 local self = setmetatable({
 library = library,
@@ -1018,7 +1018,7 @@ autoScale = options.AutoScale ~= false,
 visible = true,
 draggableCards = true,
 sidebarCollapsed = false,
-baseSize = Vector2.new(820, 520),
+baseSize = Vector2.new(840, 520),
 }, Window)
 if options.Size then
 self.baseSize = Vector2.new(options.Size.X.Offset, options.Size.Y.Offset)
@@ -2176,7 +2176,7 @@ return dialog
 end
 local function showTabButton(tab, shown, animate, step, count)
 local button = tab.button
-local full = tab.fullHeight or 32
+local full = tab.fullHeight or 34
 if tab.slide then
 for _, running in ipairs(tab.slide) do
 if running.Cancel then
@@ -2273,17 +2273,17 @@ group = { name = name, open = true, tabs = {}, order = order * 1000 }
 group.header = X.make("TextButton", {
 Name = "Group_" .. name,
 BackgroundTransparency = 1,
-Size = UDim2.new(1, -4, 0, 34),
+Size = UDim2.new(1, -4, 0, 38),
 LayoutOrder = group.order,
 }, self.tabList)
 X.make("TextLabel", {
 Text = name,
-TextSize = 12,
-Weight = Enum.FontWeight.Medium,
+TextSize = 16,
+Weight = Enum.FontWeight.Bold,
 TextXAlignment = Enum.TextXAlignment.Left,
-Position = UDim2.fromOffset(10, 2),
+Position = UDim2.fromOffset(10, 3),
 Size = UDim2.new(1, -34, 1, 0),
-Theme = { TextColor3 = "DimText" },
+Theme = { TextColor3 = "Text" },
 }, group.header)
 group.chevron = X.icon(group.header, "chevron-down", 12, "DimText", {
 Position = UDim2.new(1, -20, 0.5, -5),
@@ -2327,7 +2327,7 @@ tab.button = X.round(
 X.make("TextButton", {
 Name = "Tab_" .. config.Title,
 BackgroundTransparency = 1,
-Size = UDim2.new(1, -4, 0, 32),
+Size = UDim2.new(1, -4, 0, 34),
 ClipsDescendants = true, -- so the button can slide shut without its content spilling out
 LayoutOrder = group.order + #group.tabs,
 Theme = { BackgroundColor3 = "Element" },
@@ -2335,15 +2335,16 @@ Theme = { BackgroundColor3 = "Element" },
 8
 )
 tab.icon =
-X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 8) })
+X.icon(tab.button, config.Icon or "layers", 16, "DimText", { Position = UDim2.fromOffset(13, 9) })
 self:TrackTouch(tab.button, function(touch)
-local height = touch or 32
+local height = touch or 34
 tab.fullHeight = height
 tab.button.Size = UDim2.new(1, -4, 0, height)
 tab.icon.Position = UDim2.fromOffset(13, (height - 16) / 2)
 end)
 tab.label = X.make("TextLabel", {
 Text = config.Title,
+TextSize = 14,
 Weight = Enum.FontWeight.Medium,
 TextXAlignment = Enum.TextXAlignment.Left,
 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5498,19 +5499,19 @@ X.PATTERNS = { "None", "Dots", "Grid", "Diagonal" }
 X.WEATHER = { "Off", "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves" }
 X.CORNERS = { "Top Left", "Top Right", "Bottom Left", "Bottom Right" }
 X.GLASS = {
-window = 0.2,
-sidebar = 0.2, -- over its own plate, so it reads as solid
-card = 0.4, -- cards, over the window
-tile = 0.5, -- small cards on the island and dashboard
+window = 0.12,
+sidebar = 0.1, -- over its own plate, so it reads as solid
+card = 0.28, -- cards, over the window
+tile = 0.4, -- small cards on the island and dashboard
 tileHover = 0.25,
-control = 0.35, -- buttons, boxes and switched-off switches
+control = 0.3, -- buttons, boxes and switched-off switches
 float = 0.04,
 popup = 0.02, -- lists that open over other controls
 dialog = 0.08,
 notice = 0.12,
 sheen = 0.95,
-sidebarSheen = 0.87, -- the sidebar carries the stronger tinted reflection
-sidebarBand = 0.93,
+sidebarSheen = 0.92, -- the sidebar carries the stronger tinted reflection
+sidebarBand = 0.96,
 }
 function X.effects(window)
 local scope = window.scope
@@ -14006,7 +14007,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.19.0"
+Exorion.Version = "2.20.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

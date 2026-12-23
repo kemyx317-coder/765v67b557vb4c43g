@@ -1097,7 +1097,7 @@ end
 do
 	local oldCard, oldWindow = value("CardOpacity"), value("WindowOpacity")
 	-- what 40_effects.luau's X.GLASS says; change both together
-	local GLASS = { window = 0.2, sidebar = 0.2, card = 0.4, tile = 0.5, control = 0.35, float = 0.04 }
+	local GLASS = { window = 0.12, sidebar = 0.1, card = 0.28, tile = 0.4, control = 0.3, float = 0.04 }
 	local function near(a, b)
 		return math.abs(a - b) < 0.001
 	end
