@@ -1,9 +1,10 @@
--- UI sounds: one small family of glassy taps. Rendered by tools/render_sounds.py, downloaded once into
--- <assets>/sounds (ExorionHub/assets unless the panel names its own Hub). Needs writefile and getcustomasset; without them the panel stays silent.
+-- UI sounds in three sets, picked under Settings > Menu > Sound style. Downloaded once into
+-- <assets>/sounds (ExorionHub/assets unless the panel names its own Hub). Needs writefile and
+-- getcustomasset; without them the panel stays silent.
 do
 	local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
 	-- raise it when the sound files change, so panels download the new ones
-	local VERSION = 4
+	local VERSION = 5
 	-- how loud each one is, and the shortest time between two of the same
 	local SOUNDS = {
 		click = { 0.5, 0.03 },
@@ -15,18 +16,19 @@ do
 		close = { 0.4, 0.2 },
 		notice = { 0.35, 0.6 },
 	}
+	X.SOUND_SETS = { "Soft", "Crisp", "Glass" }
 
-	local function fetch(name)
+	local function fetch(set, name)
 		if type(getcustomasset or getsynasset) ~= "function" or type(writefile) ~= "function" then
 			return nil
 		end
 		local ok, asset = pcall(function()
 			local folder = X.assetDir() .. "/sounds"
-			local file = ("%s/%s-v%d.wav"):format(folder, name, VERSION)
+			local file = ("%s/%s-%s-v%d.wav"):format(folder, set, name, VERSION)
 			if not (isfile and isfile(file)) then
 				X.makeFolders(folder)
 				-- selene: allow(incorrect_standard_library_use)
-				local bytes = game:HttpGet(BASE .. name .. ".wav")
+				local bytes = game:HttpGet(BASE .. set .. "/" .. name .. ".wav")
 				assert(type(bytes) == "string" and bytes:sub(1, 4) == "RIFF", "not a sound file")
 				writefile(file, bytes)
 			end
@@ -36,18 +38,41 @@ do
 	end
 
 	function X.sounds(window)
-		local state = { enabled = true, volume = 0.5, objects = {}, last = {} }
+		local state = { enabled = true, volume = 0.5, set = "Soft", objects = {}, last = {} }
 		window.sounds = state
-		task.spawn(function()
-			for name in pairs(SOUNDS) do
-				local asset = fetch(name)
-				if asset and window.gui and window.gui.Parent then
-					state.objects[name] =
-						X.make("Sound", { Name = "Exorion_" .. name, SoundId = asset }, window.gui)
+		local turn = 0
+		-- loads one set; a newer call takes over from one that is still downloading
+		function state.use(set)
+			set = table.find(X.SOUND_SETS, set) and set or "Soft"
+			state.set = set
+			turn += 1
+			local mine = turn
+			task.spawn(function()
+				for name in pairs(SOUNDS) do
+					local asset = fetch(set:lower(), name)
+					if mine ~= turn or not (window.gui and window.gui.Parent) then
+						return
+					end
+					if asset then
+						local sound = state.objects[name]
+						if sound then
+							sound.SoundId = asset
+						else
+							state.objects[name] =
+								X.make("Sound", { Name = "Exorion_" .. name, SoundId = asset }, window.gui)
+						end
+					end
 				end
+			end)
+		end
+		-- the saved choice arrives at Start; only load the default when nothing asked for a set
+		task.defer(function()
+			if turn == 0 then
+				state.use("Soft")
 			end
 		end)
 		window.scope:Add(function()
+			turn += 1
 			for _, sound in pairs(state.objects) do
 				sound:Destroy()
 			end

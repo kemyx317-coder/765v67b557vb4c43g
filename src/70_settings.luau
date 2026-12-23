@@ -45,7 +45,9 @@ do
 		end
 
 		-- ============ Configs ============
-		local files = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
+		local configCard = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
+		local configPages = X.cardTabs(configCard, { "Saved", "Autoload", "Share" })
+		local files, autoload, sharing = configPages.Pages[1], configPages.Pages[2], configPages.Pages[3]
 		local typed, pasted = "", ""
 		local nameBox = files:AddInput("ConfigName", {
 			Title = "Config name",
@@ -133,9 +135,10 @@ do
 				end)
 			end
 		)
+		status = files:AddParagraph({ Content = "loaded: none" })
 		local starts
 		pair(
-			files,
+			autoload,
 			"Set autoload",
 			function()
 				configs.setAutoload(typed, starts.Value)
@@ -148,9 +151,8 @@ do
 				refresh()
 			end
 		)
-		status = files:AddParagraph({ Content = "loaded: none" })
 		local choice = configs.startup()
-		files:AddDropdown("AutoloadMode", {
+		autoload:AddDropdown("AutoloadMode", {
 			Title = "Autoload mode",
 			Values = { "Global", "Per account" },
 			Default = choice.Mode,
@@ -162,7 +164,7 @@ do
 				end)()
 			end,
 		})
-		starts = files:AddToggle("DefaultStarts", {
+		starts = autoload:AddToggle("DefaultStarts", {
 			Title = "Autoload starts features",
 			Description = "Off: only preferences load",
 			Default = choice.Start,
@@ -176,7 +178,7 @@ do
 				end
 			end,
 		})
-		files:AddToggle("LoadLast", {
+		autoload:AddToggle("LoadLast", {
 			Title = "Autoload last used",
 			Description = "Used when no autoload config is set",
 			Default = choice.LoadLast,
@@ -190,7 +192,7 @@ do
 				end
 			end,
 		})
-		local autosave = files:AddToggle("AutosaveConfig", {
+		local autosave = autoload:AddToggle("AutosaveConfig", {
 			Title = "Autosave loaded config",
 			Default = false,
 			Callback = function(value)
@@ -198,16 +200,15 @@ do
 			end,
 		})
 		autosave.Local = true
-		button(files, "Refresh list", function()
+		button(autoload, "Refresh list", function()
 			refresh()
 		end)
-		files:AddDivider("share")
-		button(files, "Copy code", function()
+		button(sharing, "Copy code", function()
 			local code, count = configs.code()
 			assert(count > 0, "every setting is still at its default, there is nothing to share")
 			share(code)
 		end)
-		files:AddInput("ConfigImport", {
+		sharing:AddInput("ConfigImport", {
 			Title = "Shared config",
 			Label = false,
 			Placeholder = "paste a config code...",
@@ -216,7 +217,7 @@ do
 				pasted = value
 			end,
 		})
-		button(files, "Import code", function()
+		button(sharing, "Import code", function()
 			local code = pasted
 			local shared = configs.readCode(code)
 			confirm(
@@ -240,7 +241,7 @@ do
 				end
 			)
 		end)
-		button(files, "Reset all settings", function()
+		button(sharing, "Reset all settings", function()
 			local count = #window:ChangedSettings()
 			assert(count > 0, "every setting is already at its default")
 			confirm(
@@ -256,7 +257,10 @@ do
 		end
 
 		-- ============ Menu ============
-		local menu = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 1 })
+		local menuCard = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 1 })
+		local menuPages = X.cardTabs(menuCard, { "Window", "Overlays", "Sound & pet", "Privacy" })
+		local menu, overlays = menuPages.Pages[1], menuPages.Pages[2]
+		local fun, privacy = menuPages.Pages[3], menuPages.Pages[4]
 		local function localOnly(control)
 			control.Local = true
 			return control
@@ -278,9 +282,16 @@ do
 				{ Title = title, Default = default, Callback = apply, Description = description }
 			)
 		end
-		-- the long Menu card is split: screen effects and privacy/performance get cards of their own
+		localOnly(menu:AddKeybind("StopAllKey", {
+			Title = "Stop all key",
+			Description = "Switches every running feature off at once",
+			Default = "None",
+			Pressed = function()
+				library:PauseAll()
+				notify("Everything is stopped.")
+			end,
+		}))
 		local effectsCard = tab:AddSection({ Title = "Effects", Icon = "image", Column = 2 })
-		local privacy = tab:AddSection({ Title = "Privacy & performance", Icon = "shield", Column = 1 })
 		localOnly(
 			toggle(
 				"AutoHide",
@@ -293,8 +304,8 @@ do
 		toggle("Watermark", "Watermark", false, function(value)
 			effects.watermark = value
 			effects.sample()
-		end)
-		menu:AddDropdown("WatermarkPosition", {
+		end, nil, overlays)
+		overlays:AddDropdown("WatermarkPosition", {
 			Title = "Watermark position",
 			Values = X.CORNERS,
 			Default = "Top Right",
@@ -305,7 +316,7 @@ do
 		})
 		toggle("MobileButton", "Mobile toggle button", true, function(value)
 			window:SetMobileButton(value)
-		end, "A round button that brings the hub back while it is hidden")
+		end, "A round button that brings the hub back while it is hidden", overlays)
 		toggle("CustomCursor", "Custom cursor", false, function(value)
 			effects.cursor = value
 		end, nil, effectsCard)
@@ -431,7 +442,7 @@ do
 			Default = "Roboto",
 			Callback = X.setFont,
 		})
-		localOnly(menu:AddToggle("KeybindList", {
+		localOnly(overlays:AddToggle("KeybindList", {
 			Title = "Keybind list",
 			Description = "A small list over the game of every bound key. Drag it by its title.",
 			Default = false,
@@ -439,14 +450,14 @@ do
 				window.keyList:SetEnabled(value)
 			end,
 		}))
-		menu:AddDropdown("ExorionPet", {
+		fun:AddDropdown("ExorionPet", {
 			Title = "Pet",
 			Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
 			Values = X.PETS,
 			Default = table.find(X.PETS, options.Pet) and options.Pet or "None",
 			Callback = window.pet.Set,
 		})
-		localOnly(menu:AddToggle("CommandBar", {
+		localOnly(overlays:AddToggle("CommandBar", {
 			Title = "Command bar",
 			Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
 			Default = true,
@@ -454,15 +465,15 @@ do
 				window.commands.enabled = value
 			end,
 		}))
-		localOnly(menu:AddToggle("UISounds", {
+		localOnly(fun:AddToggle("UISounds", {
 			Title = "UI sounds",
-			Description = "A soft click on buttons and switches, a tick on tabs and sliders.",
+			Description = "Clicks on buttons and switches, ticks on tabs and sliders.",
 			Default = true,
 			Callback = function(value)
 				window.sounds.enabled = value
 			end,
 		}))
-		localOnly(menu:AddSlider("UISoundVolume", {
+		localOnly(fun:AddSlider("UISoundVolume", {
 			Title = "Sound volume",
 			Min = 0,
 			Max = 100,
@@ -470,6 +481,18 @@ do
 			Suffix = "%",
 			Callback = function(value)
 				window.sounds.volume = value / 100
+			end,
+		}))
+		localOnly(fun:AddDropdown("ExorionSoundStyle", {
+			Title = "Sound style",
+			Values = X.SOUND_SETS,
+			Default = "Soft",
+			Callback = function(value)
+				window.sounds.use(value)
+				-- let the new set be heard once it has arrived
+				if window.ready then
+					task.delay(0.4, X.playSound, window, "on")
+				end
 			end,
 		}))
 		menu:AddDropdown("TitleFont", {
@@ -624,6 +647,67 @@ do
 				end)
 			end
 		end
+		-- one pick sets glass, glow, border and corners together
+		local STYLES = {
+			Clean = {
+				LiquidGlass = false,
+				WindowGlow = false,
+				CardGlow = false,
+				AccentGradient = false,
+				ExorionBorder = "None",
+				ExorionCorners = "Soft",
+			},
+			Glass = {
+				LiquidGlass = true,
+				WindowGlow = true,
+				CardGlow = false,
+				AccentGradient = false,
+				ExorionBorder = "Frost",
+				ExorionCorners = "Round",
+			},
+			Neon = {
+				LiquidGlass = false,
+				WindowGlow = true,
+				CardGlow = true,
+				AccentGradient = true,
+				ExorionBorder = "Alive",
+				ExorionCorners = "Soft",
+			},
+			Sharp = {
+				LiquidGlass = false,
+				WindowGlow = false,
+				CardGlow = false,
+				AccentGradient = false,
+				ExorionBorder = "None",
+				ExorionCorners = "Sharp",
+			},
+		}
+		looks:AddDropdown("ExorionStyle", {
+			Title = "Style",
+			Description = "Sets glass, glow, border and corners in one go. Change any of them after.",
+			Values = { "Clean", "Glass", "Neon", "Sharp" },
+			AllowNull = true,
+			Save = false,
+			Callback = function(name)
+				local style = STYLES[name]
+				if not style or not window.ready or configs.applying then
+					return
+				end
+				local before = {}
+				for id, value in pairs(style) do
+					local option = library.Options[id]
+					if option then
+						before[id] = option.Value
+						option:SetValue(value)
+					end
+				end
+				window:OfferUndo("Style changed to " .. name .. ".", function()
+					for id, value in pairs(before) do
+						library.Options[id]:SetValue(value)
+					end
+				end)
+			end,
+		})
 		preset = looks:AddDropdown("ThemeColor", {
 			Title = "Active theme",
 			Values = themeNames(),
@@ -696,6 +780,14 @@ do
 			Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
 			Callback = window.borders.Set,
 		})
+		looks:AddDropdown("ExorionCorners", {
+			Title = "Corners",
+			Values = X.CORNER_STYLES,
+			Default = "Soft",
+			Callback = function(value)
+				X.setCorners(window.gui, value)
+			end,
+		})
 		looks:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = false,
@@ -753,19 +845,6 @@ do
 			Suffix = "°",
 			Callback = function(value)
 				gradient("angle", value)
-			end,
-		})
-		looks:AddToggle("Shimmer", {
-			Title = "Shimmer",
-			Description = "Moves the accent gradient",
-			Callback = function(value)
-				effects.shimmer = value
-			end,
-		})
-		looks:AddToggle("WindowGradient", {
-			Title = "Window gradient",
-			Callback = function(value)
-				gradient("windowGradient", value)
 			end,
 		})
 		local titles = { DimText = "Dim text", Accent2 = "Accent 2" }
@@ -844,32 +923,6 @@ do
 				icon:SetValue("")
 			end
 		)
-		backdrop:AddDivider("pattern")
-		backdrop:AddDropdown("Pattern", {
-			Title = "Pattern",
-			Values = X.PATTERNS,
-			Default = "None",
-			Callback = function(value)
-				effects.pattern = value
-				effects.drawPattern()
-			end,
-		})
-		local strength
-		backdrop:AddSlider("PatternStrength", {
-			Title = "Pattern strength",
-			Min = 3,
-			Max = 60,
-			Default = 12,
-			Suffix = "%",
-			Callback = function(value)
-				if value ~= strength then
-					strength = value
-					effects.patternStrength = value / 100
-					effects.drawPattern()
-				end
-			end,
-		})
-
 		custom:AddDivider("your themes")
 		local themeName, themeCode = "", ""
 		local function snapshot()
@@ -969,15 +1022,9 @@ do
 		X.showWhen("WatermarkPosition", "Watermark")
 		X.showWhen("UISoundVolume", "UISounds")
 		X.showWhen("ExorionIslandShows", "ExorionIsland")
-		X.showWhen("GradientAngle", function()
-			return Options.AccentGradient.Value or Options.WindowGradient.Value
-		end)
-		X.showWhen("Shimmer", "AccentGradient")
+		X.showWhen("GradientAngle", "AccentGradient")
 		X.showWhen("WallpaperDim", function()
 			return Options.Wallpaper.Value ~= ""
-		end)
-		X.showWhen("PatternStrength", function()
-			return Options.Pattern.Value ~= "None"
 		end)
 		-- marks the interface's own controls (see HostSavesSettings)
 		for index = before + 1, #library.order do

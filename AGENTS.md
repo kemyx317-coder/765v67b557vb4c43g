@@ -136,9 +136,9 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
 | `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
 | `src/41_borders.luau` | Border styles (`window.borders`). |
-| `src/42_pet.luau` | The pet (`window.pet`), drawn by `tools/render_pets.py`. |
+| `src/42_pet.luau` | The pet (`window.pet`): Cat, Slime, Ghost or Orbit, from `assets/pets-v2.png` (drawn by `tools/render_pets.py`). |
 | `src/43_quickbar.luau` | The quick bar (`window:AddQuickBar`). |
-| `src/45_sounds.luau` | UI sounds (`X.playSound(window, name)`), downloaded from `assets/sounds/`; drawn by `tools/render_sounds.py`. |
+| `src/45_sounds.luau` | UI sounds (`X.playSound(window, name)`) in three sets (Soft, Crisp, Glass), downloaded from `assets/sounds/<set>/`. |
 | `src/46_guard.luau` | Closes the panel when a script explorer or remote spy opens next to it. |
 | `src/48_*`, `49_*`, `50_dashboard.luau`, `69_dashboard_editor.luau` | Dashboard. |
 | `src/60_configs.luau` | Saving and configs. |

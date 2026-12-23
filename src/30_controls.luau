@@ -316,8 +316,8 @@ do
 			X.make("Frame", {
 				Name = "SwitchBox",
 				Size = UDim2.fromOffset(32, 17),
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 0, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
 				Theme = { BackgroundColor3 = "Element" },
 			}, hit),
 			9
@@ -325,8 +325,8 @@ do
 		local edge = X.stroke(box, "Outline")
 		local lit = false
 		local light = glowHalo(window, hit, {
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 0, 0.5, 0),
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
 			Size = UDim2.fromOffset(32, 17),
 		}, function()
 			return lit
@@ -340,8 +340,7 @@ do
 			6
 		)
 		local title = label(hit, config.Title, {
-			Position = UDim2.fromOffset(41, 0),
-			Size = UDim2.new(1, -67, 1, 0),
+			Size = UDim2.new(1, -42, 1, 0),
 			Theme = { TextColor3 = config.Risky and "Risky" or "Text" },
 		})
 		local initialized, previous
@@ -396,7 +395,7 @@ do
 		window:TrackTouch(frame, function(touch)
 			local height = touch or 24
 			frame.Size = UDim2.new(1, 0, 0, height)
-			title.Size = UDim2.new(1, gearButton and -height - 46 or -46, 1, 0)
+			title.Size = UDim2.new(1, gearButton and -height - 46 or -42, 1, 0)
 			if gearButton then
 				gearButton.Size = UDim2.fromOffset(height, height)
 			end
@@ -407,7 +406,7 @@ do
 					Name = "Gear",
 					BackgroundTransparency = 1,
 					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.fromScale(1, 0),
+					Position = UDim2.new(1, -38, 0, 0),
 					Size = UDim2.fromOffset(24, 24),
 					ZIndex = 2,
 				}, frame)

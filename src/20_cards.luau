@@ -247,6 +247,7 @@ do
 		})
 		X.make("TextLabel", {
 			Text = title,
+			TextSize = 14,
 			Weight = Enum.FontWeight.SemiBold,
 			Display = true,
 			TextXAlignment = Enum.TextXAlignment.Left,

@@ -558,9 +558,36 @@ do
 		return object
 	end
 
+	-- corner styles. A scaled corner keeps the radius it was made with in its name ("R7"), so a new
+	-- style never drifts; round things (dots, knobs, avatars) are left round
+	X.CORNER_STYLES = { "Soft", "Round", "Sharp" }
+	local CORNER_SCALE = { Soft = 1, Round = 1.6, Sharp = 0.3 }
+	X.cornerScale = 1
+
 	function X.round(object, radius)
-		X.make("UICorner", { CornerRadius = UDim.new(0, radius or 7) }, object)
+		radius = radius or 7
+		local size = object.Size
+		local circle = size
+			and size.X.Scale == 0
+			and size.Y.Scale == 0
+			and size.X.Offset > 0
+			and size.X.Offset == size.Y.Offset
+			and radius * 2 >= size.X.Offset - 1
+		X.make("UICorner", {
+			Name = circle and "Circle" or ("R" .. radius),
+			CornerRadius = UDim.new(0, circle and radius or radius * X.cornerScale),
+		}, object)
 		return object
+	end
+
+	function X.setCorners(root, style)
+		X.cornerScale = CORNER_SCALE[style] or 1
+		for _, corner in ipairs(root:GetDescendants()) do
+			local radius = corner:IsA("UICorner") and tonumber(corner.Name:match("^R([%d%.]+)$"))
+			if radius then
+				corner.CornerRadius = UDim.new(0, radius * X.cornerScale)
+			end
+		end
 	end
 
 	function X.stroke(object, slot, transparency, thickness)

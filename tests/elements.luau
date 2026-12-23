@@ -719,7 +719,11 @@ do
 	assert(pet.frame == 5, "it missed the good news")
 	pick:SetValue("Ghost")
 	assert(find(window.gui, "Pet") == slime and pet.kind == "Ghost", "the ghost needs its own objects")
-	assert(find(slime, "Details").ImageRectOffset.Y == 48, "the ghost shows the slime's picture")
+	assert(find(slime, "Details").ImageRectOffset.Y == 288, "the ghost shows the slime's picture")
+	for _, kind in ipairs({ "Cat", "Orbit" }) do
+		pick:SetValue(kind)
+		assert(pet.kind == kind and find(window.gui, "Pet"), kind .. " did not appear")
+	end
 	pick:SetValue("None")
 	assert(not find(window.gui, "Pet"), "the pet stayed")
 	os = getmetatable(os).__index

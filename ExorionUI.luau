@@ -2,7 +2,6 @@
 local Exorion = {}
 local X = {}
 X.defaultLogo = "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"
-X.petSheet = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAAEC0lEQVR42u1c3XHkIAw2Hj/nXpKrIDdz7VwbriAlbAXeMq6dfUgFO3naBriXI4NZCYQkfnYNM5nEmE8SQghsf2SaRmlazJE6a6213x03xrSScfjiO7GljOH8Dpw/H9H5EgdqyCCtAaGC2vmutf5a9pvc6UV1BNeBWvp7TXGh/YaT22JOkDhQQ/8jrC++/XNtA46we4ACBAuaJba/dXXhtbXWakdhzsDE9EtTmBRvjDHOPt9/Yd3dAJR4yOEOYAovGcBQphY+tkuK7ZwWipLaaUOiH8NQZWngoQDDZsBuDTifz3eOCAFhG8yBTqFTSnEiV38YbZCusD72dy5eMgPmsGMxB8fanM/n7x/MaKiNpn4oGqFUUQLv9y/Vf3Qbum0baaqv6wrmv1Z4Kg6TI8Xn2IL1fZRRRhlllFFG6eWT5MvP37vV/Ha9VF29W+uvZb/BgCEAq9d2oJb+1o5n2e8aWWs/qI6F7kNtsHpt/T04n2U/BZwSIjFAQ3/vzofsX4DH7xPXgNv1Yqy1HzEZt+vFuLbIy6yTZu6F9JfEG2NOL6/v9vb1uU9BQB2q9OX1ffcOI7wGMRlRKcHGZFDkSFJkCu985f+G6u7w0ACEAvzrECMdQC39lOlfAi8JQPB7gJsqrtPo1ImUH2+/otfRac7U76Y/hKHIkuKnaZrs9tea9Y8JA+b29WncPZVFLRbBscjNwVP0SxZkatrh+gDrf3IGaBXOzFHdmQhmsAY+CydZRFvie5kBVFvCNobjBGwr1grPdaKTI8VLtrGDnj4NevqhGdJkclPOaLfGc0ldWjJy7Dc9scpKE3NLpyCO/ark3Nb4RyTnGm5O41L7SuE1zxbk4qH21LqZSkbC6rXx0gjEWG018Bg1EaMrFn8SllC7c7mZKSelolqC96ObSk10+IXakVz2cCt86+BJUefDVDRHj88AaYNCK2+JT6XAkvgYCRe79zSL8KPi52c/KiRZ+HPwFNo+1HaWCugZj+1qSuAnjYPaPv/eV+JfU/n7R8Ov62rCdpgMkKIe8tq3bbOUOg4GkiHV3xqfI2O8Dh1llOjraOyrDpcXWhs/dUbMJdsf+0ZqrbWpb6it8T04nm0/pWNuW8b9qF4S32vUp+xfOE9vXAfUwkP3c9JXDj6nL779O1wpYlYtfCoFUNMXB48Rskh1DrtzBsDjBPmeiAOl+FKcnFT64uIhXmuKnJscAGwEd0IjA9AS/2gzeKHS6ag0u9b4lgUj5sYIunMoIEUuDdv0hHftYzMIc44G3jkWChZXV5UdPfBp/FN/D0hFbGk8pSzPPADSdaPGunOof9xabKD/HzzMPdB4NwDQqROszn8yDA2gyqGceqHo7wUv6Tvp1CHnZRpWp62/NT5Hhn/9D/3XT90wPwe9AAAAAElFTkSuQmCC"
 do
 X.Players = game:GetService("Players")
 X.RunService = game:GetService("RunService")
@@ -514,9 +513,32 @@ end
 object.Parent = parent
 return object
 end
+X.CORNER_STYLES = { "Soft", "Round", "Sharp" }
+local CORNER_SCALE = { Soft = 1, Round = 1.6, Sharp = 0.3 }
+X.cornerScale = 1
 function X.round(object, radius)
-X.make("UICorner", { CornerRadius = UDim.new(0, radius or 7) }, object)
+radius = radius or 7
+local size = object.Size
+local circle = size
+and size.X.Scale == 0
+and size.Y.Scale == 0
+and size.X.Offset > 0
+and size.X.Offset == size.Y.Offset
+and radius * 2 >= size.X.Offset - 1
+X.make("UICorner", {
+Name = circle and "Circle" or ("R" .. radius),
+CornerRadius = UDim.new(0, circle and radius or radius * X.cornerScale),
+}, object)
 return object
+end
+function X.setCorners(root, style)
+X.cornerScale = CORNER_SCALE[style] or 1
+for _, corner in ipairs(root:GetDescendants()) do
+local radius = corner:IsA("UICorner") and tonumber(corner.Name:match("^R([%d%.]+)$"))
+if radius then
+corner.CornerRadius = UDim.new(0, radius * X.cornerScale)
+end
+end
 end
 function X.stroke(object, slot, transparency, thickness)
 return X.make("UIStroke", {
@@ -2796,6 +2818,7 @@ ImageTransparency = 0.2,
 })
 X.make("TextLabel", {
 Text = title,
+TextSize = 14,
 Weight = Enum.FontWeight.SemiBold,
 Display = true,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -3249,8 +3272,8 @@ local box = X.round(
 X.make("Frame", {
 Name = "SwitchBox",
 Size = UDim2.fromOffset(32, 17),
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 0, 0.5, 0),
+AnchorPoint = Vector2.new(1, 0.5),
+Position = UDim2.new(1, 0, 0.5, 0),
 Theme = { BackgroundColor3 = "Element" },
 }, hit),
 9
@@ -3258,8 +3281,8 @@ Theme = { BackgroundColor3 = "Element" },
 local edge = X.stroke(box, "Outline")
 local lit = false
 local light = glowHalo(window, hit, {
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 0, 0.5, 0),
+AnchorPoint = Vector2.new(1, 0.5),
+Position = UDim2.new(1, 0, 0.5, 0),
 Size = UDim2.fromOffset(32, 17),
 }, function()
 return lit
@@ -3273,8 +3296,7 @@ Theme = { BackgroundColor3 = "DimText" },
 6
 )
 local title = label(hit, config.Title, {
-Position = UDim2.fromOffset(41, 0),
-Size = UDim2.new(1, -67, 1, 0),
+Size = UDim2.new(1, -42, 1, 0),
 Theme = { TextColor3 = config.Risky and "Risky" or "Text" },
 })
 local initialized, previous
@@ -3326,7 +3348,7 @@ local gearButton
 window:TrackTouch(frame, function(touch)
 local height = touch or 24
 frame.Size = UDim2.new(1, 0, 0, height)
-title.Size = UDim2.new(1, gearButton and -height - 46 or -46, 1, 0)
+title.Size = UDim2.new(1, gearButton and -height - 46 or -42, 1, 0)
 if gearButton then
 gearButton.Size = UDim2.fromOffset(height, height)
 end
@@ -3337,7 +3359,7 @@ local icon = X.make("TextButton", {
 Name = "Gear",
 BackgroundTransparency = 1,
 AnchorPoint = Vector2.new(1, 0),
-Position = UDim2.fromScale(1, 0),
+Position = UDim2.new(1, -38, 0, 0),
 Size = UDim2.fromOffset(24, 24),
 ZIndex = 2,
 }, frame)
@@ -5495,7 +5517,6 @@ end
 return asset
 end
 X.resolveImage = resolveImage
-X.PATTERNS = { "None", "Dots", "Grid", "Diagonal" }
 X.WEATHER = { "Off", "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves" }
 X.CORNERS = { "Top Left", "Top Right", "Bottom Left", "Bottom Right" }
 X.GLASS = {
@@ -5518,12 +5539,8 @@ local scope = window.scope
 local GLASS = X.GLASS
 local state = {
 accentGradient = false,
-windowGradient = false,
-shimmer = false,
 angle = 45,
 wallpaperDim = 0.7,
-pattern = "None",
-patternStrength = 0.12,
 dim = false,
 weather = "Off",
 weatherArea = "Inside UI",
@@ -5842,24 +5859,6 @@ ZIndex = 2,
 }, decor),
 12
 )
-local tint = X.round(
-X.make("Frame", {
-Name = "WindowGradient",
-Visible = false,
-Size = UDim2.fromScale(1, 1),
-ZIndex = 3,
-Theme = { BackgroundColor3 = "Accent" },
-}, decor),
-12
-)
-local tintGradient = X.make("UIGradient", { Transparency = NumberSequence.new(0.82, 1) }, tint)
-local pattern = X.make("Frame", {
-Name = "Pattern",
-BackgroundTransparency = 1,
-Size = UDim2.fromScale(1, 1),
-ClipsDescendants = true,
-ZIndex = 4,
-}, decor)
 function state.setWallpaper(source)
 local image, problem = resolveImage(source)
 if not image then
@@ -5874,41 +5873,6 @@ end
 function state.setWallpaperDim(value)
 state.wallpaperDim = value
 shade.BackgroundTransparency = 1 - value
-end
-function state.drawPattern()
-pattern:ClearAllChildren()
-if state.pattern == "None" then
-return
-end
-local width, height = 1200, 800
-local function mark(properties)
-properties.BackgroundTransparency = 1 - state.patternStrength
-properties.Theme = { BackgroundColor3 = "Accent" }
-return X.make("Frame", properties, pattern)
-end
-if state.pattern == "Dots" then
-for x = 20, width, 40 do
-for y = 20, height, 40 do
-mark({ Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(2, 2) })
-end
-end
-elseif state.pattern == "Grid" then
-for x = 32, width, 32 do
-mark({ Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 1, 1, 0) })
-end
-for y = 32, height, 32 do
-mark({ Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1) })
-end
-else
-for x = -height, width, 34 do
-mark({
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromOffset(x + height / 2, height / 2),
-Size = UDim2.fromOffset(1, height * 1.5),
-Rotation = 45,
-})
-end
-end
 end
 local fills = {}
 local function paintFill(entry)
@@ -5931,8 +5895,6 @@ function state.refreshGradients()
 for _, entry in ipairs(fills) do
 paintFill(entry)
 end
-tint.Visible = state.windowGradient
-tintGradient.Rotation = state.angle
 end
 scope:Add(X.paint(state.refreshGradients))
 local dim = X.make("Frame", {
@@ -6248,12 +6210,6 @@ end
 local weathered = window.visible
 or (state.weatherMinimized and state.weatherArea == "Whole screen")
 outside.Visible = weathered
-if state.shimmer and state.accentGradient and window.visible then
-local offset = Vector2.new((os.clock() * 0.6) % 2 - 1, 0)
-for _, entry in ipairs(fills) do
-entry.gradient.Offset = offset
-end
-end
 if #particles > 0 then
 if weathered then
 local clock = os.clock()
@@ -6426,9 +6382,13 @@ return self
 end
 end
 do
-local ROWS = { Slime = 0, Ghost = 1 }
-X.PETS = { "None", "Slime", "Ghost" }
-local FRAME = 16
+local ROWS = { Slime = 0, Ghost = 1, Cat = 2, Orbit = 3 }
+X.PETS = { "None", "Cat", "Slime", "Ghost", "Orbit" }
+local FRAME = 96
+local STEP = 16 -- a jump is measured in sixteenths of the pet's height
+local ON_MENU, BY_ISLAND = 56, 40 -- size in pixels
+local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v2.png"
+local FLOATS = { Ghost = true, Orbit = true }
 local AWAKE, BREATH, BLINK, ASLEEP, HAPPY = 0, 1, 2, 3, 5
 local CHEER = 1.3 -- seconds
 local TIRED = 8 -- seconds without anything to do before it falls asleep
@@ -6444,17 +6404,21 @@ return false
 end
 local asset
 local function sheet()
-if asset == nil then
+if not asset then
 local ok, result = pcall(function()
 local folder = X.assetDir()
-local path = folder .. "/pets-v1.png"
+local path = folder .. "/pets-v2.png"
+if not (isfile and isfile(path)) then
 X.makeFolders(folder)
-writefile(path, X.logo.decode(X.petSheet))
+local bytes = game:HttpGet(SHEET)
+assert(type(bytes) == "string" and bytes:sub(2, 4) == "PNG", "not a picture")
+writefile(path, bytes)
+end
 return X.registerAsset(path)
 end)
-asset = ok and type(result) == "string" and result or false
+asset = ok and type(result) == "string" and result or nil
 end
-return asset or nil
+return asset
 end
 function X.pet(library, window)
 local self = { kind = "None" }
@@ -6481,12 +6445,12 @@ local row = ROWS[self.kind] * FRAME * 2
 body.ImageRectOffset = Vector2.new(frame * FRAME, row)
 details.ImageRectOffset = Vector2.new(frame * FRAME, row + FRAME)
 end
-art.Position = UDim2.fromScale(0, -math.floor(lift + 0.5) / FRAME)
+art.Position = UDim2.fromScale(0, -lift / STEP)
 end
 local function place()
 local holder = window.island and window.island.holder
 if window.visible then
-local size = 48
+local size = ON_MENU
 button.Parent = window.root
 button.AnchorPoint = Vector2.new(1, 1)
 button.Size = UDim2.fromOffset(size, size)
@@ -6494,7 +6458,7 @@ button.Position = UDim2.new(1, -26, 0, 3)
 local top = window.root.AbsolutePosition.Y - window.noticeLayer.AbsolutePosition.Y
 button.Visible = top >= size * window.scale * 0.8
 elseif holder and holder.Visible then
-local size = 32
+local size = BY_ISLAND
 local at = holder.AbsolutePosition - window.noticeLayer.AbsolutePosition
 local x = at.X + holder.AbsoluteSize.X + 6
 if x + size > window:Viewport().X then
@@ -6518,7 +6482,6 @@ return X.make("ImageLabel", {
 Name = name,
 Image = sheet(),
 ImageRectSize = Vector2.new(FRAME, FRAME),
-ResampleMode = Enum.ResamplerMode.Pixelated,
 Size = UDim2.fromScale(1, 1),
 ZIndex = zindex,
 }, art)
@@ -6540,11 +6503,15 @@ if kind == self.kind then
 return
 end
 self.kind, self.frame = kind, nil
-if kind == "None" or not sheet() then
+if kind == "None" then
 if button then
 button:Destroy()
 button = nil
 end
+return
+end
+task.spawn(function()
+if not sheet() or self.kind ~= kind or not (window.gui and window.gui.Parent) then
 return
 end
 if not button then
@@ -6552,8 +6519,10 @@ build()
 end
 paint()
 place()
+self.frame = nil
 show(AWAKE, 0)
 self.Cheer()
+end)
 end
 window.scope:Connect(X.RunService.Heartbeat, function()
 local now = os.clock()
@@ -6580,10 +6549,11 @@ local part = 1 - (cheering - now) / CHEER
 show(HAPPY, still and 0 or math.abs(math.sin(part * math.pi * 2)) * 5)
 nextStep = now + 1 / 30
 elseif running then
-local beat = self.kind == "Ghost" and math.sin(now * 3) + 1 or math.abs(math.sin(now * 5)) * 2
-local low = self.kind == "Ghost" and math.floor(now * 3) % 2 == 1 or beat < 0.5
+local floats = FLOATS[self.kind]
+local beat = floats and math.sin(now * 3) + 1 or math.abs(math.sin(now * 5)) * 2
+local low = floats and math.floor(now * 3) % 2 == 1 or (not floats and beat < 0.5)
 show(not still and low and BREATH or AWAKE, still and 0 or beat)
-nextStep = now + (still and 0.4 or 1 / 15)
+nextStep = now + (still and 0.4 or 1 / 30)
 elseif now - awakeSince > TIRED then
 show(ASLEEP + (still and 0 or math.floor(now) % 2), 0)
 nextStep = now + 0.25
@@ -6960,7 +6930,7 @@ end
 end
 do
 local BASE = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/sounds/"
-local VERSION = 4
+local VERSION = 5
 local SOUNDS = {
 click = { 0.5, 0.03 },
 tick = { 0.35, 0.045 },
@@ -6971,16 +6941,17 @@ open = { 0.45, 0.2 },
 close = { 0.4, 0.2 },
 notice = { 0.35, 0.6 },
 }
-local function fetch(name)
+X.SOUND_SETS = { "Soft", "Crisp", "Glass" }
+local function fetch(set, name)
 if type(getcustomasset or getsynasset) ~= "function" or type(writefile) ~= "function" then
 return nil
 end
 local ok, asset = pcall(function()
 local folder = X.assetDir() .. "/sounds"
-local file = ("%s/%s-v%d.wav"):format(folder, name, VERSION)
+local file = ("%s/%s-%s-v%d.wav"):format(folder, set, name, VERSION)
 if not (isfile and isfile(file)) then
 X.makeFolders(folder)
-local bytes = game:HttpGet(BASE .. name .. ".wav")
+local bytes = game:HttpGet(BASE .. set .. "/" .. name .. ".wav")
 assert(type(bytes) == "string" and bytes:sub(1, 4) == "RIFF", "not a sound file")
 writefile(file, bytes)
 end
@@ -6989,18 +6960,39 @@ end)
 return ok and asset or nil
 end
 function X.sounds(window)
-local state = { enabled = true, volume = 0.5, objects = {}, last = {} }
+local state = { enabled = true, volume = 0.5, set = "Soft", objects = {}, last = {} }
 window.sounds = state
+local turn = 0
+function state.use(set)
+set = table.find(X.SOUND_SETS, set) and set or "Soft"
+state.set = set
+turn += 1
+local mine = turn
 task.spawn(function()
 for name in pairs(SOUNDS) do
-local asset = fetch(name)
-if asset and window.gui and window.gui.Parent then
+local asset = fetch(set:lower(), name)
+if mine ~= turn or not (window.gui and window.gui.Parent) then
+return
+end
+if asset then
+local sound = state.objects[name]
+if sound then
+sound.SoundId = asset
+else
 state.objects[name] =
 X.make("Sound", { Name = "Exorion_" .. name, SoundId = asset }, window.gui)
 end
 end
+end
+end)
+end
+task.defer(function()
+if turn == 0 then
+state.use("Soft")
+end
 end)
 window.scope:Add(function()
+turn += 1
 for _, sound in pairs(state.objects) do
 sound:Destroy()
 end
@@ -10057,7 +10049,9 @@ notify("Clipboard unavailable; the code was printed to the console.")
 print(text)
 end
 end
-local files = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
+local configCard = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
+local configPages = X.cardTabs(configCard, { "Saved", "Autoload", "Share" })
+local files, autoload, sharing = configPages.Pages[1], configPages.Pages[2], configPages.Pages[3]
 local typed, pasted = "", ""
 local nameBox = files:AddInput("ConfigName", {
 Title = "Config name",
@@ -10145,9 +10139,10 @@ notify("Deleted " .. name .. ".")
 end)
 end
 )
+status = files:AddParagraph({ Content = "loaded: none" })
 local starts
 pair(
-files,
+autoload,
 "Set autoload",
 function()
 configs.setAutoload(typed, starts.Value)
@@ -10160,9 +10155,8 @@ configs.setAutoload(nil)
 refresh()
 end
 )
-status = files:AddParagraph({ Content = "loaded: none" })
 local choice = configs.startup()
-files:AddDropdown("AutoloadMode", {
+autoload:AddDropdown("AutoloadMode", {
 Title = "Autoload mode",
 Values = { "Global", "Per account" },
 Default = choice.Mode,
@@ -10174,7 +10168,7 @@ refresh()
 end)()
 end,
 })
-starts = files:AddToggle("DefaultStarts", {
+starts = autoload:AddToggle("DefaultStarts", {
 Title = "Autoload starts features",
 Description = "Off: only preferences load",
 Default = choice.Start,
@@ -10188,7 +10182,7 @@ end)()
 end
 end,
 })
-files:AddToggle("LoadLast", {
+autoload:AddToggle("LoadLast", {
 Title = "Autoload last used",
 Description = "Used when no autoload config is set",
 Default = choice.LoadLast,
@@ -10202,7 +10196,7 @@ end)()
 end
 end,
 })
-local autosave = files:AddToggle("AutosaveConfig", {
+local autosave = autoload:AddToggle("AutosaveConfig", {
 Title = "Autosave loaded config",
 Default = false,
 Callback = function(value)
@@ -10210,16 +10204,15 @@ configs.autosave = value
 end,
 })
 autosave.Local = true
-button(files, "Refresh list", function()
+button(autoload, "Refresh list", function()
 refresh()
 end)
-files:AddDivider("share")
-button(files, "Copy code", function()
+button(sharing, "Copy code", function()
 local code, count = configs.code()
 assert(count > 0, "every setting is still at its default, there is nothing to share")
 share(code)
 end)
-files:AddInput("ConfigImport", {
+sharing:AddInput("ConfigImport", {
 Title = "Shared config",
 Label = false,
 Placeholder = "paste a config code...",
@@ -10228,7 +10221,7 @@ Callback = function(value)
 pasted = value
 end,
 })
-button(files, "Import code", function()
+button(sharing, "Import code", function()
 local code = pasted
 local shared = configs.readCode(code)
 confirm(
@@ -10252,7 +10245,7 @@ end
 end
 )
 end)
-button(files, "Reset all settings", function()
+button(sharing, "Reset all settings", function()
 local count = #window:ChangedSettings()
 assert(count > 0, "every setting is already at its default")
 confirm(
@@ -10266,7 +10259,10 @@ end)
 if not configs.persistent then
 files:AddParagraph({ Content = "No file access: configs last for this session only." })
 end
-local menu = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 1 })
+local menuCard = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 1 })
+local menuPages = X.cardTabs(menuCard, { "Window", "Overlays", "Sound & pet", "Privacy" })
+local menu, overlays = menuPages.Pages[1], menuPages.Pages[2]
+local fun, privacy = menuPages.Pages[3], menuPages.Pages[4]
 local function localOnly(control)
 control.Local = true
 return control
@@ -10287,8 +10283,16 @@ id,
 { Title = title, Default = default, Callback = apply, Description = description }
 )
 end
+localOnly(menu:AddKeybind("StopAllKey", {
+Title = "Stop all key",
+Description = "Switches every running feature off at once",
+Default = "None",
+Pressed = function()
+library:PauseAll()
+notify("Everything is stopped.")
+end,
+}))
 local effectsCard = tab:AddSection({ Title = "Effects", Icon = "image", Column = 2 })
-local privacy = tab:AddSection({ Title = "Privacy & performance", Icon = "shield", Column = 1 })
 localOnly(
 toggle(
 "AutoHide",
@@ -10301,8 +10305,8 @@ function() end,
 toggle("Watermark", "Watermark", false, function(value)
 effects.watermark = value
 effects.sample()
-end)
-menu:AddDropdown("WatermarkPosition", {
+end, nil, overlays)
+overlays:AddDropdown("WatermarkPosition", {
 Title = "Watermark position",
 Values = X.CORNERS,
 Default = "Top Right",
@@ -10313,7 +10317,7 @@ end,
 })
 toggle("MobileButton", "Mobile toggle button", true, function(value)
 window:SetMobileButton(value)
-end, "A round button that brings the hub back while it is hidden")
+end, "A round button that brings the hub back while it is hidden", overlays)
 toggle("CustomCursor", "Custom cursor", false, function(value)
 effects.cursor = value
 end, nil, effectsCard)
@@ -10438,7 +10442,7 @@ Values = X.FONT_NAMES,
 Default = "Roboto",
 Callback = X.setFont,
 })
-localOnly(menu:AddToggle("KeybindList", {
+localOnly(overlays:AddToggle("KeybindList", {
 Title = "Keybind list",
 Description = "A small list over the game of every bound key. Drag it by its title.",
 Default = false,
@@ -10446,14 +10450,14 @@ Callback = function(value)
 window.keyList:SetEnabled(value)
 end,
 }))
-menu:AddDropdown("ExorionPet", {
+fun:AddDropdown("ExorionPet", {
 Title = "Pet",
 Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
 Values = X.PETS,
 Default = table.find(X.PETS, options.Pet) and options.Pet or "None",
 Callback = window.pet.Set,
 })
-localOnly(menu:AddToggle("CommandBar", {
+localOnly(overlays:AddToggle("CommandBar", {
 Title = "Command bar",
 Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
 Default = true,
@@ -10461,15 +10465,15 @@ Callback = function(value)
 window.commands.enabled = value
 end,
 }))
-localOnly(menu:AddToggle("UISounds", {
+localOnly(fun:AddToggle("UISounds", {
 Title = "UI sounds",
-Description = "A soft click on buttons and switches, a tick on tabs and sliders.",
+Description = "Clicks on buttons and switches, ticks on tabs and sliders.",
 Default = true,
 Callback = function(value)
 window.sounds.enabled = value
 end,
 }))
-localOnly(menu:AddSlider("UISoundVolume", {
+localOnly(fun:AddSlider("UISoundVolume", {
 Title = "Sound volume",
 Min = 0,
 Max = 100,
@@ -10477,6 +10481,17 @@ Default = 50,
 Suffix = "%",
 Callback = function(value)
 window.sounds.volume = value / 100
+end,
+}))
+localOnly(fun:AddDropdown("ExorionSoundStyle", {
+Title = "Sound style",
+Values = X.SOUND_SETS,
+Default = "Soft",
+Callback = function(value)
+window.sounds.use(value)
+if window.ready then
+task.delay(0.4, X.playSound, window, "on")
+end
 end,
 }))
 menu:AddDropdown("TitleFont", {
@@ -10624,6 +10639,66 @@ end
 end)
 end
 end
+local STYLES = {
+Clean = {
+LiquidGlass = false,
+WindowGlow = false,
+CardGlow = false,
+AccentGradient = false,
+ExorionBorder = "None",
+ExorionCorners = "Soft",
+},
+Glass = {
+LiquidGlass = true,
+WindowGlow = true,
+CardGlow = false,
+AccentGradient = false,
+ExorionBorder = "Frost",
+ExorionCorners = "Round",
+},
+Neon = {
+LiquidGlass = false,
+WindowGlow = true,
+CardGlow = true,
+AccentGradient = true,
+ExorionBorder = "Alive",
+ExorionCorners = "Soft",
+},
+Sharp = {
+LiquidGlass = false,
+WindowGlow = false,
+CardGlow = false,
+AccentGradient = false,
+ExorionBorder = "None",
+ExorionCorners = "Sharp",
+},
+}
+looks:AddDropdown("ExorionStyle", {
+Title = "Style",
+Description = "Sets glass, glow, border and corners in one go. Change any of them after.",
+Values = { "Clean", "Glass", "Neon", "Sharp" },
+AllowNull = true,
+Save = false,
+Callback = function(name)
+local style = STYLES[name]
+if not style or not window.ready or configs.applying then
+return
+end
+local before = {}
+for id, value in pairs(style) do
+local option = library.Options[id]
+if option then
+before[id] = option.Value
+option:SetValue(value)
+end
+end
+window:OfferUndo("Style changed to " .. name .. ".", function()
+for id, value in pairs(before) do
+library.Options[id]:SetValue(value)
+end
+end)
+end,
+})
 preset = looks:AddDropdown("ThemeColor", {
 Title = "Active theme",
 Values = themeNames(),
@@ -10696,6 +10771,14 @@ Values = X.BORDERS,
 Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
 Callback = window.borders.Set,
 })
+looks:AddDropdown("ExorionCorners", {
+Title = "Corners",
+Values = X.CORNER_STYLES,
+Default = "Soft",
+Callback = function(value)
+X.setCorners(window.gui, value)
+end,
+})
 looks:AddToggle("WindowGlow", {
 Title = "Window glow",
 Default = false,
@@ -10753,19 +10836,6 @@ Default = 45,
 Suffix = "°",
 Callback = function(value)
 gradient("angle", value)
-end,
-})
-looks:AddToggle("Shimmer", {
-Title = "Shimmer",
-Description = "Moves the accent gradient",
-Callback = function(value)
-effects.shimmer = value
-end,
-})
-looks:AddToggle("WindowGradient", {
-Title = "Window gradient",
-Callback = function(value)
-gradient("windowGradient", value)
 end,
 })
 local titles = { DimText = "Dim text", Accent2 = "Accent 2" }
@@ -10843,31 +10913,6 @@ function()
 icon:SetValue("")
 end
 )
-backdrop:AddDivider("pattern")
-backdrop:AddDropdown("Pattern", {
-Title = "Pattern",
-Values = X.PATTERNS,
-Default = "None",
-Callback = function(value)
-effects.pattern = value
-effects.drawPattern()
-end,
-})
-local strength
-backdrop:AddSlider("PatternStrength", {
-Title = "Pattern strength",
-Min = 3,
-Max = 60,
-Default = 12,
-Suffix = "%",
-Callback = function(value)
-if value ~= strength then
-strength = value
-effects.patternStrength = value / 100
-effects.drawPattern()
-end
-end,
-})
 custom:AddDivider("your themes")
 local themeName, themeCode = "", ""
 local function snapshot()
@@ -10966,15 +11011,9 @@ end)
 X.showWhen("WatermarkPosition", "Watermark")
 X.showWhen("UISoundVolume", "UISounds")
 X.showWhen("ExorionIslandShows", "ExorionIsland")
-X.showWhen("GradientAngle", function()
-return Options.AccentGradient.Value or Options.WindowGradient.Value
-end)
-X.showWhen("Shimmer", "AccentGradient")
+X.showWhen("GradientAngle", "AccentGradient")
 X.showWhen("WallpaperDim", function()
 return Options.Wallpaper.Value ~= ""
-end)
-X.showWhen("PatternStrength", function()
-return Options.Pattern.Value ~= "None"
 end)
 for index = before + 1, #library.order do
 library.Options[library.order[index]].Interface = true
@@ -14007,7 +14046,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.20.0"
+Exorion.Version = "2.21.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

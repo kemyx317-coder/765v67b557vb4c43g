@@ -130,7 +130,6 @@ do
 	end
 	X.resolveImage = resolveImage
 
-	X.PATTERNS = { "None", "Dots", "Grid", "Diagonal" }
 	X.WEATHER = { "Off", "Snow", "Rain", "Petals", "Hearts", "Stars", "Leaves" }
 	X.CORNERS = { "Top Left", "Top Right", "Bottom Left", "Bottom Right" }
 
@@ -160,12 +159,8 @@ do
 		local GLASS = X.GLASS
 		local state = {
 			accentGradient = false,
-			windowGradient = false,
-			shimmer = false,
 			angle = 45,
 			wallpaperDim = 0.7,
-			pattern = "None",
-			patternStrength = 0.12,
 			dim = false,
 			weather = "Off",
 			weatherArea = "Inside UI",
@@ -491,7 +486,7 @@ do
 			end
 		end
 
-		-- ---- wallpaper, window gradient and pattern ----
+		-- ---- wallpaper ----
 		local decor = window.decor
 		local wallpaper = X.round(
 			X.make("ImageLabel", {
@@ -512,25 +507,6 @@ do
 			}, decor),
 			12
 		)
-		local tint = X.round(
-			X.make("Frame", {
-				Name = "WindowGradient",
-				Visible = false,
-				Size = UDim2.fromScale(1, 1),
-				ZIndex = 3,
-				Theme = { BackgroundColor3 = "Accent" },
-			}, decor),
-			12
-		)
-		local tintGradient = X.make("UIGradient", { Transparency = NumberSequence.new(0.82, 1) }, tint)
-		local pattern = X.make("Frame", {
-			Name = "Pattern",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			ClipsDescendants = true,
-			ZIndex = 4,
-		}, decor)
-
 		function state.setWallpaper(source)
 			local image, problem = resolveImage(source)
 			if not image then
@@ -545,42 +521,6 @@ do
 		function state.setWallpaperDim(value)
 			state.wallpaperDim = value
 			shade.BackgroundTransparency = 1 - value
-		end
-
-		function state.drawPattern()
-			pattern:ClearAllChildren()
-			if state.pattern == "None" then
-				return
-			end
-			local width, height = 1200, 800
-			local function mark(properties)
-				properties.BackgroundTransparency = 1 - state.patternStrength
-				properties.Theme = { BackgroundColor3 = "Accent" }
-				return X.make("Frame", properties, pattern)
-			end
-			if state.pattern == "Dots" then
-				for x = 20, width, 40 do
-					for y = 20, height, 40 do
-						mark({ Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(2, 2) })
-					end
-				end
-			elseif state.pattern == "Grid" then
-				for x = 32, width, 32 do
-					mark({ Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 1, 1, 0) })
-				end
-				for y = 32, height, 32 do
-					mark({ Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1) })
-				end
-			else
-				for x = -height, width, 34 do
-					mark({
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromOffset(x + height / 2, height / 2),
-						Size = UDim2.fromOffset(1, height * 1.5),
-						Rotation = 45,
-					})
-				end
-			end
 		end
 
 		-- ---- accent gradient ----
@@ -605,8 +545,6 @@ do
 			for _, entry in ipairs(fills) do
 				paintFill(entry)
 			end
-			tint.Visible = state.windowGradient
-			tintGradient.Rotation = state.angle
 		end
 		scope:Add(X.paint(state.refreshGradients))
 
@@ -948,12 +886,6 @@ do
 			local weathered = window.visible
 				or (state.weatherMinimized and state.weatherArea == "Whole screen")
 			outside.Visible = weathered
-			if state.shimmer and state.accentGradient and window.visible then
-				local offset = Vector2.new((os.clock() * 0.6) % 2 - 1, 0)
-				for _, entry in ipairs(fills) do
-					entry.gradient.Offset = offset
-				end
-			end
 			if #particles > 0 then
 				if weathered then
 					local clock = os.clock()

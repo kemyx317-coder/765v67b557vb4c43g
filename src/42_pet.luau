@@ -2,12 +2,17 @@
 -- hidden (Settings > Menu > Pet, off by default). It sleeps while nothing runs, moves while a
 -- feature does, and jumps for joy when one is switched on, when it is clicked, and at good news
 -- (window:Notify({ ..., Good = true }) or window.pet.Cheer()).
--- Two images from one small sheet that travels inside the script (X.petSheet, build.ps1): the
+-- Two images from one sheet (assets/pets-v2.png, drawn by tools/render_pets.py), downloaded once: the
 -- body takes the theme's colour, the details keep theirs.
 do
-	local ROWS = { Slime = 0, Ghost = 1 }
-	X.PETS = { "None", "Slime", "Ghost" }
-	local FRAME = 16
+	local ROWS = { Slime = 0, Ghost = 1, Cat = 2, Orbit = 3 }
+	X.PETS = { "None", "Cat", "Slime", "Ghost", "Orbit" }
+	local FRAME = 96
+	local STEP = 16 -- a jump is measured in sixteenths of the pet's height
+	local ON_MENU, BY_ISLAND = 56, 40 -- size in pixels
+	local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v2.png"
+	-- the floating ones bob instead of hopping
+	local FLOATS = { Ghost = true, Orbit = true }
 	local AWAKE, BREATH, BLINK, ASLEEP, HAPPY = 0, 1, 2, 3, 5
 	local CHEER = 1.3 -- seconds
 	local TIRED = 8 -- seconds without anything to do before it falls asleep
@@ -25,19 +30,24 @@ do
 	end
 
 	local asset
-	-- nil when the executor cannot load local files: then there is no pet
+	-- nil when the executor cannot load local files or the download failed: then there is no pet
 	local function sheet()
-		if asset == nil then
+		if not asset then
 			local ok, result = pcall(function()
 				local folder = X.assetDir()
-				local path = folder .. "/pets-v1.png"
-				X.makeFolders(folder)
-				writefile(path, X.logo.decode(X.petSheet))
+				local path = folder .. "/pets-v2.png"
+				if not (isfile and isfile(path)) then
+					X.makeFolders(folder)
+					-- selene: allow(incorrect_standard_library_use)
+					local bytes = game:HttpGet(SHEET)
+					assert(type(bytes) == "string" and bytes:sub(2, 4) == "PNG", "not a picture")
+					writefile(path, bytes)
+				end
 				return X.registerAsset(path)
 			end)
-			asset = ok and type(result) == "string" and result or false
+			asset = ok and type(result) == "string" and result or nil
 		end
-		return asset or nil
+		return asset
 	end
 
 	function X.pet(library, window)
@@ -68,24 +78,23 @@ do
 				body.ImageRectOffset = Vector2.new(frame * FRAME, row)
 				details.ImageRectOffset = Vector2.new(frame * FRAME, row + FRAME)
 			end
-			-- whole art pixels, so it moves like the rest of its drawing
-			art.Position = UDim2.fromScale(0, -math.floor(lift + 0.5) / FRAME)
+			art.Position = UDim2.fromScale(0, -lift / STEP)
 		end
 
 		-- on the menu's edge, or beside the island
 		local function place()
 			local holder = window.island and window.island.holder
 			if window.visible then
-				local size = 48
+				local size = ON_MENU
 				button.Parent = window.root
 				button.AnchorPoint = Vector2.new(1, 1)
 				button.Size = UDim2.fromOffset(size, size)
-				-- one art pixel of its outline rests on the edge
+				-- the drawing's floor rests on the edge
 				button.Position = UDim2.new(1, -26, 0, 3)
 				local top = window.root.AbsolutePosition.Y - window.noticeLayer.AbsolutePosition.Y
 				button.Visible = top >= size * window.scale * 0.8
 			elseif holder and holder.Visible then
-				local size = 32
+				local size = BY_ISLAND
 				local at = holder.AbsolutePosition - window.noticeLayer.AbsolutePosition
 				local x = at.X + holder.AbsoluteSize.X + 6
 				if x + size > window:Viewport().X then
@@ -110,7 +119,6 @@ do
 					Name = name,
 					Image = sheet(),
 					ImageRectSize = Vector2.new(FRAME, FRAME),
-					ResampleMode = Enum.ResamplerMode.Pixelated,
 					Size = UDim2.fromScale(1, 1),
 					ZIndex = zindex,
 				}, art)
@@ -133,20 +141,27 @@ do
 				return
 			end
 			self.kind, self.frame = kind, nil
-			if kind == "None" or not sheet() then
+			if kind == "None" then
 				if button then
 					button:Destroy()
 					button = nil
 				end
 				return
 			end
-			if not button then
-				build()
-			end
-			paint()
-			place()
-			show(AWAKE, 0)
-			self.Cheer()
+			-- the first use downloads the sheet, so this may finish a moment later
+			task.spawn(function()
+				if not sheet() or self.kind ~= kind or not (window.gui and window.gui.Parent) then
+					return
+				end
+				if not button then
+					build()
+				end
+				paint()
+				place()
+				self.frame = nil
+				show(AWAKE, 0)
+				self.Cheer()
+			end)
 		end
 
 		window.scope:Connect(X.RunService.Heartbeat, function()
@@ -175,11 +190,12 @@ do
 				show(HAPPY, still and 0 or math.abs(math.sin(part * math.pi * 2)) * 5)
 				nextStep = now + 1 / 30
 			elseif running then
-				-- the slime hops along, the ghost floats
-				local beat = self.kind == "Ghost" and math.sin(now * 3) + 1 or math.abs(math.sin(now * 5)) * 2
-				local low = self.kind == "Ghost" and math.floor(now * 3) % 2 == 1 or beat < 0.5
+				-- some hop along, others float
+				local floats = FLOATS[self.kind]
+				local beat = floats and math.sin(now * 3) + 1 or math.abs(math.sin(now * 5)) * 2
+				local low = floats and math.floor(now * 3) % 2 == 1 or (not floats and beat < 0.5)
 				show(not still and low and BREATH or AWAKE, still and 0 or beat)
-				nextStep = now + (still and 0.4 or 1 / 15)
+				nextStep = now + (still and 0.4 or 1 / 30)
 			elseif now - awakeSince > TIRED then
 				show(ASLEEP + (still and 0 or math.floor(now) % 2), 0)
 				nextStep = now + 0.25

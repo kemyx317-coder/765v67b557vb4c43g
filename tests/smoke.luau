@@ -220,9 +220,9 @@ local game = new("DataModel", "game", { GameId = 1, PlaceId = 2, JobId = "job" }
 game._props.GetService = function(_, name)
 	return service(name)
 end
--- offline, except for the theme logos
+-- offline, except for the theme logos and the pet sheet
 game._props.HttpGet = function(_, address)
-	assert(address:find("/assets/aperture/%w+%.png$"), "offline")
+	assert(address:find("/assets/aperture/%w+%.png$") or address:find("/assets/pets%-v2%.png$"), "offline")
 	return "\137PNG\r\n\26\n"
 end
 local players = service("Players")
@@ -645,14 +645,12 @@ do
 	end
 	for _, case in ipairs({
 		{ "Weather", "Off", "Snow", { "WeatherArea", "WeatherAmount", "WeatherSize" } },
-		{ "Pattern", "None", "Dots", { "PatternStrength" } },
-		{ "AccentGradient", false, true, { "Shimmer", "GradientAngle" } },
+		{ "AccentGradient", false, true, { "GradientAngle" } },
 		{ "Watermark", false, true, { "WatermarkPosition" } },
 		{ "UISounds", false, true, { "UISoundVolume" } },
 		{ "LiquidGlass", false, true, { "LiquidGlassBlur", "LiquidGlassBlurStrength" } },
 	}) do
-		local was, wasWindow = value(case[1]), value("WindowGradient")
-		set("WindowGradient", false)
+		local was = value(case[1])
 		set(case[1], case[2])
 		for _, id in ipairs(case[4]) do
 			check(not shown(id), id .. " shows while it does nothing")
@@ -662,7 +660,6 @@ do
 			check(shown(id), id .. " stayed hidden")
 		end
 		set(case[1], was)
-		set("WindowGradient", wasWindow)
 	end
 	-- one bad reading does not stop the fps and ping for good
 	do
@@ -1487,11 +1484,7 @@ do
 	set("WeatherArea", "Inside UI")
 	set("Weather", "Off")
 end
-for _, pattern in ipairs({ "Dots", "Grid", "Diagonal", "None" }) do
-	set("Pattern", pattern)
-end
 set("AccentGradient", true)
-set("Shimmer", true)
 set("CustomCursor", true)
 set("DimBackground", true)
 service("RunService").RenderStepped:Fire(0.03)

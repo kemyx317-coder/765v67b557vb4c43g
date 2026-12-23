@@ -4,7 +4,7 @@
 
 Exorion, Mint, Mono, Blue, Blush, Crimson, Ember, Forest, Lavender, Ocean, Amethyst, Emerald, Black and White. **Exorion** is the default: the house theme, near-black with a faint blue tint and the logo's blues as the accents.
 
-Users can **try** a theme and then apply or cancel it, edit every color, add gradients, wallpapers and patterns, and create, share or import their own themes.
+Users can **try** a theme and then apply or cancel it, edit every color, add an accent gradient or a wallpaper, and create, share or import their own themes. **Style** (Clean, Glass, Neon, Sharp) sets glass, glow, border and corners in one pick, and **Corners** changes the rounding on its own.
 
 **Element glow** (off by default) adds a soft accent glow behind switched-on toggles and slider fills and knobs (never on cards, tabs, buttons or fields). **Window glow** lights the window's outline.
 
@@ -12,7 +12,7 @@ Users can **try** a theme and then apply or cancel it, edit every color, add gra
 
 ## Pet
 
-**Settings > Menu > Pet** puts a **Slime** (in the theme's colour) or a **Ghost** on the top edge of the menu; while the menu is hidden it sits beside the island. It sleeps while nothing runs, moves while a feature does, and cheers when a feature starts or when you click it.
+**Settings > Menu > Sound & pet** puts a **Cat**, **Slime**, **Orbit** (in the theme's colour) or **Ghost** on the top edge of the menu; while the menu is hidden it sits beside the island. It sleeps while nothing runs, moves while a feature does, and cheers when a feature starts or when you click it. The same page picks the UI **sound style**: Soft, Crisp or Glass.
 
 Make it cheer at good news with `window:Notify({ Title = "Rare fruit", Content = name, Good = true })`, or `window.pet.Cheer()`. `CreateWindow({ Pet = "Slime" })` picks one for new users.
 

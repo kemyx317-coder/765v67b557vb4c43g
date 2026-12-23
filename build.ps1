@@ -13,8 +13,7 @@ $sources = Get-ChildItem "$d\src\*.luau" | Sort-Object Name
 $body = ($sources | ForEach-Object { "-- ==== $($_.Name) ====`n" + (read $_.FullName) }) -join "`n"
 # only the default theme's logo travels in the script; the others are downloaded when their theme is used
 $logo = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\assets\aperture\Exorion.png"))
-$pets = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\assets\pets.png"))
-$body = "X.defaultLogo = `"$logo`"`nX.petSheet = `"$pets`"`n" + $body
+$body = "X.defaultLogo = `"$logo`"`n" + $body
 if ($body -match '\[=*\[') { throw 'long strings and long comments would break the compact build' }
 # what panels download: the same code without indentation, blank lines and whole-line comments
 function compact($text) {
