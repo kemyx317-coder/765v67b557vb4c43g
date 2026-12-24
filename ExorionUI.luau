@@ -10128,9 +10128,7 @@ notify("Clipboard unavailable; the code was printed to the console.")
 print(text)
 end
 end
-local configCard = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
-local configPages = X.cardTabs(configCard, { "Saved", "Autoload", "Share" })
-local files, autoload, sharing = configPages.Pages[1], configPages.Pages[2], configPages.Pages[3]
+local files = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
 local typed, pasted = "", ""
 local nameBox = files:AddInput("ConfigName", {
 Title = "Config name",
@@ -10162,7 +10160,7 @@ nameBox:SetValue(selection)
 end
 local choice = configs.startup()
 status:SetValue(
-("loaded: %s  |  autoload: %s%s"):format(
+("loaded: %s  |  files: %s%s"):format(
 configs.loaded or "none",
 choice.Config
 or (choice.LoadLast and ("last used (" .. (choice.Last or "none") .. ")") or "none"),
@@ -10218,10 +10216,9 @@ notify("Deleted " .. name .. ".")
 end)
 end
 )
-status = files:AddParagraph({ Content = "loaded: none" })
 local starts
 pair(
-autoload,
+files,
 "Set autoload",
 function()
 configs.setAutoload(typed, starts.Value)
@@ -10234,8 +10231,9 @@ configs.setAutoload(nil)
 refresh()
 end
 )
+status = files:AddParagraph({ Content = "loaded: none" })
 local choice = configs.startup()
-autoload:AddDropdown("AutoloadMode", {
+files:AddDropdown("AutoloadMode", {
 Title = "Autoload mode",
 Values = { "Global", "Per account" },
 Default = choice.Mode,
@@ -10247,7 +10245,7 @@ refresh()
 end)()
 end,
 })
-starts = autoload:AddToggle("DefaultStarts", {
+starts = files:AddToggle("DefaultStarts", {
 Title = "Autoload starts features",
 Description = "Off: only preferences load",
 Default = choice.Start,
@@ -10261,7 +10259,7 @@ end)()
 end
 end,
 })
-autoload:AddToggle("LoadLast", {
+files:AddToggle("LoadLast", {
 Title = "Autoload last used",
 Description = "Used when no autoload config is set",
 Default = choice.LoadLast,
@@ -10275,7 +10273,7 @@ end)()
 end
 end,
 })
-local autosave = autoload:AddToggle("AutosaveConfig", {
+local autosave = files:AddToggle("AutosaveConfig", {
 Title = "Autosave loaded config",
 Default = false,
 Callback = function(value)
@@ -10283,15 +10281,16 @@ configs.autosave = value
 end,
 })
 autosave.Local = true
-button(autoload, "Refresh list", function()
+button(files, "Refresh list", function()
 refresh()
 end)
-button(sharing, "Copy code", function()
+files:AddDivider("share")
+button(files, "Copy code", function()
 local code, count = configs.code()
 assert(count > 0, "every setting is still at its default, there is nothing to share")
 share(code)
 end)
-sharing:AddInput("ConfigImport", {
+files:AddInput("ConfigImport", {
 Title = "Shared config",
 Label = false,
 Placeholder = "paste a config code...",
@@ -10300,7 +10299,7 @@ Callback = function(value)
 pasted = value
 end,
 })
-button(sharing, "Import code", function()
+button(files, "Import code", function()
 local code = pasted
 local shared = configs.readCode(code)
 confirm(
@@ -10324,7 +10323,7 @@ end
 end
 )
 end)
-button(sharing, "Reset all settings", function()
+button(files, "Reset all settings", function()
 local count = #window:ChangedSettings()
 assert(count > 0, "every setting is already at its default")
 confirm(
@@ -14136,7 +14135,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.22.1"
+Exorion.Version = "2.22.2"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

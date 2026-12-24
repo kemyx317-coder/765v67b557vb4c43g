@@ -45,9 +45,8 @@ do
 		end
 
 		-- ============ Configs ============
-		local configCard = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
-		local configPages = X.cardTabs(configCard, { "Saved", "Autoload", "Share" })
-		local files, autoload, sharing = configPages.Pages[1], configPages.Pages[2], configPages.Pages[3]
+		-- everything in one card, on purpose: people want to see all of it at once
+		local files = tab:AddSection({ Title = "Configs", Icon = "folder", Column = 1 })
 		local typed, pasted = "", ""
 		local nameBox = files:AddInput("ConfigName", {
 			Title = "Config name",
@@ -79,7 +78,7 @@ do
 			end
 			local choice = configs.startup()
 			status:SetValue(
-				("loaded: %s  |  autoload: %s%s"):format(
+				("loaded: %s  |  files: %s%s"):format(
 					configs.loaded or "none",
 					choice.Config
 						or (choice.LoadLast and ("last used (" .. (choice.Last or "none") .. ")") or "none"),
@@ -135,10 +134,9 @@ do
 				end)
 			end
 		)
-		status = files:AddParagraph({ Content = "loaded: none" })
 		local starts
 		pair(
-			autoload,
+			files,
 			"Set autoload",
 			function()
 				configs.setAutoload(typed, starts.Value)
@@ -151,8 +149,10 @@ do
 				refresh()
 			end
 		)
+		status = files:AddParagraph({ Content = "loaded: none" })
+
 		local choice = configs.startup()
-		autoload:AddDropdown("AutoloadMode", {
+		files:AddDropdown("AutoloadMode", {
 			Title = "Autoload mode",
 			Values = { "Global", "Per account" },
 			Default = choice.Mode,
@@ -164,7 +164,7 @@ do
 				end)()
 			end,
 		})
-		starts = autoload:AddToggle("DefaultStarts", {
+		starts = files:AddToggle("DefaultStarts", {
 			Title = "Autoload starts features",
 			Description = "Off: only preferences load",
 			Default = choice.Start,
@@ -178,7 +178,7 @@ do
 				end
 			end,
 		})
-		autoload:AddToggle("LoadLast", {
+		files:AddToggle("LoadLast", {
 			Title = "Autoload last used",
 			Description = "Used when no autoload config is set",
 			Default = choice.LoadLast,
@@ -192,7 +192,7 @@ do
 				end
 			end,
 		})
-		local autosave = autoload:AddToggle("AutosaveConfig", {
+		local autosave = files:AddToggle("AutosaveConfig", {
 			Title = "Autosave loaded config",
 			Default = false,
 			Callback = function(value)
@@ -200,15 +200,16 @@ do
 			end,
 		})
 		autosave.Local = true
-		button(autoload, "Refresh list", function()
+		button(files, "Refresh list", function()
 			refresh()
 		end)
-		button(sharing, "Copy code", function()
+		files:AddDivider("share")
+		button(files, "Copy code", function()
 			local code, count = configs.code()
 			assert(count > 0, "every setting is still at its default, there is nothing to share")
 			share(code)
 		end)
-		sharing:AddInput("ConfigImport", {
+		files:AddInput("ConfigImport", {
 			Title = "Shared config",
 			Label = false,
 			Placeholder = "paste a config code...",
@@ -217,7 +218,7 @@ do
 				pasted = value
 			end,
 		})
-		button(sharing, "Import code", function()
+		button(files, "Import code", function()
 			local code = pasted
 			local shared = configs.readCode(code)
 			confirm(
@@ -241,7 +242,7 @@ do
 				end
 			)
 		end)
-		button(sharing, "Reset all settings", function()
+		button(files, "Reset all settings", function()
 			local count = #window:ChangedSettings()
 			assert(count > 0, "every setting is already at its default")
 			confirm(
