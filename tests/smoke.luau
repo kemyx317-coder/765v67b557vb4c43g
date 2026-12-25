@@ -693,7 +693,6 @@ do
 	window:SetIcon(nil)
 	checkLogo("Blue")
 	for _, preset in ipairs({
-		"Exorion",
 		"Mint",
 		"Mono",
 		"Blue",
@@ -1204,7 +1203,7 @@ do
 		end
 		local scene = roblox.Color3.new(0.45, 0.45, 0.45)
 		local themeWas = value("ThemeColor")
-		for _, name in ipairs({ "Exorion", "Blue", "Mint", "Crimson", "Lavender", "Black" }) do
+		for _, name in ipairs({ "Mono", "Blue", "Mint", "Crimson", "Lavender", "Black" }) do
 			set("ThemeColor", name)
 			local grey = library:GetPalette().DimText
 			local page = over(window.surface, scene)

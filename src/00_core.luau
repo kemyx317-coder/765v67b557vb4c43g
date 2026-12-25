@@ -103,20 +103,6 @@ do
 	end
 	--                  Background Panel     Element   Hover     Outline   Accent    Accent2   Text      DimText   Risky
 	X.PRESETS = {
-		-- the house theme: near-black with a faint blue tint, the logo's bright blue as the
-		-- accent fading into its deep blue
-		Exorion = theme({
-			"080B10",
-			"0D1219",
-			"151C26",
-			"1E2734",
-			"293544",
-			"4C9BF0",
-			"1F5F99",
-			"EAF0F8",
-			"8592A6",
-			"FF6450",
-		}),
 		Mint = theme({
 			"090D0C",
 			"0F1413",
@@ -275,7 +261,6 @@ do
 		}),
 	}
 	X.PRESET_NAMES = {
-		"Exorion",
 		"Mint",
 		"Mono",
 		"Blue",
@@ -292,7 +277,7 @@ do
 	}
 
 	-- the look a panel starts with until the user picks another theme
-	X.DEFAULT_THEME = "Exorion"
+	X.DEFAULT_THEME = "Mono"
 	X.colors = table.clone(X.PRESETS[X.DEFAULT_THEME])
 	X.logoTheme = X.DEFAULT_THEME
 	local bound = {} -- instance -> { property -> slot }

@@ -50,7 +50,7 @@ Press **Right Alt** to open the menu. Shipping a panel to other people? Use the 
 | **Saves itself** | Named configs, autoload, and short codes to share a setup with a friend. |
 | **Short, calm cards** | Settings hide until they matter, changed ones get a dot, and any reset can be undone. |
 | **Borders and pets** | Three edge styles, and a small robot that shows whether something is running. |
-| **Themes** | 14 presets, custom colours, wallpapers and Liquid Glass. |
+| **Themes** | 13 presets, custom colours, wallpapers and Liquid Glass. |
 | **Quick bar** | Buttons over the game for phones: tap to switch, hold to aim. |
 | **Works anywhere** | Phone-sized controls, search, streamer mode and a performance saver. |
 

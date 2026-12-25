@@ -2,7 +2,7 @@
 
 ## Presets
 
-Exorion, Mint, Mono, Blue, Blush, Crimson, Ember, Forest, Lavender, Ocean, Amethyst, Emerald, Black and White. **Exorion** is the default: the house theme, near-black with a faint blue tint and the logo's blues as the accents.
+Mono, Mint, Blue, Blush, Crimson, Ember, Forest, Lavender, Ocean, Amethyst, Emerald, Black and White. **Mono** is the default: black and grey with a white accent. The former Exorion theme is gone; whoever had it saved gets Mono.
 
 Users can **try** a theme and then apply or cancel it, edit every color, add an accent gradient or a wallpaper, and create, share or import their own themes. **Style** (Clean, Glass, Neon, Sharp) sets glass, glow, border and corners in one pick, and **Corners** changes the rounding on its own.
 
@@ -18,7 +18,7 @@ Make it cheer at good news with `window:Notify({ Title = "Rare fruit", Content =
 
 Turn on **Liquid Glass** in **Settings → Theme → Glass** for frosted, see-through surfaces in the theme's own colours with a soft lit edge. It works with every preset, and **Card opacity** and **Window opacity** make it clearer. **Glass blur** (on by default) blurs the game view while the window is open, as much as **Blur strength** says; turn it off to keep the game sharp. Performance saver switches the blur off. Turning it off restores the normal surface look and your saved opacity settings.
 
-The built-in Aperture logo switches with the active preset. The 14 transparent PNGs are in `assets/aperture/`. Only the Exorion one travels inside the library; the others are downloaded once, when their theme is first used. Every window shows the theme's logo unless you pass a fixed `Logo` to `CreateWindow`. If local logo assets are unavailable, the existing letter or UI glyph is shown. To regenerate the PNGs after editing the preset colors, run `python tools/render_aperture.py` with Pillow installed.
+The built-in Aperture logo switches with the active preset. The 13 transparent PNGs are in `assets/aperture/`. Only the Mono one travels inside the library; the others are downloaded once, when their theme is first used. Every window shows the theme's logo unless you pass a fixed `Logo` to `CreateWindow`. If local logo assets are unavailable, the existing letter or UI glyph is shown. To regenerate the PNGs after editing the preset colors, run `python tools/render_aperture.py` with Pillow installed.
 
 Set a first-run theme from your panel:
 

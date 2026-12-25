@@ -326,6 +326,34 @@ local again2 = moved()
 assert(not files["TestHub/Moved/configs/keep.json"], "a deleted config was copied again")
 again2:Destroy()
 
+-- the Exorion theme is gone: whoever saved it gets Mono with Mono's colours, a colour of their own stays
+local prefsFile = "TestHub/Moved/library.json"
+local function reopened(changes)
+	local document = HttpService:JSONDecode(files[prefsFile])
+	document.prefs = document.prefs or {}
+	for key, value in pairs(changes) do
+		document.prefs[key] = value
+	end
+	files[prefsFile] = encode(document)
+	local opened = moved()
+	local result = { theme = opened.Options.ThemeColor.Value }
+	for _, slot in ipairs({ "Background", "Accent", "Text" }) do
+		result[slot] = opened:GetPalette()[slot]:ToHex():lower()
+	end
+	assert(#opened.Errors == 0, "errors: " .. tostring(opened.Errors[1] and opened.Errors[1].message))
+	opened:Destroy()
+	return result
+end
+local old = { ThemeColor = "Exorion", Color_Background = "#080b10", Color_Accent = "#4C9BF0", Color_Text = "#eaf0f8" }
+local look = reopened(old)
+assert(look.theme == "Mono", "a saved Exorion theme became " .. tostring(look.theme))
+assert(look.Background == "0b0b0c" and look.Accent == "ededed" and look.Text == "efefef", "blue is left over: " .. look.Accent)
+old.Color_Accent = "#f012ab"
+look = reopened(old)
+assert(look.Accent == "f012ab" and look.Background == "0b0b0c", "a colour picked by hand was lost")
+look = reopened({ ThemeColor = "Blue", Color_Background = "#080b10", Color_Accent = "#4c9bf0" })
+assert(look.theme == "Blue" and look.Background == "080b10", "another theme was touched")
+
 -- a start that fails must not leave anything on screen
 local holder = Instance.new("Folder")
 local broken = build()

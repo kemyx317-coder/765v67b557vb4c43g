@@ -95,7 +95,7 @@ end
 local home = window.HomeTab
 assert(home and #home.sections == 4, "Home should have welcome, status, server and tip")
 assert(window.HomeBanner == nil, "Home should omit the game banner by default")
-assert(library.Options.ThemeColor.Value == "Exorion", "a fresh panel does not start on the Exorion theme")
+assert(library.Options.ThemeColor.Value == "Mono", "a fresh panel does not start on the Mono theme")
 -- the Discord banner: across the top of Home, above both columns, drawn in a handful of labels
 do
 	local hero = window.DiscordBanner

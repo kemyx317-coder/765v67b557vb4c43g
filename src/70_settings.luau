@@ -592,6 +592,31 @@ do
 		local function resolveThemeName(name)
 			return name == "Light" and "White" or name
 		end
+		-- The Exorion theme is gone. Whoever saved it gets the default theme, and so does each of its
+		-- colours: they were saved one by one. A colour picked by hand stays.
+		local RETIRED = {
+			Background = "080b10",
+			Panel = "0d1219",
+			Element = "151c26",
+			Hover = "1e2734",
+			Outline = "293544",
+			Accent = "4c9bf0",
+			Accent2 = "1f5f99",
+			Text = "eaf0f8",
+			DimText = "8592a6",
+			Risky = "ff6450",
+		}
+		local hadRetired = false
+		local function upgradeTheme(name)
+			hadRetired = name == "Exorion" and configs.themes[name] == nil
+			return hadRetired and X.DEFAULT_THEME or name
+		end
+		local function upgradeColour(slot, value)
+			if hadRetired and tostring(value):lower():gsub("#", "") == RETIRED[slot] then
+				return "#" .. X.PRESETS[X.DEFAULT_THEME][slot]:ToHex()
+			end
+			return value
+		end
 		local function presetColours(name)
 			name = resolveThemeName(name)
 			if X.PRESETS[name] then
@@ -731,6 +756,7 @@ do
 			Searchable = true,
 			Callback = pickTheme,
 		})
+		preset.Upgrade = upgradeTheme
 		local swatches = looks:AddPanel(24)
 		X.list(swatches, 4, { FillDirection = Enum.FillDirection.Horizontal })
 		for _, slot in ipairs({ "Background", "Panel", "Element", "Accent", "Accent2", "Text" }) do
@@ -875,6 +901,9 @@ do
 					end
 				end,
 			})
+			pickers[slot].Upgrade = function(value)
+				return upgradeColour(slot, value)
+			end
 		end
 		applyPreset(initial)
 

@@ -255,7 +255,7 @@ end
 
 -- ---- logos: the default one at once, others when their theme is used ----
 do
-	assert(window.brandImage.Image:find("aperture-Exorion", 1, true), "no default logo")
+	assert(window.brandImage.Image:find("aperture-Mono", 1, true), "no default logo")
 	library.Options.ThemeColor:SetValue("Mint")
 	assert(window.brandImage.Image:find("aperture-Mint", 1, true), "the theme's logo did not arrive")
 end
