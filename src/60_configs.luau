@@ -761,7 +761,9 @@ do
 			if not document then
 				return
 			end
-			window.dashboard:SetLayout(document.dashboardLayout, true)
+			-- only the size: order, hidden cards and island stats could be changed in Settings before 2.25
+			local layout = document.dashboardLayout
+			window.dashboard:SetLayout({ size = type(layout) == "table" and layout.size or nil }, true)
 			if window.keyList then
 				window.keyList:SetPosition(document.keyList)
 			end

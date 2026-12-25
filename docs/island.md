@@ -14,7 +14,7 @@ Nothing to set up: it reads your `Action = true` toggles and the [dashboard](das
 
 ```lua
 window.island:SetOpen(true)
-window.island:SetEnabled(false) -- users have this switch in Settings → Dashboard
+window.island:SetEnabled(false) -- users have this switch in Settings → Menu → Overlays
 ```
 
 ## Your own rejoin and server hop
@@ -30,4 +30,4 @@ Without these, rejoin uses `TeleportService` and server hop picks another public
 
 ## Choosing the boxes
 
-Settings -> Dashboard -> **Island shows** picks the live numbers in the open island: FPS, Ping, Players, Server age, Features on, Memory and Session time (three to a row; none hides them). The default is FPS, Ping and Players. `window.island:SetTiles({ "FPS", "Memory" })` does the same from a script.
+`window.island:SetTiles({ "FPS", "Memory" })` picks the live numbers in the open island from a script: FPS, Ping, Players, Server age, Features on, Memory and Session time (three to a row; an empty list hides them). The default is FPS, Ping and Players. The player only switches the island on or off, under **Settings → Menu → Overlays → Show island**.

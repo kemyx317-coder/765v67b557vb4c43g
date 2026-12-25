@@ -117,7 +117,7 @@ local function priorityButton(win, title)
 	end
 	error("Missing priority button: " .. title)
 end
-assert(window.SettingsTab and #window.SettingsTab.sections == 7, "full Settings tab missing")
+assert(window.SettingsTab and #window.SettingsTab.sections == 6, "full Settings tab missing")
 assert(table.concat(seen.order, ",") == "craft,gather,deliver", "default priority was not sent to host")
 local taskPicker = options.ExorionTaskPriority
 taskPicker:SetValue("gather")
@@ -286,7 +286,7 @@ updatedWindow:RestoreTaskPriority("gather")
 assert(table.concat(seen.order, ",") == "gather,craft,deliver", "2.5.4 first choice did not migrate")
 local restored = updatedWindow.dashboard:GetLayout()
 assert(restored.size.width == 399 and restored.size.height == 201, "dashboard size lost on reopen")
-assert(restored.order[2] == "stats:main" and restored.hidden[1] == "stats:main" and restored.hud and #restored.hud == 0, "dashboard preferences lost on reopen")
+assert(#restored.order == 0 and #restored.hidden == 0 and not restored.hud, "an old custom dashboard is stuck")
 assert(again.Options.Amount.Value == 10, "a host value was restored from interface preferences")
 assert(#again.Errors == 0, "errors: " .. tostring(again.Errors[1] and again.Errors[1].message))
 again:Destroy()

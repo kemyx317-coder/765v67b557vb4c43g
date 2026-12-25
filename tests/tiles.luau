@@ -34,8 +34,16 @@ local window = library:CreateWindow({ Title = "Island Panel", Folder = "IslandPa
 window:AddTab({ Title = "Main", Group = "Main" }):AddSection("Farm"):AddToggle("Run", { Title = "Run", Default = true })
 window:Start()
 
-local pick = library.Options.ExorionIslandShows
-assert(pick and pick.Multi, "the island picker is missing")
+for _, id in ipairs({ "ExorionIslandShows", "ExorionDashboardIdle", "ExorionDashboardCard", "ExorionDashboardHud1" }) do
+	assert(not library.Options[id], "this setting is back: " .. id)
+end
+assert(library.Options.FarmDashboard.Value and library.Options.ExorionIsland.Value, "the two switches are missing")
+-- a panel picks the boxes from its script
+local pick = {
+	SetValue = function(_, names)
+		window.island:SetTiles(names)
+	end,
+}
 local function find(name)
 	for _, object in ipairs(window.gui:GetDescendants()) do
 		if object.Name == name then

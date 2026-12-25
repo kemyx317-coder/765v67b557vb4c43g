@@ -993,9 +993,6 @@ do
 			if fingerprint ~= catalogSignature then
 				catalog, statChoices, defaultHud, catalogSignature =
 					available, readings, defaults, fingerprint
-				if self.onCatalogChanged then
-					self.onCatalogChanged()
-				end
 			end
 		end
 		-- opens and closes as one piece: the contents travel with the box
@@ -1190,7 +1187,7 @@ do
 			end
 			if #entries > 0 and not anyVisible then
 				idleTitle.Text = "All cards are hidden"
-				idleNote.Text = "Go to Settings → Dashboard to show cards or reset the layout."
+				idleNote.Text = "This panel shows no cards right now."
 				idleCard.Visible = true
 			end
 			-- only cards that join an already open board animate on their own

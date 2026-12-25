@@ -1,9 +1,8 @@
--- The built-in Settings tab: Configs, Menu, Dashboard and Theme.
+-- The built-in Settings tab: Configs, Menu, Effects and Theme.
 do
 	function X.settings(library, window, options)
 		local configs = window.configs
 		local effects = window.effects
-		local dashboard = window.dashboard
 		local before = #library.order
 		local tab =
 			window:AddTab({ Title = "Settings", Icon = "settings", Group = options.SettingsGroup or "Other" })
@@ -443,6 +442,13 @@ do
 			Default = "Roboto",
 			Callback = X.setFont,
 		})
+		-- what they show is up to the panel; the player only switches them on or off
+		toggle("FarmDashboard", "Show dashboard", true, function(value)
+			window.dashboard:SetEnabled(value)
+		end, "The window with live numbers, while a feature runs", overlays)
+		toggle("ExorionIsland", "Show island", true, function(value)
+			window.island:SetEnabled(value)
+		end, "The pill at the top that shows what is running", overlays)
 		localOnly(overlays:AddToggle("KeybindList", {
 			Title = "Keybind list",
 			Description = "A small list over the game of every bound key. Drag it by its title.",
@@ -530,57 +536,6 @@ do
 			window.PrioritySection = section
 			X.priorityEditor(window, section, priority)
 		end
-
-		-- ============ Dashboard ============
-		local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
-		local statusText = {
-			live = "Live",
-			waiting = "Waiting. Start a feature that sends dashboard data.",
-			unavailable = "Unavailable. See the error log in Quick access.",
-		}
-		local feed = board:AddParagraph({ Title = "Data feed", Content = statusText[dashboard.State] })
-		dashboard.onStateChanged = function(state)
-			feed:SetValue(statusText[state])
-		end
-		board:AddToggle("FarmDashboard", {
-			Title = "Show dashboard",
-			Default = true,
-			Callback = function(value)
-				dashboard:SetEnabled(value)
-			end,
-		})
-		board:AddToggle("ExorionDashboardIdle", {
-			Title = "Keep dashboard visible while idle",
-			Description = "Show a waiting message instead of hiding the dashboard",
-			Callback = function(value)
-				dashboard:SetShowIdle(value)
-			end,
-		})
-		board:AddToggle("ExorionIsland", {
-			Title = "Exorion Island",
-			Description = "A pill at the top that shows what is running",
-			Default = true,
-			Callback = function(value)
-				window.island:SetEnabled(value)
-			end,
-		})
-		board:AddDropdown("ExorionIslandShows", {
-			Title = "Island shows",
-			Description = "The boxes of live numbers in the open island",
-			Values = X.islandTileNames,
-			Multi = true,
-			Default = X.islandTileDefault,
-			Callback = function(value)
-				window.island:SetTiles(value)
-			end,
-		})
-		button(board, "Reset positions", function()
-			dashboard:ResetPosition()
-		end)
-		button(board, "Reset dashboard size", function()
-			dashboard:ResetSize()
-		end)
-		X.dashboardEditor(board, dashboard)
 
 		-- ============ Theme ============
 		local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
@@ -1067,9 +1022,8 @@ do
 		X.showWhen("WatermarkPosition", "Watermark")
 		X.showWhen({ "UISoundVolume", "ExorionSoundStyle" }, "UISounds")
 		X.showWhen("ExorionPetSounds", function()
-			return Options.UISounds.Value and Options.ExorionPet.Value ~= "None"
+			return Options.UISounds.Value and Options.ExorionPet.Value
 		end)
-		X.showWhen("ExorionIslandShows", "ExorionIsland")
 		X.showWhen("GradientAngle", "AccentGradient")
 		X.showWhen("WallpaperDim", function()
 			return Options.Wallpaper.Value ~= ""

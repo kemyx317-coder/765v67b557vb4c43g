@@ -11,7 +11,7 @@ do
 	-- one height for a row of readings, and the step between two rows of them
 	local VITAL, VITAL_STEP = 42, 48
 
-	-- the readings the open island can show; Settings picks which
+	-- the readings the open island can show; self:SetTiles picks which
 	local TILES = {
 		{ key = "fps", name = "FPS", caption = "FPS" },
 		{ key = "ping", name = "Ping", caption = "Ping (ms)" },
@@ -23,10 +23,6 @@ do
 	}
 	-- every time on the island reads the same way: 2:08, or 1:04:09 past the hour
 	local clockText = X.clockText
-	X.islandTileNames = {}
-	for index, spec in ipairs(TILES) do
-		X.islandTileNames[index] = spec.name
-	end
 	X.islandTileDefault = { "FPS", "Ping", "Players" }
 	local function say(window, message)
 		window:Notify({ Title = window.title, Content = message })

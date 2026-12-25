@@ -8652,9 +8652,6 @@ local fingerprint = table.concat(signature, "\n")
 if fingerprint ~= catalogSignature then
 catalog, statChoices, defaultHud, catalogSignature =
 available, readings, defaults, fingerprint
-if self.onCatalogChanged then
-self.onCatalogChanged()
-end
 end
 end
 local wanted, leaving = false, nil
@@ -8843,7 +8840,7 @@ anyVisible = anyVisible or entry.frame.Visible
 end
 if #entries > 0 and not anyVisible then
 idleTitle.Text = "All cards are hidden"
-idleNote.Text = "Go to Settings → Dashboard to show cards or reset the layout."
+idleNote.Text = "This panel shows no cards right now."
 idleCard.Visible = true
 end
 local first = next(appeared) == nil
@@ -9666,7 +9663,8 @@ end
 if not document then
 return
 end
-window.dashboard:SetLayout(document.dashboardLayout, true)
+local layout = document.dashboardLayout
+window.dashboard:SetLayout({ size = type(layout) == "table" and layout.size or nil }, true)
 if window.keyList then
 window.keyList:SetPosition(document.keyList)
 end
@@ -9755,186 +9753,6 @@ end
 end)
 end
 return self
-end
-end
-do
-function X.dashboardEditor(section, dashboard)
-local cards, readings, cardLabels, statLabels = {}, {}, {}, {}
-local none = "\0"
-local summary = section:AddParagraph({
-Title = "Card order",
-Content = "Start a session to see the cards and stats available for this game.",
-})
-local picked = section:AddDropdown("ExorionDashboardCard", {
-Title = "Select a dashboard card",
-Values = {},
-Searchable = true,
-Save = false,
-Display = function(id)
-return cardLabels[id] or id
-end,
-})
-local function status()
-local layout = dashboard:GetLayout()
-local lines = {}
-for index, card in ipairs(cards) do
-table.insert(
-lines,
-index .. ". " .. card.label .. (table.find(layout.hidden, card.id) and " (hidden)" or "")
-)
-end
-summary:SetValue(
-#lines > 0 and table.concat(lines, "\n")
-or "Start a session to see the cards and stats available for this game."
-)
-end
-local hud, defaults = {}, {}
-local hudMode
-local function sync()
-cards, readings, defaults = dashboard:GetLayoutChoices()
-local ids, stats = {}, { none }
-table.clear(cardLabels)
-table.clear(statLabels)
-statLabels[none] = "Empty"
-for _, entry in ipairs(cards) do
-table.insert(ids, entry.id)
-cardLabels[entry.id] = entry.label
-end
-for _, entry in ipairs(readings) do
-table.insert(stats, entry.id)
-statLabels[entry.id] = entry.label
-end
-picked:SetValues(ids)
-if picked.Value == nil and ids[1] then
-picked:SetValue(ids[1], true)
-end
-local layout = dashboard:GetLayout()
-for _, id in ipairs(layout.hud or {}) do
-if not statLabels[id] then
-statLabels[id] = id .. " (unavailable)"
-table.insert(stats, id)
-end
-end
-local current = layout.hud or defaults
-for index, control in ipairs(hud) do
-control:SetValues(stats)
-control:SetValue(current[index] or none, true)
-end
-hudMode:SetValue(layout.hud and "Custom stat selection" or "Using panel defaults")
-status()
-end
-local function change(layout)
-dashboard:SetLayout(layout)
-sync()
-end
-local function notice(text)
-section.window:Notify({ Content = text })
-end
-local function move(by)
-local order, seen = {}, {}
-local selected
-for index, entry in ipairs(cards) do
-order[index], seen[entry.id] = entry.id, true
-if picked.Value == entry.id then
-selected = index
-end
-end
-if not selected then
-notice("Choose an available dashboard card first.")
-return
-end
-local other = selected + by
-if not order[other] then
-return
-end
-order[selected], order[other] = order[other], order[selected]
-local layout = dashboard:GetLayout()
-for _, key in ipairs(layout.order) do
-if not seen[key] then
-table.insert(order, key)
-end
-end
-layout.order = order
-change(layout)
-end
-section:AddButtonPair({
-Title = "Move up",
-Callback = function()
-move(-1)
-end,
-}, {
-Title = "Move down",
-Callback = function()
-move(1)
-end,
-})
-section:AddButtonPair({
-Title = "Show / hide card",
-Callback = function()
-local id = picked.Value
-if not id then
-notice("Choose an available dashboard card first.")
-return
-end
-local layout = dashboard:GetLayout()
-local found = table.find(layout.hidden, id)
-if found then
-table.remove(layout.hidden, found)
-else
-table.insert(layout.hidden, id)
-end
-change(layout)
-end,
-}, {
-Title = "Reset cards",
-Callback = function()
-local layout = dashboard:GetLayout()
-layout.order, layout.hidden = {}, {}
-change(layout)
-end,
-})
-section:AddDivider("Island stats")
-section:AddParagraph({
-Content = "Choose up to four stats for the island. Use panel defaults to restore the game’s choices.",
-})
-hudMode = section:AddParagraph({ Content = "Using panel defaults" })
-for index = 1, 4 do
-hud[index] = section:AddDropdown("ExorionDashboardHud" .. index, {
-Title = "Island stat " .. index,
-Values = { none },
-Default = none,
-Save = false,
-Display = function(id)
-return statLabels[id] or "Empty"
-end,
-Callback = function(value)
-local layout = dashboard:GetLayout()
-local current, selected = layout.hud or defaults, {}
-for i = 1, 4 do
-local id = current[i]
-if i == index then
-if value and value ~= none then
-table.insert(selected, value)
-end
-elseif id and id ~= value then
-table.insert(selected, id)
-end
-end
-layout.hud = selected
-change(layout)
-end,
-})
-end
-section:AddButton({
-Title = "Use panel defaults",
-Callback = function()
-local layout = dashboard:GetLayout()
-layout.hud = nil
-change(layout)
-end,
-})
-dashboard.onCatalogChanged = sync
-sync()
 end
 end
 do
@@ -10070,7 +9888,6 @@ do
 function X.settings(library, window, options)
 local configs = window.configs
 local effects = window.effects
-local dashboard = window.dashboard
 local before = #library.order
 local tab =
 window:AddTab({ Title = "Settings", Icon = "settings", Group = options.SettingsGroup or "Other" })
@@ -10501,6 +10318,12 @@ Values = X.FONT_NAMES,
 Default = "Roboto",
 Callback = X.setFont,
 })
+toggle("FarmDashboard", "Show dashboard", true, function(value)
+window.dashboard:SetEnabled(value)
+end, "The window with live numbers, while a feature runs", overlays)
+toggle("ExorionIsland", "Show island", true, function(value)
+window.island:SetEnabled(value)
+end, "The pill at the top that shows what is running", overlays)
 localOnly(overlays:AddToggle("KeybindList", {
 Title = "Keybind list",
 Description = "A small list over the game of every bound key. Drag it by its title.",
@@ -10584,55 +10407,6 @@ local section = tab:AddSection({ Title = "Priority", Icon = "layers", Column = 1
 window.PrioritySection = section
 X.priorityEditor(window, section, priority)
 end
-local board = tab:AddSection({ Title = "Dashboard", Icon = "gauge", Column = 1 })
-local statusText = {
-live = "Live",
-waiting = "Waiting. Start a feature that sends dashboard data.",
-unavailable = "Unavailable. See the error log in Quick access.",
-}
-local feed = board:AddParagraph({ Title = "Data feed", Content = statusText[dashboard.State] })
-dashboard.onStateChanged = function(state)
-feed:SetValue(statusText[state])
-end
-board:AddToggle("FarmDashboard", {
-Title = "Show dashboard",
-Default = true,
-Callback = function(value)
-dashboard:SetEnabled(value)
-end,
-})
-board:AddToggle("ExorionDashboardIdle", {
-Title = "Keep dashboard visible while idle",
-Description = "Show a waiting message instead of hiding the dashboard",
-Callback = function(value)
-dashboard:SetShowIdle(value)
-end,
-})
-board:AddToggle("ExorionIsland", {
-Title = "Exorion Island",
-Description = "A pill at the top that shows what is running",
-Default = true,
-Callback = function(value)
-window.island:SetEnabled(value)
-end,
-})
-board:AddDropdown("ExorionIslandShows", {
-Title = "Island shows",
-Description = "The boxes of live numbers in the open island",
-Values = X.islandTileNames,
-Multi = true,
-Default = X.islandTileDefault,
-Callback = function(value)
-window.island:SetTiles(value)
-end,
-})
-button(board, "Reset positions", function()
-dashboard:ResetPosition()
-end)
-button(board, "Reset dashboard size", function()
-dashboard:ResetSize()
-end)
-X.dashboardEditor(board, dashboard)
 local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
 local themePages = X.cardTabs(theme, { "Theme", "Glass", "Background", "Custom" })
 local looks, glassPage = themePages.Pages[1], themePages.Pages[2]
@@ -11111,9 +10885,8 @@ end)
 X.showWhen("WatermarkPosition", "Watermark")
 X.showWhen({ "UISoundVolume", "ExorionSoundStyle" }, "UISounds")
 X.showWhen("ExorionPetSounds", function()
-return Options.UISounds.Value and Options.ExorionPet.Value ~= "None"
+return Options.UISounds.Value and Options.ExorionPet.Value
 end)
-X.showWhen("ExorionIslandShows", "ExorionIsland")
 X.showWhen("GradientAngle", "AccentGradient")
 X.showWhen("WallpaperDim", function()
 return Options.Wallpaper.Value ~= ""
@@ -12093,10 +11866,6 @@ local TILES = {
 { key = "session", name = "Session time", caption = "Session" },
 }
 local clockText = X.clockText
-X.islandTileNames = {}
-for index, spec in ipairs(TILES) do
-X.islandTileNames[index] = spec.name
-end
 X.islandTileDefault = { "FPS", "Ping", "Players" }
 local function say(window, message)
 window:Notify({ Title = window.title, Content = message })
@@ -14175,7 +13944,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.24.0"
+Exorion.Version = "2.25.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

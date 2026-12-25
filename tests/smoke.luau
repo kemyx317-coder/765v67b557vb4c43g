@@ -1058,7 +1058,7 @@ do
 	local pill = window.noticeLayer:FindFirstChild("Island")
 	local board = window.backLayer:FindFirstChild("Dashboard")
 	set("FarmDashboard", true)
-	set("ExorionDashboardIdle", true)
+	window.dashboard:SetShowIdle(true)
 	set("ExorionHideOverlays", true)
 	window:SetVisible(true)
 	task.wait(0.3)
@@ -1068,7 +1068,7 @@ do
 	check(pill.Visible and board.Visible, "overlays did not return after closing the menu")
 	window:SetVisible(true)
 	set("ExorionHideOverlays", false)
-	set("ExorionDashboardIdle", false)
+	window.dashboard:SetShowIdle(false)
 end
 
 -- the sidebar stands proud of the window and the window still fits the screen

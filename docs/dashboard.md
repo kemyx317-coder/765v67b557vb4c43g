@@ -50,7 +50,7 @@ Limits per snapshot: 6 lists of 6 lines, 4 material cards of 6 bars, 8 progress 
 
 ## What users can do
 
-Drag it, resize it from the bottom-right dots, fold it, reorder or hide cards and pick the Island stats in **Settings → Dashboard**.
+Drag it, resize it from the bottom-right dots or fold it. What it shows is up to the panel; the player switches it on or off with **Settings → Menu → Overlays → Show dashboard**.
 
 ## Readings between runs
 

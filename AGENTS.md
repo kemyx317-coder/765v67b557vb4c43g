@@ -140,7 +140,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/43_quickbar.luau` | The quick bar (`window:AddQuickBar`). |
 | `src/45_sounds.luau` | UI sounds (`X.playSound(window, name)`) in three sets (Soft, Crisp, Glass), downloaded from `assets/sounds/<set>/`; the robot's voice in `assets/sounds/pets/` (made with Mirli, Stable Audio 3.0 SFX). |
 | `src/46_guard.luau` | Closes the panel when a script explorer or remote spy opens next to it. |
-| `src/48_*`, `49_*`, `50_dashboard.luau`, `69_dashboard_editor.luau` | Dashboard. |
+| `src/48_*`, `49_*`, `50_dashboard.luau` | Dashboard. |
 | `src/60_configs.luau` | Saving and configs. |
 | `src/69_task_priority.luau` | Optional Priority card. |
 | `src/70_settings.luau`, `75_home.luau`, `76_shortcuts.luau` | Settings, Home (the Discord banner across the top; Welcome, Server on the left; Game, Status, Tip on the right), pinned toggles and the error log. |
