@@ -6400,13 +6400,11 @@ return self
 end
 end
 do
-local ROWS = { Slime = 0, Ghost = 1, Cat = 2, Orbit = 3 }
-X.PETS = { "None", "Cat", "Slime", "Ghost", "Orbit" }
 local FRAME = 96
 local STEP = 16 -- a jump is measured in sixteenths of the pet's height
 local ON_MENU, BY_ISLAND = 56, 40 -- size in pixels
-local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v3.png"
-local FLOATS = { Ghost = true, Orbit = true }
+local SHEET =
+"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/robot-v1.png"
 local AWAKE, BREATH, BLINK, ASLEEP, HAPPY = 0, 1, 2, 3, 5
 local CHEER = 1.3 -- seconds
 local TIRED = 8 -- seconds without anything to do before it falls asleep
@@ -6425,7 +6423,7 @@ local function sheet()
 if not asset then
 local ok, result = pcall(function()
 local folder = X.assetDir()
-local path = folder .. "/pets-v3.png"
+local path = folder .. "/robot-v1.png"
 if not (isfile and isfile(path)) then
 X.makeFolders(folder)
 local bytes = game:HttpGet(SHEET)
@@ -6439,7 +6437,7 @@ end
 return asset
 end
 function X.pet(library, window)
-local self = { kind = "None" }
+local self = { on = false }
 window.pet = self
 local body, details, button, art
 local cheering, awakeSince, running, nextLook, nextStep = 0, os.clock(), false, 0, 0
@@ -6449,20 +6447,15 @@ if not button then
 return
 end
 local accent = X.colors.Accent
-if self.kind == "Ghost" then
-body.ImageColor3 = WHITE:Lerp(accent, 0.14)
-else
 local light = accent.R * 0.3 + accent.G * 0.59 + accent.B * 0.11
 body.ImageColor3 = light < 0.3 and accent:Lerp(WHITE, 0.4) or accent
-end
 end
 window.scope:Add(X.paint(paint))
 local function show(frame, lift)
 if self.frame ~= frame then
 self.frame = frame
-local row = ROWS[self.kind] * FRAME * 2
-body.ImageRectOffset = Vector2.new(frame * FRAME, row)
-details.ImageRectOffset = Vector2.new(frame * FRAME, row + FRAME)
+body.ImageRectOffset = Vector2.new(frame * FRAME, 0)
+details.ImageRectOffset = Vector2.new(frame * FRAME, FRAME)
 end
 art.Position = UDim2.fromScale(0, -lift / STEP)
 end
@@ -6518,15 +6511,15 @@ X.playSound(window, voice or "petHappy")
 end
 end
 end
-function self.Set(kind)
-kind = ROWS[kind] and kind or "None"
-if kind == self.kind then
+function self.Set(on)
+on = on == true
+if on == self.on then
 return
 end
-self.kind, self.frame = kind, nil
+self.on, self.frame = on, nil
 local picked = window.ready
-if kind == "None" then
-task.spawn(window.sounds.usePet, nil)
+if not on then
+task.spawn(window.sounds.usePet, false)
 if button then
 button:Destroy()
 button = nil
@@ -6534,7 +6527,7 @@ end
 return
 end
 task.spawn(function()
-if not sheet() or self.kind ~= kind or not (window.gui and window.gui.Parent) then
+if not sheet() or not self.on or not (window.gui and window.gui.Parent) then
 return
 end
 if not button then
@@ -6545,8 +6538,8 @@ place()
 self.frame = nil
 show(AWAKE, 0)
 self.Cheer(false)
-window.sounds.usePet(kind)
-if picked and self.kind == kind and button and button.Visible then
+window.sounds.usePet(true)
+if picked and self.on and button and button.Visible then
 X.playSound(window, "petHello")
 end
 end)
@@ -6576,10 +6569,8 @@ local part = 1 - (cheering - now) / CHEER
 show(HAPPY, still and 0 or math.abs(math.sin(part * math.pi * 2)) * 5)
 nextStep = now + 1 / 30
 elseif running then
-local floats = FLOATS[self.kind]
-local beat = floats and math.sin(now * 3) + 1 or math.abs(math.sin(now * 5)) * 2
-local low = floats and math.floor(now * 3) % 2 == 1 or (not floats and beat < 0.5)
-show(not still and low and BREATH or AWAKE, still and 0 or beat)
+local low = math.floor(now * 3) % 2 == 1
+show(not still and low and BREATH or AWAKE, still and 0 or math.sin(now * 3) + 1)
 nextStep = now + (still and 0.4 or 1 / 30)
 elseif now - awakeSince > TIRED then
 if not asleep then
@@ -7022,18 +7013,18 @@ end
 end
 end)
 end
-local voiceOf
-function state.usePet(kind)
-voiceOf = kind
+local voiced = false
+function state.usePet(on)
+voiced = on
 for key in pairs(VOICES) do
 if state.objects[key] then
 state.objects[key]:Destroy()
 state.objects[key] = nil
 end
 end
-for key, spec in pairs(kind and VOICES or {}) do
-local asset = fetch("pets", kind:lower() .. "-" .. spec[3])
-if voiceOf ~= kind or not (window.gui and window.gui.Parent) then
+for key, spec in pairs(on and VOICES or {}) do
+local asset = fetch("pets", "robot-" .. spec[3])
+if not voiced or not (window.gui and window.gui.Parent) then
 return
 end
 if asset then
@@ -7049,7 +7040,7 @@ end
 end)
 window.scope:Add(function()
 turn += 1
-voiceOf = nil
+voiced = false
 for _, sound in pairs(state.objects) do
 sound:Destroy()
 end
@@ -9184,6 +9175,9 @@ and option.Save
 and option.Action == actions
 and (not preferences or preference(option))
 then
+if option.Upgrade then -- a value saved by an older version
+value = option.Upgrade(value)
+end
 local kind = KINDS[option.Type]
 local usable = kind and (kind == true or type(value) == kind)
 if option.Local and not preferences then
@@ -10528,13 +10522,19 @@ Callback = function(value)
 window.keyList:SetEnabled(value)
 end,
 }))
-fun:AddDropdown("ExorionPet", {
-Title = "Pet",
+local function petOn(value)
+if type(value) == "string" then
+return value ~= "None"
+end
+return value
+end
+fun:AddToggle("ExorionPet", {
+Title = "Robot pet",
 Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
-Values = X.PETS,
-Default = table.find(X.PETS, options.Pet) and options.Pet or "None",
+Default = petOn(options.Pet) == true,
 Callback = window.pet.Set,
-})
+}).Upgrade =
+petOn
 localOnly(overlays:AddToggle("CommandBar", {
 Title = "Command bar",
 Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
@@ -10875,7 +10875,7 @@ end,
 })
 looks:AddToggle("CardGlow", {
 Title = "Element glow",
-Description = "Soft accent glow on switched-on toggles and sliders.",
+Description = "Soft accent glow on switched-on toggles, sliders and the island's loading ring.",
 Callback = function(value)
 look.cards = value
 cards()
@@ -12265,23 +12265,51 @@ BackgroundTransparency = 1,
 AnchorPoint = Vector2.new(1, 0.5),
 Size = UDim2.fromOffset(6, 16),
 }, head)
-local glow = X.make("Frame", {
-Name = "IslandRunGlow",
+local loader = X.make("Frame", {
+Name = "IslandLoader",
+Visible = false,
 BackgroundTransparency = 1,
 AnchorPoint = Vector2.new(0.5, 0.5),
 Position = UDim2.fromScale(0.5, 0.5),
-Size = UDim2.fromOffset(22, 22),
+Size = UDim2.fromOffset(9, 9),
 }, indicator)
-local glowScale = X.make("UIScale", {}, glow)
-local GLOW_RINGS = { { 22, 0.88 }, { 16, 0.78 }, { 11, 0.62 } }
-local rings = {}
-for index, spec in ipairs(GLOW_RINGS) do
-rings[index] = dotAt(glow, spec[1], {
+X.make("UICorner", { CornerRadius = UDim.new(1, 0) }, loader)
+local arc = X.make("UIStroke", { Thickness = 2, Theme = { Color = "Accent" } }, loader)
+local function fadeAlong(stroke, tail)
+return X.make("UIGradient", {
+Transparency = NumberSequence.new({
+NumberSequenceKeypoint.new(0, 0),
+NumberSequenceKeypoint.new(0.4, 0.1),
+NumberSequenceKeypoint.new(0.75, tail),
+NumberSequenceKeypoint.new(1, tail),
+}),
+}, stroke)
+end
+local spins = { fadeAlong(arc, 0.85) }
+local loaderGlow = X.make("Frame", {
+Name = "IslandLoaderGlow",
+Visible = window.cardGlow == true,
+BackgroundTransparency = 1,
+Size = UDim2.fromScale(1, 1),
+ZIndex = 0,
+}, loader)
+for _, layer in ipairs({ { 4, 0.7 }, { 7, 0.82 }, { 10, 0.9 } }) do
+local soft = X.make("Frame", {
+BackgroundTransparency = 1,
 AnchorPoint = Vector2.new(0.5, 0.5),
 Position = UDim2.fromScale(0.5, 0.5),
-BackgroundTransparency = 1,
-})
+Size = UDim2.fromOffset(11 - layer[1], 11 - layer[1]),
+}, loaderGlow)
+X.make("UICorner", { CornerRadius = UDim.new(1, 0) }, soft)
+local light = X.make(
+"UIStroke",
+{ Thickness = layer[1], Transparency = layer[2], Theme = { Color = "Accent" } },
+soft
+)
+table.insert(spins, fadeAlong(light, 1))
 end
+window.elementGlows = window.elementGlows or {}
+table.insert(window.elementGlows, { halo = loaderGlow })
 local signal = dotAt(indicator, 6, {
 Name = "IslandRunLight",
 AnchorPoint = Vector2.new(0.5, 0.5),
@@ -12296,6 +12324,8 @@ if slot == signalSlot then
 return
 end
 signalSlot = slot
+loader.Visible = running
+signal.BackgroundTransparency = running and 1 or 0
 X.fade(signal, "BackgroundColor3", slot, 0.35)
 X.pop(signalPop, 1.8, 1, 0.45)
 end
@@ -13071,7 +13101,7 @@ body.Position = UDim2.fromOffset(0, pillHeight)
 body.Size = UDim2.new(1, 0, 1, -pillHeight)
 end
 local reading = sideWidth(side.Text) + CHIP_PAD
-local mark = 6
+local mark = 12 -- the loading ring
 side.Size = UDim2.fromOffset(reading, 24)
 indicator.Size = UDim2.fromOffset(mark, 16)
 indicator.Position = UDim2.new(1, -(RIGHT + reading + 8), 0.5, 0)
@@ -13240,14 +13270,10 @@ if not holder.Visible then
 return
 end
 settleBody()
-local strength = 0
 if live and not (X.instant or window.saver) then
-local wave = 0.5 - 0.5 * math.cos(now * 2.4)
-glowScale.Scale = 0.7 + 0.35 * wave
-strength = 0.35 + 0.65 * wave
+for _, spin in ipairs(spins) do
+spin.Rotation = now / 0.9 % 1 * 360
 end
-for index, ring in ipairs(rings) do
-ring.BackgroundTransparency = 1 - (1 - GLOW_RINGS[index][2]) * strength
 end
 if self.open then
 for _, entry in ipairs(rows) do
@@ -14135,7 +14161,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.22.2"
+Exorion.Version = "2.23.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

@@ -1,18 +1,15 @@
--- The pet: a small companion on the top edge of the menu, or beside the island while the menu is
+-- The pet: a small robot on the top edge of the menu, or beside the island while the menu is
 -- hidden (Settings > Menu > Sound & pet, off by default). It sleeps while nothing runs, moves while a
 -- feature does, and jumps for joy when one is switched on, when it is clicked, and at good news
 -- (window:Notify({ ..., Good = true }) or window.pet.Cheer()).
--- Two images from one sheet (assets/pets-v3.png, drawn by tools/render_pets.py), downloaded once: the
+-- Two images from one sheet (assets/robot-v1.png, drawn by tools/render_robot.py), downloaded once: the
 -- body takes the theme's colour, the details keep theirs.
 do
-	local ROWS = { Slime = 0, Ghost = 1, Cat = 2, Orbit = 3 }
-	X.PETS = { "None", "Cat", "Slime", "Ghost", "Orbit" }
 	local FRAME = 96
 	local STEP = 16 -- a jump is measured in sixteenths of the pet's height
 	local ON_MENU, BY_ISLAND = 56, 40 -- size in pixels
-	local SHEET = "https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/pets-v3.png"
-	-- the floating ones bob instead of hopping
-	local FLOATS = { Ghost = true, Orbit = true }
+	local SHEET =
+		"https://raw.githubusercontent.com/kemyx317-coder/765v67b557vb4c43g/main/assets/robot-v1.png"
 	local AWAKE, BREATH, BLINK, ASLEEP, HAPPY = 0, 1, 2, 3, 5
 	local CHEER = 1.3 -- seconds
 	local TIRED = 8 -- seconds without anything to do before it falls asleep
@@ -35,7 +32,7 @@ do
 		if not asset then
 			local ok, result = pcall(function()
 				local folder = X.assetDir()
-				local path = folder .. "/pets-v3.png"
+				local path = folder .. "/robot-v1.png"
 				if not (isfile and isfile(path)) then
 					X.makeFolders(folder)
 					-- selene: allow(incorrect_standard_library_use)
@@ -51,7 +48,7 @@ do
 	end
 
 	function X.pet(library, window)
-		local self = { kind = "None" }
+		local self = { on = false }
 		window.pet = self
 		local body, details, button, art
 		local cheering, awakeSince, running, nextLook, nextStep = 0, os.clock(), false, 0, 0
@@ -62,22 +59,17 @@ do
 				return
 			end
 			local accent = X.colors.Accent
-			if self.kind == "Ghost" then
-				body.ImageColor3 = WHITE:Lerp(accent, 0.14)
-			else
-				-- a nearly black accent would swallow the face
-				local light = accent.R * 0.3 + accent.G * 0.59 + accent.B * 0.11
-				body.ImageColor3 = light < 0.3 and accent:Lerp(WHITE, 0.4) or accent
-			end
+			-- a nearly black accent would swallow the face
+			local light = accent.R * 0.3 + accent.G * 0.59 + accent.B * 0.11
+			body.ImageColor3 = light < 0.3 and accent:Lerp(WHITE, 0.4) or accent
 		end
 		window.scope:Add(X.paint(paint))
 
 		local function show(frame, lift)
 			if self.frame ~= frame then
 				self.frame = frame
-				local row = ROWS[self.kind] * FRAME * 2
-				body.ImageRectOffset = Vector2.new(frame * FRAME, row)
-				details.ImageRectOffset = Vector2.new(frame * FRAME, row + FRAME)
+				body.ImageRectOffset = Vector2.new(frame * FRAME, 0)
+				details.ImageRectOffset = Vector2.new(frame * FRAME, FRAME)
 			end
 			art.Position = UDim2.fromScale(0, -lift / STEP)
 		end
@@ -139,16 +131,16 @@ do
 				end
 			end
 		end
-		function self.Set(kind)
-			kind = ROWS[kind] and kind or "None"
-			if kind == self.kind then
+		function self.Set(on)
+			on = on == true
+			if on == self.on then
 				return
 			end
-			self.kind, self.frame = kind, nil
+			self.on, self.frame = on, nil
 			-- it greets you when you pick it, not every time a panel starts
 			local picked = window.ready
-			if kind == "None" then
-				task.spawn(window.sounds.usePet, nil)
+			if not on then
+				task.spawn(window.sounds.usePet, false)
 				if button then
 					button:Destroy()
 					button = nil
@@ -157,7 +149,7 @@ do
 			end
 			-- the first use downloads the sheet, so this may finish a moment later
 			task.spawn(function()
-				if not sheet() or self.kind ~= kind or not (window.gui and window.gui.Parent) then
+				if not sheet() or not self.on or not (window.gui and window.gui.Parent) then
 					return
 				end
 				if not button then
@@ -168,8 +160,8 @@ do
 				self.frame = nil
 				show(AWAKE, 0)
 				self.Cheer(false)
-				window.sounds.usePet(kind)
-				if picked and self.kind == kind and button and button.Visible then
+				window.sounds.usePet(true)
+				if picked and self.on and button and button.Visible then
 					X.playSound(window, "petHello")
 				end
 			end)
@@ -201,11 +193,9 @@ do
 				show(HAPPY, still and 0 or math.abs(math.sin(part * math.pi * 2)) * 5)
 				nextStep = now + 1 / 30
 			elseif running then
-				-- some hop along, others float
-				local floats = FLOATS[self.kind]
-				local beat = floats and math.sin(now * 3) + 1 or math.abs(math.sin(now * 5)) * 2
-				local low = floats and math.floor(now * 3) % 2 == 1 or (not floats and beat < 0.5)
-				show(not still and low and BREATH or AWAKE, still and 0 or beat)
+				-- it hovers
+				local low = math.floor(now * 3) % 2 == 1
+				show(not still and low and BREATH or AWAKE, still and 0 or math.sin(now * 3) + 1)
 				nextStep = now + (still and 0.4 or 1 / 30)
 			elseif now - awakeSince > TIRED then
 				if not asleep then

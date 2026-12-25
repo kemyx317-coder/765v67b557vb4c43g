@@ -451,13 +451,20 @@ do
 				window.keyList:SetEnabled(value)
 			end,
 		}))
-		fun:AddDropdown("ExorionPet", {
-			Title = "Pet",
+		-- there used to be several pets to pick by name: any of them is the robot now
+		local function petOn(value)
+			if type(value) == "string" then
+				return value ~= "None"
+			end
+			return value
+		end
+		fun:AddToggle("ExorionPet", {
+			Title = "Robot pet",
 			Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
-			Values = X.PETS,
-			Default = table.find(X.PETS, options.Pet) and options.Pet or "None",
+			Default = petOn(options.Pet) == true,
 			Callback = window.pet.Set,
-		})
+		}).Upgrade =
+			petOn
 		localOnly(overlays:AddToggle("CommandBar", {
 			Title = "Command bar",
 			Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
@@ -807,7 +814,7 @@ do
 		})
 		looks:AddToggle("CardGlow", {
 			Title = "Element glow",
-			Description = "Soft accent glow on switched-on toggles and sliders.",
+			Description = "Soft accent glow on switched-on toggles, sliders and the island's loading ring.",
 			Callback = function(value)
 				look.cards = value
 				cards()

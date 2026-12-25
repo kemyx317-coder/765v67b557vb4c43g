@@ -220,9 +220,9 @@ local game = new("DataModel", "game", { GameId = 1, PlaceId = 2, JobId = "job" }
 game._props.GetService = function(_, name)
 	return service(name)
 end
--- offline, except for the theme logos and the pet sheet
+-- offline, except for the theme logos and the robot
 game._props.HttpGet = function(_, address)
-	assert(address:find("/assets/aperture/%w+%.png$") or address:find("/assets/pets%-v3%.png$"), "offline")
+	assert(address:find("/assets/aperture/%w+%.png$") or address:find("/assets/robot%-v1%.png$"), "offline")
 	return "\137PNG\r\n\26\n"
 end
 local players = service("Players")
@@ -1937,18 +1937,29 @@ do
 	island:SetOpen(false)
 
 	-- the run light: grey with nothing running, the theme's accent while something runs
-	local light
+	local light, loader
 	for _, object in ipairs(window.noticeLayer:GetDescendants()) do
 		if object.Name == "IslandRunLight" then
 			light = object
+		elseif object.Name == "IslandLoader" then
+			loader = object
 		end
 	end
 	library:PauseAll()
 	island.Refresh()
 	check(light and light.BackgroundColor3 == value("Color_DimText"), "run light is not grey while idle")
+	check(loader and not loader.Visible, "the loading ring shows while nothing runs")
 	set("DemoRun", true)
 	island.Refresh()
 	check(light.BackgroundColor3 == value("Color_Accent"), "run light did not take the accent while running")
+	check(loader.Visible and light.BackgroundTransparency == 1, "no loading ring while something runs")
+	local glow = loader:FindFirstChild("IslandLoaderGlow")
+	local glowed = library.Options.CardGlow.Value
+	library.Options.CardGlow:SetValue(true)
+	check(glow and glow.Visible, "Element glow does not reach the loading ring")
+	library.Options.CardGlow:SetValue(false)
+	check(not glow.Visible, "the loading ring glows with Element glow off")
+	library.Options.CardGlow:SetValue(glowed)
 	set("DemoRun", was)
 	island.Refresh()
 end

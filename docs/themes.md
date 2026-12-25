@@ -12,9 +12,9 @@ Users can **try** a theme and then apply or cancel it, edit every color, add an 
 
 ## Pet
 
-**Settings > Menu > Sound & pet** puts a **Cat**, **Slime**, **Orbit** (in the theme's colour) or **Ghost** on the top edge of the menu; while the menu is hidden it sits beside the island. It sleeps while nothing runs, moves while a feature does, and cheers when a feature starts or when you click it. The same page picks the UI **sound style**: Soft, Crisp or Glass. Each pet has a voice of its own (hello, happy, sleepy); **Pet sounds** switches it off.
+**Settings > Menu > Sound & pet** puts a small **robot** in the theme's colour on the top edge of the menu; while the menu is hidden it sits beside the island. It sleeps while nothing runs, moves while a feature does, and cheers when a feature starts or when you click it. The same page picks the UI **sound style**: Soft, Crisp or Glass. It has a voice (hello, happy, sleepy); **Pet sounds** switches it off.
 
-Make it cheer at good news with `window:Notify({ Title = "Rare fruit", Content = name, Good = true })`, or `window.pet.Cheer()`. `CreateWindow({ Pet = "Slime" })` picks one for new users.
+Make it cheer at good news with `window:Notify({ Title = "Rare fruit", Content = name, Good = true })`, or `window.pet.Cheer()`. `CreateWindow({ Pet = true })` switches it on for new users.
 
 Turn on **Liquid Glass** in **Settings → Theme → Glass** for frosted, see-through surfaces in the theme's own colours with a soft lit edge. It works with every preset, and **Card opacity** and **Window opacity** make it clearer. **Glass blur** (on by default) blurs the game view while the window is open, as much as **Blur strength** says; turn it off to keep the game sharp. Performance saver switches the blur off. Turning it off restores the normal surface look and your saved opacity settings.
 

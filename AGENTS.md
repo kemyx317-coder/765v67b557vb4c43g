@@ -120,7 +120,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 - Add a test in `tests/smoke.luau` (or the matching test file) for every behaviour you change.
 - Anything new that has a visible surface joins Liquid Glass: `window.effects.addGlass(frame, radius, "float")` for panels (`"popup"` for lists), `window.effects.addGlassTile(frame)` for tiles. Every glass transparency lives in `X.GLASS` (`src/40_effects.luau`); add a name there instead of writing a number. Put list layouts in an inner frame, since glass adds child frames.
 - Titles (window name, card titles, banner titles) use the display font: pass `Display = true` to `X.make` for any new title. Interactive controls call `X.playSound(window, name)`: `click` (buttons), `on` / `off` (switches), `tab`, `tick` (slider steps, list choices). `open`, `close` and `notice` play by themselves. Raise `VERSION` in `src/45_sounds.luau` when a sound file changes.
-- Motion stays calm: Quint or Sine easing, no bounce or overshoot, no looping motion except a live status light, the Discord banner on Home and a border style or pet the user picked. Respect `X.instant` (Reduce UI motion) and `window.saver` (Performance saver).
+- Motion stays calm: Quint or Sine easing, no bounce or overshoot, no looping motion except the ring in the island while something runs, the Discord banner on Home and a border style or pet the user picked. Respect `X.instant` (Reduce UI motion) and `window.saver` (Performance saver).
 - Bump `Exorion.Version` in `src/80_library.luau` for every published change, and update `docs/` and this file when the API changes.
 
 | Path | What it is |
@@ -136,9 +136,9 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
 | `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
 | `src/41_borders.luau` | Border styles (`window.borders`). |
-| `src/42_pet.luau` | The pet (`window.pet`): Cat, Slime, Ghost or Orbit, from `assets/pets-v3.png` (drawn by `tools/render_pets.py`). |
+| `src/42_pet.luau` | The pet (`window.pet`): a robot, from `assets/robot-v1.png` (drawn by `tools/render_robot.py`). |
 | `src/43_quickbar.luau` | The quick bar (`window:AddQuickBar`). |
-| `src/45_sounds.luau` | UI sounds (`X.playSound(window, name)`) in three sets (Soft, Crisp, Glass), downloaded from `assets/sounds/<set>/`; pet voices in `assets/sounds/pets/` (made with Mirli, Stable Audio 3.0 SFX). |
+| `src/45_sounds.luau` | UI sounds (`X.playSound(window, name)`) in three sets (Soft, Crisp, Glass), downloaded from `assets/sounds/<set>/`; the robot's voice in `assets/sounds/pets/` (made with Mirli, Stable Audio 3.0 SFX). |
 | `src/46_guard.luau` | Closes the panel when a script explorer or remote spy opens next to it. |
 | `src/48_*`, `49_*`, `50_dashboard.luau`, `69_dashboard_editor.luau` | Dashboard. |
 | `src/60_configs.luau` | Saving and configs. |

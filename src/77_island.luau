@@ -224,33 +224,60 @@ do
 			Size = UDim2.new(1, -140, 1, 0),
 		})
 		-- the run light: grey while nothing runs, the theme's accent while something does.
-		-- On a change it crossfades and pops once; while something runs a glow breathes behind it.
+		-- While something runs the dot becomes a loading ring that spins.
 		local indicator = X.make("Frame", {
 			Name = "IslandIndicator",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Size = UDim2.fromOffset(6, 16),
 		}, head)
-		-- the glow behind the light (made first, so it sits under): three soft rings that fade
-		-- outward, scaled by a UIScale so the breath moves in sub-pixel steps, not whole pixels
-		local glow = X.make("Frame", {
-			Name = "IslandRunGlow",
+		local loader = X.make("Frame", {
+			Name = "IslandLoader",
+			Visible = false,
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(22, 22),
+			Size = UDim2.fromOffset(9, 9),
 		}, indicator)
-		local glowScale = X.make("UIScale", {}, glow)
-		-- size and how strong each ring is at the brightest point of the breath
-		local GLOW_RINGS = { { 22, 0.88 }, { 16, 0.78 }, { 11, 0.62 } }
-		local rings = {}
-		for index, spec in ipairs(GLOW_RINGS) do
-			rings[index] = dotAt(glow, spec[1], {
+		X.make("UICorner", { CornerRadius = UDim.new(1, 0) }, loader)
+		local arc = X.make("UIStroke", { Thickness = 2, Theme = { Color = "Accent" } }, loader)
+		-- the arc fades out along the ring; turning the fade turns the ring
+		local function fadeAlong(stroke, tail)
+			return X.make("UIGradient", {
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0),
+					NumberSequenceKeypoint.new(0.4, 0.1),
+					NumberSequenceKeypoint.new(0.75, tail),
+					NumberSequenceKeypoint.new(1, tail),
+				}),
+			}, stroke)
+		end
+		local spins = { fadeAlong(arc, 0.85) }
+		-- Element glow: wider, fainter arcs around the same line, so the light travels with the ring
+		local loaderGlow = X.make("Frame", {
+			Name = "IslandLoaderGlow",
+			Visible = window.cardGlow == true,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 0,
+		}, loader)
+		for _, layer in ipairs({ { 4, 0.7 }, { 7, 0.82 }, { 10, 0.9 } }) do
+			local soft = X.make("Frame", {
+				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
-				BackgroundTransparency = 1,
-			})
+				Size = UDim2.fromOffset(11 - layer[1], 11 - layer[1]),
+			}, loaderGlow)
+			X.make("UICorner", { CornerRadius = UDim.new(1, 0) }, soft)
+			local light = X.make(
+				"UIStroke",
+				{ Thickness = layer[1], Transparency = layer[2], Theme = { Color = "Accent" } },
+				soft
+			)
+			table.insert(spins, fadeAlong(light, 1))
 		end
+		window.elementGlows = window.elementGlows or {}
+		table.insert(window.elementGlows, { halo = loaderGlow })
 		local signal = dotAt(indicator, 6, {
 			Name = "IslandRunLight",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -265,6 +292,8 @@ do
 				return
 			end
 			signalSlot = slot
+			loader.Visible = running
+			signal.BackgroundTransparency = running and 1 or 0
 			X.fade(signal, "BackgroundColor3", slot, 0.35)
 			X.pop(signalPop, 1.8, 1, 0.45)
 		end
@@ -1105,7 +1134,7 @@ do
 			end
 
 			local reading = sideWidth(side.Text) + CHIP_PAD
-			local mark = 6
+			local mark = 12 -- the loading ring
 			side.Size = UDim2.fromOffset(reading, 24)
 			indicator.Size = UDim2.fromOffset(mark, 16)
 			indicator.Position = UDim2.new(1, -(RIGHT + reading + 8), 0.5, 0)
@@ -1281,17 +1310,12 @@ do
 				return
 			end
 			settleBody()
-			-- the run light breathes while something runs; it is the only loop on the island,
+			-- the ring makes one turn in 0.9 s while something runs; it is the only loop on the island,
 			-- and it holds still under Reduce UI motion and Performance saver
-			-- one slow breath about every 2.6 s: it swells and brightens together, then settles
-			local strength = 0
 			if live and not (X.instant or window.saver) then
-				local wave = 0.5 - 0.5 * math.cos(now * 2.4)
-				glowScale.Scale = 0.7 + 0.35 * wave
-				strength = 0.35 + 0.65 * wave
-			end
-			for index, ring in ipairs(rings) do
-				ring.BackgroundTransparency = 1 - (1 - GLOW_RINGS[index][2]) * strength
+				for _, spin in ipairs(spins) do
+					spin.Rotation = now / 0.9 % 1 * 360
+				end
 			end
 			if self.open then
 				for _, entry in ipairs(rows) do

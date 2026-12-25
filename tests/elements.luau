@@ -689,16 +689,16 @@ do
 			end
 		end
 	end
-	assert(pick and pick.Value == "None" and not find(window.gui, "Pet"), "a pet shows by default")
+	assert(pick and pick.Value == false and not find(window.gui, "Pet"), "a pet shows by default")
 	library:PauseAll()
-	pick:SetValue("Slime")
-	local slime = find(window.gui, "Pet")
-	assert(slime and pet.frame == 0, "the slime did not appear")
+	pick:SetValue(true)
+	local robot = find(window.gui, "Pet")
+	assert(robot and pet.frame == 0, "the robot did not appear")
 	run(0.5)
 	assert(pet.frame == 5, "it does not say hello")
 	-- it wears the theme
 	library.Options.ThemeColor:SetValue("Emerald")
-	assert(find(slime, "Body").ImageColor3 == library:GetPalette().Accent, "the slime kept the old theme's colour")
+	assert(find(robot, "Body").ImageColor3 == library:GetPalette().Accent, "the robot kept the old theme's colour")
 	-- asleep while nothing runs, awake while something does
 	run(12)
 	assert(pet.frame == 3 or pet.frame == 4, "it does not fall asleep: " .. tostring(pet.frame))
@@ -748,15 +748,14 @@ do
 		library.Options.ExorionCorners:SetValue("Soft")
 		assert(knob.CornerRadius.Offset == 6, "the switch knob did not get round again")
 	end
-	pick:SetValue("Ghost")
-	assert(find(window.gui, "Pet") == slime and pet.kind == "Ghost", "the ghost needs its own objects")
-	assert(find(slime, "Details").ImageRectOffset.Y == 288, "the ghost shows the slime's picture")
-	for _, kind in ipairs({ "Cat", "Orbit" }) do
-		pick:SetValue(kind)
-		assert(pet.kind == kind and find(window.gui, "Pet"), kind .. " did not appear")
-	end
-	pick:SetValue("None")
+	assert(find(robot, "Details").ImageRectOffset.Y == 96, "the face is missing")
+	pick:SetValue(false)
 	assert(not find(window.gui, "Pet"), "the pet stayed")
+	-- a pet saved by name in an older version
+	for name, on in pairs({ None = false, Cat = true, Slime = true, Orbit = true }) do
+		assert(pick.Upgrade(name) == on, name .. " is read wrong")
+	end
+	assert(pick.Upgrade(true) == true and pick.Upgrade(false) == false, "the switch is read wrong")
 	os = getmetatable(os).__index
 end
 

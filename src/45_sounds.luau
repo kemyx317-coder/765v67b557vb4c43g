@@ -16,7 +16,7 @@ do
 		close = { 0.4, 0.2 },
 		notice = { 0.35, 0.6 },
 	}
-	-- what the pet says; only the chosen pet's three files are downloaded
+	-- what the robot says; downloaded when it is switched on
 	local VOICES = {
 		petHello = { 0.5, 0.45, "hello" },
 		petHappy = { 0.45, 1.5, "happy" },
@@ -71,19 +71,19 @@ do
 				end
 			end)
 		end
-		-- loads the voice of one pet, or drops it with nil. Yields while it downloads
-		local voiceOf
-		function state.usePet(kind)
-			voiceOf = kind
+		-- loads the robot's voice, or drops it. Yields while it downloads
+		local voiced = false
+		function state.usePet(on)
+			voiced = on
 			for key in pairs(VOICES) do
 				if state.objects[key] then
 					state.objects[key]:Destroy()
 					state.objects[key] = nil
 				end
 			end
-			for key, spec in pairs(kind and VOICES or {}) do
-				local asset = fetch("pets", kind:lower() .. "-" .. spec[3])
-				if voiceOf ~= kind or not (window.gui and window.gui.Parent) then
+			for key, spec in pairs(on and VOICES or {}) do
+				local asset = fetch("pets", "robot-" .. spec[3])
+				if not voiced or not (window.gui and window.gui.Parent) then
 					return
 				end
 				if asset then
@@ -100,7 +100,7 @@ do
 		end)
 		window.scope:Add(function()
 			turn += 1
-			voiceOf = nil
+			voiced = false
 			for _, sound in pairs(state.objects) do
 				sound:Destroy()
 			end

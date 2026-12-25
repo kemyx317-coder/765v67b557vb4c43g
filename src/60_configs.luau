@@ -221,6 +221,9 @@ do
 						and option.Action == actions
 						and (not preferences or preference(option))
 					then
+						if option.Upgrade then -- a value saved by an older version
+							value = option.Upgrade(value)
+						end
 						local kind = KINDS[option.Type]
 						local usable = kind and (kind == true or type(value) == kind)
 						if option.Local and not preferences then

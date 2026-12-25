@@ -73,7 +73,7 @@ do
 	end
 
 	-- ---- Element glow (Settings → Theme) ----
-	-- a soft accent light behind switched-on toggles and slider fills/knobs only (never
+	-- a soft accent light behind switched-on toggles, slider fills/knobs and the island's loading ring (never
 	-- cards, tabs, buttons or fields). Off by default; X.refreshElementGlow applies it.
 	-- The light is a few rounded layers just outside the part, each a step wider and fainter,
 	-- with the part's own corner radius grown by the same step: it follows the shape exactly

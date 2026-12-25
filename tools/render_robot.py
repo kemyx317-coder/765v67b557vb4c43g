@@ -1,7 +1,7 @@
-"""Draw the pets (assets/pets-v3.png). Requires Pillow and numpy.
+"""Draw the robot, the pet of the menu (assets/robot-v1.png). Requires Pillow and numpy.
 
 Six 96x96 frames across: awake, breathing in, blinking, asleep, asleep, happy.
-Two rows per pet, in this order: slime, ghost, cat, orbit. The first row is what the library
+Two rows. The first is what the library
 tints with the theme (white and grey, so it keeps its shading), the second is drawn on top in its
 own colours.
 """
@@ -12,12 +12,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-OUT = Path(__file__).resolve().parent.parent / "assets" / "pets-v3.png"
+OUT = Path(__file__).resolve().parent.parent / "assets" / "robot-v1.png"
 FRAME = 96
 SCALE = 4  # drawn large, then scaled down for smooth edges
 SIZE = FRAME * SCALE
 INK = (18, 22, 40)
-FLOOR = 90  # the line every pet stands on, in frame pixels
+FLOOR = 90  # the line it stands on, in frame pixels
 
 
 def px(*values):
@@ -122,35 +122,6 @@ def clear():
     return Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
 
 
-def face(pose, mood, y, gap=13, eye=(5.2, 7), mouth=True, cheeks=True):
-    """Eyes, mouth and cheeks, centred on 48 at height y."""
-    layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    for side in (-1, 1):
-        x = 48 + side * gap
-        if mood == "open":
-            layer = over(layer, paint(ellipse(pose.box(x - eye[0], y - eye[1], x + eye[0], y + eye[1])), INK))
-            layer = over(layer, paint(ellipse(pose.box(x - 3.2, y - 5, x + 0.8, y - 1)), (255, 255, 255)))
-            layer = over(layer, paint(ellipse(pose.box(x + 1.2, y + 2.2, x + 3, y + 4)), (255, 255, 255), 190))
-        elif mood == "happy":
-            layer = over(layer, paint(stroke(arc_points(pose, x, y + 2, 5.5, 6), 3.2), INK))
-        else:  # closed
-            layer = over(layer, paint(stroke(arc_points(pose, x, y, 5.5, -3), 2.8), INK))
-        if cheeks:
-            spot = ellipse(pose.box(x + side * 4 - 6, y + 8, x + side * 4 + 6, y + 14))
-            layer = over(layer, paint(spot, (255, 120, 160), 170, soft=1.6))
-    if mouth:
-        if mood == "happy":
-            open_mouth = shape(lambda d: d.chord(pose.box(41, y + 1, 55, y + 16), 0, 180, fill=255))
-            layer = over(layer, paint(open_mouth, INK))
-            tongue = ImageChops.multiply(open_mouth, ellipse(pose.box(43, y + 12, 53, y + 20)))
-            layer = over(layer, paint(tongue, (255, 120, 150)))
-        elif mood == "sleep":
-            layer = over(layer, paint(ellipse(pose.box(45.5, y + 9, 50.5, y + 14)), INK))
-        else:
-            layer = over(layer, paint(stroke(arc_points(pose, 48, y + 9, 4.5, -3.5), 2.4), INK))
-    return layer
-
-
 def gloss(pose, x, y, w, h):
     big = paint(ellipse(pose.box(x, y, x + w, y + h)).rotate(28, center=tuple(px(*pose.at(x + w / 2, y + h / 2)))), (255, 255, 255), 200, soft=0.9)
     dot = paint(ellipse(pose.box(x + w + 1, y - 3, x + w + 5, y + 1)), (255, 255, 255), 170, soft=0.3)
@@ -166,68 +137,8 @@ def zzz(step):
     return layer
 
 
-def slime(pose, mood, step):
-    outline = [(48, 24), (67, 33), (78, 55), (82, 78), (70, 89), (48, 90), (26, 89), (14, 78), (18, 55), (29, 33)]
-    mask = shape(lambda d: d.polygon(pose.path(curve(outline)), fill=255))
-    details = over(clear(), gloss(pose, 27, 35, 15, 9))
-    details = over(details, face(pose, mood, 60))
-    return shaded(mask), details
-
-
-def ghost(pose, mood, step):
-    float_up = Pose(pose.wide, pose.tall, pose.lift + 5)
-    hem = 0 if step == 0 else 3
-    outline = [(48, 14), (68, 21), (77, 40), (78, 62), (81 + hem, 80), (72, 85 - hem), (64, 78), (56, 85 - hem), (48, 79), (40, 85 - hem), (32, 78), (24, 85 - hem), (15 - hem, 80), (18, 62), (19, 40), (28, 21)]
-    mask = shape(lambda d: d.polygon(float_up.path(curve(outline, 12)), fill=255))
-    raised = -8 if mood == "happy" else 0
-    for side in (-1, 1):
-        x = 48 + side * 31
-        arm = ellipse(float_up.box(x - 7, 50 + raised, x + 7, 62 + raised))
-        mask = ImageChops.lighter(mask, arm)
-    details = over(clear(), gloss(float_up, 29, 25, 13, 8))
-    details = over(details, face(float_up, mood, 46))
-    return shaded(mask, base=200, lift=55, rim=60), details
-
-
-def cat(pose, mood, step):
-    head = [(48, 30), (68, 35), (78, 52), (77, 68), (64, 78), (48, 80), (32, 78), (19, 68), (18, 52), (28, 35)]
-    body = ellipse(pose.box(24, 62, 72, 91))
-    tail_points = [(68, 84), (80, 82), (86, 72), (84, 62 - step * 3)]
-    tail = stroke(pose.path(tail_points), 9 * pose.wide)
-    ears = blank()
-    for side in (-1, 1):
-        ear = [(48 + side * 29, 50), (48 + side * 31, 17), (48 + side * 8, 34)]
-        ears = ImageChops.lighter(ears, shape(lambda d: d.polygon(pose.path(curve(ear, 20)), fill=255)))
-    skull = shape(lambda d: d.polygon(pose.path(curve(head)), fill=255))
-    mask = ImageChops.lighter(ImageChops.lighter(skull, ears), ImageChops.lighter(body, tail))
-    layer = shaded(ImageChops.lighter(body, tail), base=165, lift=55)
-    layer = over(layer, shaded(ImageChops.lighter(skull, ears)))
-    layer.putalpha(mask)
-    details = clear()
-    for side in (-1, 1):
-        inner = [(48 + side * 26, 40), (48 + side * 28, 24), (48 + side * 16, 33)]
-        details = over(details, paint(shape(lambda d: d.polygon(pose.path(curve(inner, 16)), fill=255)), (255, 150, 180), 215, soft=0.5))
-        for dy in (-2, 4):
-            whisker = stroke(pose.path([(48 + side * 23, 62 + dy), (48 + side * 36, 60 + dy * 1.8)]), 1.4)
-            details = over(details, paint(whisker, INK, 150))
-        paw = ellipse(pose.box(48 + side * 11 - 7, 82, 48 + side * 11 + 7, 91))
-        details = over(details, paint(paw, (255, 255, 255), 90, soft=0.4))
-    details = over(details, gloss(pose, 28, 39, 12, 7))
-    details = over(details, face(pose, mood, 55, mouth=False, cheeks=True))
-    nose = shape(lambda d: d.polygon(pose.path([(44.5, 62), (51.5, 62), (48, 66)]), fill=255))
-    details = over(details, paint(nose, (255, 110, 150)))
-    if mood == "happy":
-        mouth = shape(lambda d: d.chord(pose.box(42, 62, 54, 76), 0, 180, fill=255))
-        details = over(details, paint(mouth, INK))
-    else:
-        for side in (-1, 1):
-            lip = arc_points(pose, 48 + side * 4, 68, 4, -3)
-            details = over(details, paint(stroke(lip, 1.8), INK))
-    return layer, details
-
-
-def orbit(pose, mood, step):
-    """A small drone with one lens for an eye, after the aperture in the logo."""
+def robot(pose, mood, step):
+    """A small robot with one lens for an eye, after the aperture in the logo."""
     hover = Pose(pose.wide, pose.tall, pose.lift + 6)
     shell = ellipse(hover.box(19, 24, 77, 82))
     pods = blank()
@@ -278,21 +189,14 @@ def frames(draw):
         yield index, body.resize((FRAME, FRAME), Image.LANCZOS), details.resize((FRAME, FRAME), Image.LANCZOS)
 
 
-PETS = [slime, ghost, cat, orbit]
-sheet = Image.new("RGBA", (FRAME * 6, FRAME * 2 * len(PETS)), (0, 0, 0, 0))
-drawn = []
-for pet, draw in enumerate(PETS):
-    for index, body, details in frames(draw):
-        sheet.paste(body, (index * FRAME, pet * FRAME * 2))
-        sheet.paste(details, (index * FRAME, pet * FRAME * 2 + FRAME))
-        drawn.append((pet, index, body, details))
+sheet = Image.new("RGBA", (FRAME * 6, FRAME * 2), (0, 0, 0, 0))
+view = Image.new("RGBA", (6 * 112 + 16, 112 + 16), (13, 18, 25, 255))
+for index, body, details in frames(robot):
+    sheet.paste(body, (index * FRAME, 0))
+    sheet.paste(details, (index * FRAME, FRAME))
+    tinted = ImageChops.multiply(body, Image.new("RGBA", body.size, (150, 130, 245, 255)))
+    view.alpha_composite(over(tinted, details), (index * 112 + 16, 16))
 sheet.save(OUT, optimize=True)
-print(f"Rendered assets/pets-v3.png {sheet.size}, {OUT.stat().st_size} bytes")
-
-if len(sys.argv) > 1:  # how the library shows them: the first row tinted, the second on top
-    tints = [(76, 155, 240), (226, 236, 250), (240, 120, 150), (150, 130, 245)]
-    view = Image.new("RGBA", (6 * 112 + 16, len(PETS) * 112 + 16), (13, 18, 25, 255))
-    for pet, index, body, details in drawn:
-        tinted = ImageChops.multiply(body, Image.new("RGBA", body.size, tints[pet] + (255,)))
-        view.alpha_composite(over(tinted, details), (index * 112 + 16, pet * 112 + 16))
+print(f"Rendered assets/{OUT.name} {sheet.size}, {OUT.stat().st_size} bytes")
+if len(sys.argv) > 1:  # how the library shows it: the first row tinted, the second on top
     view.save(sys.argv[1])
