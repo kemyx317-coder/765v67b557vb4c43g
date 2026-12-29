@@ -875,11 +875,14 @@ do
 		if titled then
 			label(frame, config.Title)
 		end
-		local holder = field(
-			frame,
-			{ Position = UDim2.new(0, 0, 1, -28), Size = UDim2.new(1, 0, 0, 28), ClipsDescendants = true },
-			"Frame"
-		)
+		local holder = field(frame, {
+			Name = "InputField",
+			Position = UDim2.new(0, 0, 1, -28),
+			Size = UDim2.new(1, 0, 0, 28),
+			ClipsDescendants = true,
+			-- a place to type is sunk into the card, a button stands out of it
+			Theme = { BackgroundColor3 = "Background" },
+		}, "Frame")
 		window:TrackTouch(frame, function(touch)
 			local height = touch or 28
 			frame.Size = UDim2.new(1, 0, 0, height + (titled and 20 or 0))
@@ -913,7 +916,7 @@ do
 			edge.Transparency = 0.25
 		end)
 		window.scope:Connect(input.FocusLost, function()
-			X.bind(edge, "Color", "Outline")
+			X.bind(edge, "Color", window.effects.edgeSlot())
 			edge.Transparency = 0.35
 			if input.Text ~= self2.Value and not self2:SetValue(input.Text) then
 				input.Text = self2.Value

@@ -97,6 +97,18 @@ end
 return result
 end
 X.PRESETS = {
+Sakura = theme({
+"09090B",
+"121214",
+"1A1A1E",
+"242429",
+"2C2C32",
+"F4B6C8",
+"E58FA8",
+"F1F1F3",
+"8E8E94",
+"FF6450",
+}),
 Mint = theme({
 "090D0C",
 "0F1413",
@@ -254,9 +266,19 @@ White = theme({
 "D93025",
 }),
 }
+local STEPS = { Panel = 0.03, Element = 0.065, Hover = 0.1, Outline = 0.1, DimText = 0.14 }
+local LIGHT_STEPS = { Background = 0.04, Element = 0.02, Hover = 0.05, Outline = 0.08, DimText = 0.14 }
+X.FLAT_PRESETS = {}
+for name, colours in pairs(X.PRESETS) do
+X.FLAT_PRESETS[name] = table.clone(colours)
+for slot, amount in pairs(name == "White" and LIGHT_STEPS or STEPS) do
+colours[slot] = colours[slot]:Lerp(colours.Text, amount)
+end
+end
 X.PRESET_NAMES = {
-"Mint",
 "Mono",
+"Sakura",
+"Mint",
 "Blue",
 "Blush",
 "Crimson",
@@ -2817,16 +2839,15 @@ LayoutOrder = 1,
 window:TrackTouch(header, function(touch)
 header.Size = UDim2.new(1, 0, 0, touch or 40)
 end)
-X.iconTile(header, spec.Icon or "layers", 26, 16, UDim2.new(0, 9, 0.5, -13))
 X.make("TextLabel", {
 Text = title,
-TextSize = 14,
+TextSize = 15,
 Weight = Enum.FontWeight.SemiBold,
 Display = true,
 TextXAlignment = Enum.TextXAlignment.Left,
 TextTruncate = Enum.TextTruncate.AtEnd,
-Position = UDim2.fromOffset(43, 0),
-Size = UDim2.new(1, -101, 1, 0),
+Position = UDim2.fromOffset(12, 0),
+Size = UDim2.new(1, -70, 1, 0),
 Theme = { TextColor3 = "Text" },
 }, header)
 section.chevron =
@@ -3814,11 +3835,13 @@ local frame = row(self, titled and 48 or 28, config.Title, config.Description)
 if titled then
 label(frame, config.Title)
 end
-local holder = field(
-frame,
-{ Position = UDim2.new(0, 0, 1, -28), Size = UDim2.new(1, 0, 0, 28), ClipsDescendants = true },
-"Frame"
-)
+local holder = field(frame, {
+Name = "InputField",
+Position = UDim2.new(0, 0, 1, -28),
+Size = UDim2.new(1, 0, 0, 28),
+ClipsDescendants = true,
+Theme = { BackgroundColor3 = "Background" },
+}, "Frame")
 window:TrackTouch(frame, function(touch)
 local height = touch or 28
 frame.Size = UDim2.new(1, 0, 0, height + (titled and 20 or 0))
@@ -3852,7 +3875,7 @@ X.bind(edge, "Color", "Accent")
 edge.Transparency = 0.25
 end)
 window.scope:Connect(input.FocusLost, function()
-X.bind(edge, "Color", "Outline")
+X.bind(edge, "Color", window.effects.edgeSlot())
 edge.Transparency = 0.35
 if input.Text ~= self2.Value and not self2:SetValue(input.Text) then
 input.Text = self2.Value
@@ -4652,6 +4675,7 @@ Theme = { BackgroundColor3 = "Hover" },
 }, track),
 5
 )
+outline(pill, 0.2) -- the chosen page is a raised piece, on glass a lit one
 function handle:Select(which)
 local index = type(which) == "number" and which or table.find(names, which)
 local page = index and handle.Pages[index]
@@ -5406,6 +5430,141 @@ return self
 end
 end
 do
+local GAP = 6
+function X.pickTiles(section, option, config)
+local window = section.window
+local list = option.Frame
+list.Visible = false
+local head = config.Title and 22 or 0
+local panel = section:AddPanel(head + config.Height)
+panel.Name = "PickTiles"
+if config.Title then
+X.make("TextLabel", {
+Text = config.Title,
+TextXAlignment = Enum.TextXAlignment.Left,
+Size = UDim2.new(1, 0, 0, 18),
+Theme = { TextColor3 = "Text" },
+}, panel)
+end
+for _, entry in ipairs(window.searchable) do
+if entry.row == list then
+entry.row = panel
+end
+end
+option.Frame, option.Root = panel, panel
+local tiles = {}
+local function mark()
+for value, tile in pairs(tiles) do
+local on = option.Value == value
+X.bind(tile.edge, "Color", on and "Accent" or "Outline")
+tile.edge.Transparency = on and 0 or 0.25
+tile.edge.Thickness = on and 2 or 1
+end
+end
+local function arrange()
+local height = math.max(config.Height, window:TouchTarget() or 0)
+local columns = config.Columns
+for index, value in ipairs(option.Values) do
+local column, line = (index - 1) % columns, math.floor((index - 1) / columns)
+tiles[value].button.Size = UDim2.new(1 / columns, -GAP * (columns - 1) / columns, 0, height)
+tiles[value].button.Position =
+UDim2.new(column / columns, column * GAP / columns, 0, head + line * (height + GAP))
+end
+local lines = math.ceil(#option.Values / columns)
+panel.Size = UDim2.new(1, 0, 0, head + math.max(0, lines * (height + GAP) - GAP))
+end
+local function build()
+for _, tile in pairs(tiles) do
+tile.button:Destroy()
+end
+table.clear(tiles)
+for _, value in ipairs(option.Values) do
+local button = X.round(
+X.make("TextButton", {
+Name = "Pick_" .. tostring(value),
+Text = "",
+ClipsDescendants = true,
+Theme = { BackgroundColor3 = "Element" },
+}, panel),
+7
+)
+local edge = X.stroke(button, "Outline", 0.25)
+edge.Name = "PickEdge"
+edge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+tiles[value] = { button = button, edge = edge }
+config.Draw(button, value)
+button.Activated:Connect(function()
+if option.Value ~= value then
+X.playSound(window, "click")
+option:SetValue(value)
+end
+end)
+end
+arrange()
+mark()
+end
+local setValues = option.SetValues
+function option:SetValues(...)
+local result = setValues(self, ...)
+build()
+return result
+end
+build()
+window:TrackTouch(panel, arrange)
+option:OnChanged(mark)
+return { Root = panel, Mark = mark }
+end
+function X.pickName(tile, text, alone)
+return X.make("TextLabel", {
+Name = "PickName",
+Text = text,
+TextSize = 12,
+Weight = Enum.FontWeight.Medium,
+TextTruncate = Enum.TextTruncate.AtEnd,
+Position = alone and UDim2.fromOffset(4, 0) or UDim2.new(0, 4, 1, -20),
+Size = alone and UDim2.new(1, -8, 1, 0) or UDim2.new(1, -8, 0, 16),
+Theme = { TextColor3 = "Text" },
+}, tile)
+end
+function X.drawTheme(tile, name, colours)
+X.unbind(tile, "BackgroundColor3")
+tile.BackgroundColor3 = colours.Background
+local function part(parent, colour, position, size, radius)
+local frame = X.make("Frame", { Position = position, Size = size }, parent)
+frame.BackgroundColor3 = colour
+return X.round(frame, radius)
+end
+local card = part(tile, colours.Element, UDim2.fromOffset(6, 6), UDim2.new(1, -12, 0, 18), 5)
+part(card, colours.DimText, UDim2.new(0, 6, 0.5, -1), UDim2.new(0.38, 0, 0, 3), 2)
+part(card, colours.Accent, UDim2.new(1, -21, 0.5, -4), UDim2.fromOffset(15, 8), 4)
+local label = X.pickName(tile, name)
+X.unbind(label, "TextColor3")
+label.TextColor3 = colours.Text
+end
+function X.drawStyle(tile, name)
+local small = X.make("Frame", {
+Position = UDim2.new(0.5, -17, 0, 8),
+Size = UDim2.fromOffset(34, 20),
+Theme = { BackgroundColor3 = name == "Glass" and "Text" or "Background" },
+}, tile)
+if name ~= "Sharp" then
+X.round(small, name == "Glass" and 8 or 5)
+end
+if name == "Glass" then
+X.make("UIGradient", {
+Rotation = 60,
+Transparency = NumberSequence.new({
+NumberSequenceKeypoint.new(0, 0.45),
+NumberSequenceKeypoint.new(1, 0.92),
+}),
+}, small)
+end
+local slot = name == "Neon" and "Accent" or name == "Glass" and "Text" or "DimText"
+X.stroke(small, slot, name == "Glass" and 0.4 or name == "Neon" and 0 or 0.5)
+X.pickName(tile, name)
+end
+end
+do
 function X.assetDir()
 return X.assetFolder or "ExorionHub/assets"
 end
@@ -5530,7 +5689,7 @@ sidebar = 0.1, -- over its own plate, so it reads as solid
 card = 0.28, -- cards, over the window
 tile = 0.4, -- small cards on the island and dashboard
 tileHover = 0.25,
-control = 0.3, -- buttons, boxes and switched-off switches
+control = 0.55, -- buttons, boxes and switched-off switches
 float = 0.04,
 popup = 0.02, -- lists that open over other controls
 dialog = 0.08,
@@ -5722,6 +5881,35 @@ rim.Transparency = 0.6
 end
 end
 local frosted = setmetatable({}, { __mode = "k" })
+local GLASS_PARTS = { InputField = true, Search = true, Minimize = true, Close = true }
+local lit = setmetatable({}, { __mode = "k" })
+local function light(object)
+local edge = object:FindFirstChildOfClass("UIStroke")
+if not edge or edge.Name == "PickEdge" then
+return
+end
+if not lit[edge] then
+if not state.glassOn then
+return
+end
+lit[edge] = X.make("UIGradient", {
+Rotation = 90,
+Transparency = NumberSequence.new({
+NumberSequenceKeypoint.new(0, 0.5),
+NumberSequenceKeypoint.new(0.45, 0.85),
+NumberSequenceKeypoint.new(1, 0.92),
+}),
+}, edge)
+end
+lit[edge].Enabled = state.glassOn
+local from, to = "Outline", "Text"
+if not state.glassOn then
+from, to = to, from
+end
+if X.slotOf(edge, "Color") == from then
+X.bind(edge, "Color", to)
+end
+end
 function state.frost(object)
 if object.Name == "SwitchBox" then
 local off = X.slotOf(object, "BackgroundColor3") == "Element"
@@ -5736,6 +5924,7 @@ or object.BackgroundTransparency > 0.5
 or (
 X.slotOf(object, "BackgroundColor3") ~= "Element"
 and X.slotOf(object, "BackgroundColor3") ~= "Hover"
+and not GLASS_PARTS[object.Name]
 )
 then
 return
@@ -5743,12 +5932,16 @@ end
 frosted[object] = object.BackgroundTransparency
 end
 object.BackgroundTransparency = state.glassOn and GLASS.control or frosted[object]
+light(object)
 end
 function state.frostAll()
 for _, section in ipairs(window.sections) do
 for _, object in ipairs(section.Root:GetDescendants()) do
 state.frost(object)
 end
+end
+for _, object in ipairs(window.header:GetChildren()) do
+state.frost(object)
 end
 if not state.glassOn then
 for object in pairs(frosted) do
@@ -5818,14 +6011,14 @@ blur = nil
 end
 end)
 function state.setGlass(enabled, transparency)
-window.surface.BackgroundTransparency = enabled and (GLASS.window + transparency * 0.5)
-or transparency
+window.surface.BackgroundTransparency = enabled and (GLASS.window + transparency) or transparency
+plate.BackgroundTransparency = 0.04 + transparency * 1.5
+window.sidebar.BackgroundTransparency = enabled and GLASS.sidebar + transparency or 0
 if enabled == state.glassOn then
 return
 end
 state.glassOn = enabled
 state.refreshBlur()
-window.sidebar.BackgroundTransparency = enabled and GLASS.sidebar or 0
 plate.Visible = enabled
 window.surfaceEdge.Enabled = not enabled
 window.sidebarEdge.Enabled = not enabled
@@ -9958,11 +10151,14 @@ nameBox:SetValue(selection)
 end
 local choice = configs.startup()
 status:SetValue(
-("loaded: %s  |  files: %s%s"):format(
+("Loaded now: %s\nOn start: %s%s"):format(
 configs.loaded or "none",
 choice.Config
-or (choice.LoadLast and ("last used (" .. (choice.Last or "none") .. ")") or "none"),
-choice.Config and choice.Start and " (with actions)" or ""
+or (
+choice.LoadLast and ("the last one used (" .. (choice.Last or "none") .. ")")
+or "none"
+),
+choice.Config and choice.Start and ", and starts its features" or ""
 )
 )
 end
@@ -10014,43 +10210,47 @@ notify("Deleted " .. name .. ".")
 end)
 end
 )
+files:AddDivider("on start")
 local starts
 pair(
 files,
-"Set autoload",
+"Load on start",
 function()
 configs.setAutoload(typed, starts.Value)
 refresh()
 notify(typed .. " will load on start.")
 end,
-"Clear autoload",
+"Do not load",
 function()
 configs.setAutoload(nil)
 refresh()
 end
 )
-status = files:AddParagraph({ Content = "loaded: none" })
+status = files:AddParagraph({ Content = "Loaded now: none" })
 local choice = configs.startup()
 files:AddDropdown("AutoloadMode", {
-Title = "Autoload mode",
+Title = "Load on start for",
 Values = { "Global", "Per account" },
+Display = function(value)
+return value == "Per account" and "Only this account" or "Every account"
+end,
 Default = choice.Mode,
 Save = false,
 Callback = function(value)
-guard("Autoload mode", function()
+guard("Load on start", function()
 configs.writeStartup({ Mode = value })
 refresh()
 end)()
 end,
 })
 starts = files:AddToggle("DefaultStarts", {
-Title = "Autoload starts features",
-Description = "Off: only preferences load",
+Title = "Also start its features",
+Description = "Off: only the settings load",
 Default = choice.Start,
 Save = false,
 Callback = function(value)
 if window.ready then
-guard("Autoload", function()
+guard("Load on start", function()
 configs.writeStartup({ Start = value })
 refresh()
 end)()
@@ -10058,13 +10258,13 @@ end
 end,
 })
 files:AddToggle("LoadLast", {
-Title = "Autoload last used",
-Description = "Used when no autoload config is set",
+Title = "Load the last one used",
+Description = "When no config is picked to load on start",
 Default = choice.LoadLast,
 Save = false,
 Callback = function(value)
 if window.ready then
-guard("Autoload", function()
+guard("Load on start", function()
 configs.writeStartup({ LoadLast = value })
 refresh()
 end)()
@@ -10072,14 +10272,15 @@ end
 end,
 })
 local autosave = files:AddToggle("AutosaveConfig", {
-Title = "Autosave loaded config",
+Title = "Save changes by itself",
+Description = "Into the config that is loaded now",
 Default = false,
 Callback = function(value)
 configs.autosave = value
 end,
 })
 autosave.Local = true
-button(files, "Refresh list", function()
+window.scope:Connect(tab.button.Activated, function()
 refresh()
 end)
 files:AddDivider("share")
@@ -10135,16 +10336,20 @@ end)
 if not configs.persistent then
 files:AddParagraph({ Content = "No file access: configs last for this session only." })
 end
-local menuCard = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 1 })
-local menuPages = X.cardTabs(menuCard, { "Window", "Overlays", "Sound & pet", "Privacy" })
-local menu, overlays = menuPages.Pages[1], menuPages.Pages[2]
-local fun, privacy = menuPages.Pages[3], menuPages.Pages[4]
+local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
+local themePages = X.cardTabs(theme, { "Look", "Glass", "Effects", "Colors" })
+local looks, glassPage = themePages.Pages[1], themePages.Pages[2]
+local backdrop, custom = themePages.Pages[3], themePages.Pages[4]
+local menuCard = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 2 })
+local menuPages = X.cardTabs(menuCard, { "General", "Window", "On screen", "Sound" })
+local menu, frame = menuPages.Pages[1], menuPages.Pages[2]
+local overlays, fun = menuPages.Pages[3], menuPages.Pages[4]
 local function localOnly(control)
 control.Local = true
 return control
 end
 localOnly(menu:AddKeybind("MenuKey", {
-Title = "Toggle menu",
+Title = "Menu key",
 Default = window.toggleKey and window.toggleKey.Name or "RightAlt",
 Callback = function(value)
 local ok, key = pcall(function()
@@ -10160,7 +10365,7 @@ id,
 )
 end
 localOnly(menu:AddKeybind("StopAllKey", {
-Title = "Stop all key",
+Title = "Stop everything",
 Description = "Switches every running feature off at once",
 Default = "None",
 Pressed = function()
@@ -10168,14 +10373,13 @@ library:PauseAll()
 notify("Everything is stopped.")
 end,
 }))
-local effectsCard = tab:AddSection({ Title = "Effects", Icon = "image", Column = 2 })
 localOnly(
 toggle(
 "AutoHide",
-"Auto hide UI after execute",
+"Start hidden",
 false,
 function() end,
-"Starts hidden; use the toggle key"
+"The menu stays closed until you press its key"
 )
 )
 toggle("Watermark", "Watermark", false, function(value)
@@ -10191,20 +10395,20 @@ effects.watermarkAt = value
 effects.sample()
 end,
 })
-toggle("MobileButton", "Mobile toggle button", true, function(value)
+toggle("MobileButton", "Round menu button", true, function(value)
 window:SetMobileButton(value)
-end, "A round button that brings the hub back while it is hidden", overlays)
+end, "Opens the menu again while it is hidden", overlays)
 toggle("CustomCursor", "Custom cursor", false, function(value)
 effects.cursor = value
-end, nil, effectsCard)
+end, nil, frame)
 toggle("DimBackground", "Dim background", false, function(value)
 effects.dim = value
-end, "Darkens the game behind the menu", effectsCard)
+end, "Darkens the game behind the menu", backdrop)
 local function weather(key, value)
 effects[key] = value
 effects.buildWeather()
 end
-effectsCard:AddDropdown("Weather", {
+backdrop:AddDropdown("Weather", {
 Title = "Weather",
 Values = X.WEATHER,
 Default = "Off",
@@ -10212,23 +10416,26 @@ Callback = function(value)
 weather("weather", value)
 end,
 })
-effectsCard:AddDropdown("WeatherArea", {
-Title = "Weather area",
+backdrop:AddDropdown("WeatherArea", {
+Title = "Where it falls",
 Values = { "Inside UI", "Whole screen" },
+Display = function(value)
+return value == "Inside UI" and "Inside the menu" or value
+end,
 Default = "Inside UI",
 Callback = function(value)
 weather("weatherArea", value)
 end,
 })
-toggle("WeatherMinimized", "Weather when minimized", false, function(value)
+toggle("WeatherMinimized", "Weather while closed", false, function(value)
 effects.weatherMinimized = value
-end, "Keeps whole-screen weather falling while the menu is hidden", effectsCard)
+end, "Keeps falling over the screen while the menu is closed", backdrop)
 for _, spec in ipairs({
 { "WeatherAmount", "Weather amount", "weatherAmount" },
 { "WeatherSize", "Weather size", "weatherSize" },
 }) do
 local last
-effectsCard:AddSlider(spec[1], {
+backdrop:AddSlider(spec[1], {
 Title = spec[2],
 Min = 25,
 Max = 250,
@@ -10244,33 +10451,27 @@ end,
 end
 toggle("DraggableCards", "Draggable cards", true, function(value)
 window.draggableCards = value
-end, "Drag a card by its header to move it")
-toggle("CollapseSidebar", "Collapse sidebar", false, function(value)
+end, "Drag a card by its title to move it", frame)
+toggle("CollapseSidebar", "Small sidebar", false, function(value)
 window:SetSidebarCollapsed(value)
-end)
+end, "Shows only the icons", frame)
 local reduced, saver = false, false
 local function motion()
 X.setInstant(reduced or saver)
 end
-toggle("ExorionReduceMotion", "Reduce UI motion", false, function(value)
+toggle("ExorionReduceMotion", "Less motion", false, function(value)
 reduced = value
 motion()
-end, nil, privacy)
+end)
 toggle("ExorionPerformance", "Performance saver", false, function(value)
 saver = value
 window.saver, effects.saver, window.dashboard.saver = value, value, value
 effects.refreshBlur()
 motion()
-end, "No motion, weather, blur or model previews, and slower refreshing", privacy)
+end, "No motion, weather, blur or model previews, and slower refreshing")
 toggle("ExorionStreamer", "Streamer mode", false, function(value)
 window:SetStreamer(value)
-end, "Hides your name, avatar, Job ID and webhook address", privacy)
-toggle("ExorionHideOverlays", "Hide dashboard and Island in menu", true, function(value)
-window.hideOverlays = value
-if window.ready then
-window:RefreshOverlays()
-end
-end, "They come back when you close the menu", privacy)
+end, "Hides your name, avatar, Job ID and webhook address")
 toggle("ExorionHideUnused", "Hide unused settings", true, function(value)
 window.hideUnused = value
 window:RefreshShown()
@@ -10279,20 +10480,20 @@ toggle("ExorionMarkChanged", "Mark changed settings", true, function(value)
 window.markChanged = value
 window:RefreshMarks()
 end, "A dot beside every setting you changed. Right-click it (or hold it on a phone) to reset")
-button(menu, "Reset card layout", function()
+button(frame, "Reset card layout", function()
 for _, other in ipairs(window.tabs) do
 other:ResetLayout()
 other:_arrange()
 end
 configs.dirty()
 end)
-localOnly(toggle("AutoScale", "Auto scale to screen", true, function(value)
+localOnly(toggle("AutoScale", "Size to fit the screen", true, function(value)
 window.autoScale = value
 window:Fit()
-end))
+end, nil, frame))
 local pending
-localOnly(menu:AddSlider("UIScale", {
-Title = "UI scale",
+localOnly(frame:AddSlider("UIScale", {
+Title = "Menu size",
 Min = 0.6,
 Max = 1.6,
 Default = 1,
@@ -10312,7 +10513,7 @@ end
 end)
 end,
 }))
-menu:AddDropdown("Font", {
+frame:AddDropdown("Font", {
 Title = "Font",
 Values = X.FONT_NAMES,
 Default = "Roboto",
@@ -10324,6 +10525,12 @@ end, "The window with live numbers, while a feature runs", overlays)
 toggle("ExorionIsland", "Show island", true, function(value)
 window.island:SetEnabled(value)
 end, "The pill at the top that shows what is running", overlays)
+toggle("ExorionHideOverlays", "Hide them while the menu is open", true, function(value)
+window.hideOverlays = value
+if window.ready then
+window:RefreshOverlays()
+end
+end, "The dashboard and the island come back when you close it", overlays)
 localOnly(overlays:AddToggle("KeybindList", {
 Title = "Keybind list",
 Description = "A small list over the game of every bound key. Drag it by its title.",
@@ -10332,29 +10539,29 @@ Callback = function(value)
 window.keyList:SetEnabled(value)
 end,
 }))
-local function petOn(value)
-if type(value) == "string" then
-return value ~= "None"
-end
-return value
-end
-fun:AddToggle("ExorionPet", {
-Title = "Robot pet",
-Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
-Default = petOn(options.Pet) == true,
-Callback = window.pet.Set,
-}).Upgrade =
-petOn
 localOnly(overlays:AddToggle("CommandBar", {
-Title = "Command bar",
+Title = "Quick search",
 Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
 Default = true,
 Callback = function(value)
 window.commands.enabled = value
 end,
 }))
+local function petOn(value)
+if type(value) == "string" then
+return value ~= "None"
+end
+return value
+end
+overlays:AddToggle("ExorionPet", {
+Title = "Robot pet",
+Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
+Default = petOn(options.Pet) == true,
+Callback = window.pet.Set,
+}).Upgrade =
+petOn
 localOnly(fun:AddToggle("UISounds", {
-Title = "UI sounds",
+Title = "Menu sounds",
 Description = "Clicks on buttons and switches, ticks on tabs and sliders.",
 Default = true,
 Callback = function(value)
@@ -10372,7 +10579,7 @@ window.sounds.volume = value / 100
 end,
 }))
 localOnly(fun:AddToggle("ExorionPetSounds", {
-Title = "Pet sounds",
+Title = "Robot sounds",
 Description = "It says hello, cheers when a feature starts, and dozes off",
 Default = true,
 Callback = function(value)
@@ -10390,7 +10597,7 @@ task.delay(0.4, X.playSound, window, "on")
 end
 end,
 }))
-menu:AddDropdown("TitleFont", {
+frame:AddDropdown("TitleFont", {
 Title = "Title font",
 Description = "Window name, card titles and banner titles.",
 Values = X.DISPLAY_FONT_NAMES,
@@ -10398,7 +10605,7 @@ Default = "Same as text",
 Searchable = true,
 Callback = X.setDisplayFont,
 })
-button(menu, "Unload", function()
+button(menu, "Close the panel", function()
 library:Destroy()
 end, true)
 local priority = options.TaskPriority
@@ -10407,10 +10614,6 @@ local section = tab:AddSection({ Title = "Priority", Icon = "layers", Column = 1
 window.PrioritySection = section
 X.priorityEditor(window, section, priority)
 end
-local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
-local themePages = X.cardTabs(theme, { "Theme", "Glass", "Background", "Custom" })
-local looks, glassPage = themePages.Pages[1], themePages.Pages[2]
-local backdrop, custom = themePages.Pages[3], themePages.Pages[4]
 local preset
 local pickers = {}
 local function resolveThemeName(name)
@@ -10428,14 +10631,24 @@ Text = "eaf0f8",
 DimText = "8592a6",
 Risky = "ff6450",
 }
-local hadRetired = false
+local initialTheme = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
+local hadRetired, flat = false, X.FLAT_PRESETS[initialTheme]
 local function upgradeTheme(name)
-hadRetired = name == "Exorion" and configs.themes[name] == nil
+local own = configs.themes[name] ~= nil
+hadRetired = name == "Exorion" and not own
+flat = not own and X.FLAT_PRESETS[resolveThemeName(name)] or nil
 return hadRetired and X.DEFAULT_THEME or name
 end
 local function upgradeColour(slot, value)
-if hadRetired and tostring(value):lower():gsub("#", "") == RETIRED[slot] then
+local hex = tostring(value):lower():gsub("#", "")
+if hadRetired and hex == RETIRED[slot] then
 return "#" .. X.PRESETS[X.DEFAULT_THEME][slot]:ToHex()
+elseif flat and hex == flat[slot]:ToHex():lower() then
+for name, colours in pairs(X.FLAT_PRESETS) do
+if colours == flat then
+return "#" .. X.PRESETS[name][slot]:ToHex()
+end
+end
 end
 return value
 end
@@ -10480,7 +10693,7 @@ table.sort(own)
 table.move(own, 1, #own, #names + 1, names)
 return names
 end
-local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
+local initial = initialTheme
 local active = initial
 local function sameColours(one, other)
 for _, slot in ipairs(X.SLOTS) do
@@ -10517,6 +10730,8 @@ CardGlow = false,
 AccentGradient = false,
 ExorionBorder = "None",
 ExorionCorners = "Soft",
+WindowOpacity = 100,
+CardOpacity = 100,
 },
 Glass = {
 LiquidGlass = true,
@@ -10525,6 +10740,8 @@ CardGlow = false,
 AccentGradient = false,
 ExorionBorder = "Frost",
 ExorionCorners = "Round",
+WindowOpacity = 85,
+CardOpacity = 100,
 },
 Neon = {
 LiquidGlass = false,
@@ -10533,6 +10750,8 @@ CardGlow = true,
 AccentGradient = true,
 ExorionBorder = "Alive",
 ExorionCorners = "Soft",
+WindowOpacity = 100,
+CardOpacity = 100,
 },
 Sharp = {
 LiquidGlass = false,
@@ -10541,21 +10760,38 @@ CardGlow = false,
 AccentGradient = false,
 ExorionBorder = "None",
 ExorionCorners = "Sharp",
+WindowOpacity = 100,
+CardOpacity = 100,
 },
 }
-looks:AddDropdown("ExorionStyle", {
+preset = looks:AddDropdown("ThemeColor", {
+Title = "Theme",
+Values = themeNames(),
+Default = initial,
+Searchable = true,
+Callback = pickTheme,
+})
+preset.Upgrade = upgradeTheme
+X.pickTiles(looks, preset, {
+Columns = 4,
+Height = 48,
+Draw = function(tile, name)
+X.drawTheme(tile, name, presetColours(name) or X.PRESETS[X.DEFAULT_THEME])
+end,
+})
+local style = looks:AddDropdown("ExorionStyle", {
 Title = "Style",
 Description = "Sets glass, glow, border and corners in one go. Change any of them after.",
 Values = { "Clean", "Glass", "Neon", "Sharp" },
 AllowNull = true,
 Save = false,
 Callback = function(name)
-local style = STYLES[name]
-if not style or not window.ready or configs.applying then
+local wanted = STYLES[name]
+if not wanted or not window.ready or configs.applying then
 return
 end
 local before = {}
-for id, value in pairs(style) do
+for id, value in pairs(wanted) do
 local option = library.Options[id]
 if option then
 before[id] = option.Value
@@ -10569,26 +10805,8 @@ end
 end)
 end,
 })
-preset = looks:AddDropdown("ThemeColor", {
-Title = "Active theme",
-Values = themeNames(),
-Default = initial,
-Searchable = true,
-Callback = pickTheme,
-})
-preset.Upgrade = upgradeTheme
-local swatches = looks:AddPanel(24)
-X.list(swatches, 4, { FillDirection = Enum.FillDirection.Horizontal })
-for _, slot in ipairs({ "Background", "Panel", "Element", "Accent", "Accent2", "Text" }) do
-local swatch = X.round(
-X.make("Frame", {
-Size = UDim2.new(1 / 6, -4, 1, 0),
-Theme = { BackgroundColor3 = slot },
-}, swatches),
-5
-)
-X.stroke(swatch, "Outline")
-end
+local styleTiles =
+X.pickTiles(looks, style, { Title = "Style", Columns = 4, Height = 54, Draw = X.drawStyle })
 configs.onThemes = function()
 preset:SetValues(themeNames())
 end
@@ -10606,7 +10824,7 @@ effects.setGlass(look.glass, (100 - look.window) / 100)
 end
 localOnly(glassPage:AddToggle("LiquidGlass", {
 Title = "Liquid Glass",
-Description = "See-through panels in the theme's own colour, with a soft lit edge.",
+Description = "See-through panels in the colors of your theme",
 Default = false,
 Callback = function(value)
 look.glass = value
@@ -10614,9 +10832,33 @@ surface()
 cards()
 end,
 }))
+glassPage:AddSlider("WindowOpacity", {
+Title = "Window opacity",
+Description = "Lower shows more of the game",
+Min = 70,
+Max = 100,
+Default = 100,
+Suffix = "%",
+Callback = function(value)
+look.window = value
+surface()
+end,
+})
+glassPage:AddSlider("CardOpacity", {
+Title = "Card opacity",
+Description = "Lower shows more of what is behind the cards",
+Min = 65,
+Max = 100,
+Default = 100,
+Suffix = "%",
+Callback = function(value)
+look.card = value
+cards()
+end,
+})
 localOnly(glassPage:AddToggle("LiquidGlassBlur", {
-Title = "Glass blur",
-Description = "Blurs the game view while the window is open and Liquid Glass is on.",
+Title = "Blur the game",
+Description = "While the menu is open",
 Default = true,
 Callback = function(value)
 effects.glassBlur = value
@@ -10635,14 +10877,10 @@ end,
 }))
 X.showWhen("LiquidGlassBlur", "LiquidGlass")
 X.showWhen("LiquidGlassBlurStrength", { LiquidGlass = true, LiquidGlassBlur = true })
-looks:AddDropdown("ExorionBorder", {
-Title = "Border",
-Description = "The edge of the menu, the island, the dashboard and pulled-out cards. Alive glows while a feature runs.",
-Values = X.BORDERS,
-Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
-Callback = window.borders.Set,
-})
-looks:AddDropdown("ExorionCorners", {
+local function named(tile, name)
+X.pickName(tile, name, true)
+end
+local corners = looks:AddDropdown("ExorionCorners", {
 Title = "Corners",
 Values = X.CORNER_STYLES,
 Default = "Soft",
@@ -10650,7 +10888,17 @@ Callback = function(value)
 X.setCorners(window.gui, value)
 end,
 })
-looks:AddToggle("WindowGlow", {
+X.pickTiles(looks, corners, { Title = "Corners", Columns = 3, Height = 30, Draw = named })
+local border = looks:AddDropdown("ExorionBorder", {
+Title = "Border",
+Description = "The edge of the menu, the island, the dashboard and pulled-out cards. Alive glows while a feature runs.",
+Values = X.BORDERS,
+Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
+Callback = window.borders.Set,
+})
+X.pickTiles(looks, border, { Title = "Border", Columns = 4, Height = 30, Draw = named })
+backdrop:AddDivider("glow")
+backdrop:AddToggle("WindowGlow", {
 Title = "Window glow",
 Default = false,
 Callback = function(value)
@@ -10658,49 +10906,26 @@ window.windowGlow = value
 window.glow.ImageColor3 = value and X.colors.Accent or Color3.new(0, 0, 0)
 end,
 })
-looks:AddToggle("CardGlow", {
-Title = "Element glow",
+backdrop:AddToggle("CardGlow", {
+Title = "Glow on switches",
 Description = "Soft accent glow on switched-on toggles, sliders and the island's loading ring.",
 Callback = function(value)
 look.cards = value
 cards()
 end,
 })
-glassPage:AddSlider("CardOpacity", {
-Title = "Card opacity",
-Min = 65,
-Max = 100,
-Default = 100,
-Suffix = "%",
-Callback = function(value)
-look.card = value
-cards()
-end,
-})
-glassPage:AddSlider("WindowOpacity", {
-Title = "Window opacity",
-Min = 70,
-Max = 100,
-Default = 100,
-Suffix = "%",
-Callback = function(value)
-look.window = value
-surface()
-end,
-})
-looks:AddDivider("gradient")
 local function gradient(key, value)
 effects[key] = value
 effects.refreshGradients()
 end
-looks:AddToggle("AccentGradient", {
-Title = "Accent gradient",
+backdrop:AddToggle("AccentGradient", {
+Title = "Two-color fade",
 Callback = function(value)
 gradient("accentGradient", value)
 end,
 })
-looks:AddSlider("GradientAngle", {
-Title = "Gradient angle",
+backdrop:AddSlider("GradientAngle", {
+Title = "Fade angle",
 Min = 0,
 Max = 360,
 Default = 45,
@@ -10709,8 +10934,30 @@ Callback = function(value)
 gradient("angle", value)
 end,
 })
-local titles = { DimText = "Dim text", Accent2 = "Accent 2" }
-for _, slot in ipairs(X.SLOTS) do
+local titles = {
+Background = "Page",
+Panel = "Cards",
+Element = "Buttons",
+Hover = "Buttons under the mouse",
+Outline = "Lines",
+Accent = "Main color",
+Accent2 = "Second color",
+Text = "Text",
+DimText = "Small text",
+Risky = "Warnings",
+}
+for _, slot in ipairs({
+"Accent",
+"Accent2",
+"Background",
+"Panel",
+"Element",
+"Hover",
+"Outline",
+"Text",
+"DimText",
+"Risky",
+}) do
 pickers[slot] = custom:AddColorpicker("Color_" .. slot, {
 Title = titles[slot] or slot,
 Default = X.colors[slot],
@@ -10741,7 +10988,7 @@ end)
 end,
 }))
 backdrop:AddSlider("WallpaperDim", {
-Title = "Wallpaper dim",
+Title = "Darken wallpaper",
 Min = 0,
 Max = 1,
 Rounding = 2,
@@ -10759,34 +11006,10 @@ function()
 wallpaper:SetValue("")
 end
 )
-custom:AddDivider("icon")
-local function useIcon(value)
-task.spawn(function()
-local image, problem = X.resolveImage(value)
-if not image then
-notify(problem)
-else
-window:SetIcon(image ~= "" and image or nil)
-end
+button(custom, "Reset colors", function()
+applyPreset(preset.Value)
+configs.dirty()
 end)
-end
-local icon = localOnly(custom:AddInput("WindowIcon", {
-Title = "Icon",
-Label = false,
-Placeholder = "image url or rbxassetid://...",
-Callback = useIcon,
-}))
-pair(
-custom,
-"Apply icon",
-function()
-useIcon(icon.Value)
-end,
-"Reset icon",
-function()
-icon:SetValue("")
-end
-)
 custom:AddDivider("your themes")
 local themeName, themeCode = "", ""
 local function snapshot()
@@ -10824,7 +11047,7 @@ end,
 "Delete theme",
 function()
 local name = preset.Value
-assert(configs.themes[name], "pick one of your own themes under Active theme")
+assert(configs.themes[name], "pick one of your own themes under Look > Theme")
 confirm("Delete theme", "Delete " .. name .. "?", function()
 configs.themes[name] = nil
 configs.onThemes()
@@ -10870,10 +11093,49 @@ end
 store(themeName ~= "" and themeName or "Imported", colours)
 notify("Theme imported.")
 end)
-button(custom, "Reset theme", function()
-applyPreset(preset.Value)
-configs.dirty()
+custom:AddDivider("logo")
+local function useIcon(value)
+task.spawn(function()
+local image, problem = X.resolveImage(value)
+if not image then
+notify(problem)
+else
+window:SetIcon(image ~= "" and image or nil)
+end
 end)
+end
+local icon = localOnly(custom:AddInput("WindowIcon", {
+Title = "Icon",
+Label = false,
+Placeholder = "image url or rbxassetid://...",
+Callback = useIcon,
+}))
+pair(
+custom,
+"Apply icon",
+function()
+useIcon(icon.Value)
+end,
+"Reset icon",
+function()
+icon:SetValue("")
+end
+)
+local function readStyle()
+local found
+for name, wanted in pairs(STYLES) do
+local same = true
+for id, value in pairs(wanted) do
+same = same and library.Options[id].Value == value
+end
+found = same and name or found
+end
+style:SetValue(found, true)
+styleTiles.Mark()
+end
+for id in pairs(STYLES.Clean) do
+library.Options[id]:OnChanged(readStyle)
+end
 local Options = library.Options
 local function weathered()
 return Options.Weather.Value ~= "Off"
@@ -11144,7 +11406,7 @@ NumberSequenceKeypoint.new(1, 0.86),
 }, glow)
 local title = X.make("TextLabel", {
 Name = "BannerTitle",
-Text = "Exorion",
+Text = "Join our Discord",
 TextSize = 17,
 Weight = Enum.FontWeight.Bold,
 Display = true,
@@ -11595,9 +11857,6 @@ end)
 local guild = ok and type(reply) == "table" and reply.guild
 if type(guild) ~= "table" or library.Unloaded then
 return
-end
-if type(guild.name) == "string" and guild.name ~= "" then
-title.Text = guild.name
 end
 if reply.approximate_member_count then
 subtitle.Text = ("%s members · %s online"):format(
@@ -13944,7 +14203,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.25.0"
+Exorion.Version = "2.27.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

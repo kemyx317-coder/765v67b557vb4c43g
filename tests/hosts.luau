@@ -117,7 +117,7 @@ local function priorityButton(win, title)
 	end
 	error("Missing priority button: " .. title)
 end
-assert(window.SettingsTab and #window.SettingsTab.sections == 6, "full Settings tab missing")
+assert(window.SettingsTab and #window.SettingsTab.sections == 5, "full Settings tab missing")
 assert(table.concat(seen.order, ",") == "craft,gather,deliver", "default priority was not sent to host")
 local taskPicker = options.ExorionTaskPriority
 taskPicker:SetValue("gather")
@@ -337,7 +337,7 @@ local function reopened(changes)
 	files[prefsFile] = encode(document)
 	local opened = moved()
 	local result = { theme = opened.Options.ThemeColor.Value }
-	for _, slot in ipairs({ "Background", "Accent", "Text" }) do
+	for _, slot in ipairs({ "Background", "Panel", "Element", "Accent", "Text" }) do
 		result[slot] = opened:GetPalette()[slot]:ToHex():lower()
 	end
 	assert(#opened.Errors == 0, "errors: " .. tostring(opened.Errors[1] and opened.Errors[1].message))
@@ -353,6 +353,13 @@ look = reopened(old)
 assert(look.Accent == "f012ab" and look.Background == "0b0b0c", "a colour picked by hand was lost")
 look = reopened({ ThemeColor = "Blue", Color_Background = "#080b10", Color_Accent = "#4c9bf0" })
 assert(look.theme == "Blue" and look.Background == "080b10", "another theme was touched")
+-- a colour saved before the layers moved apart follows its theme; one picked by hand stays
+local steps = { ThemeColor = "Ocean", Color_Panel = "#101724", Color_Element = "#123456" }
+look = reopened(steps)
+assert(look.Panel ~= "101724" and look.Element == "123456", "saved layers did not move: " .. look.Panel)
+-- Sakura was the first theme before Mono: whoever has it saved keeps it
+look = reopened({ ThemeColor = "Sakura", Color_Background = "#09090b", Color_Accent = "#f4b6c8", Color_Text = "#f1f1f3" })
+assert(look.theme == "Sakura" and look.Accent == "f4b6c8" and look.Background == "09090b", "a saved Sakura theme was changed")
 
 -- a start that fails must not leave anything on screen
 local holder = Instance.new("Folder")

@@ -142,7 +142,7 @@ do
 		card = 0.28, -- cards, over the window
 		tile = 0.4, -- small cards on the island and dashboard
 		tileHover = 0.25,
-		control = 0.3, -- buttons, boxes and switched-off switches
+		control = 0.55, -- buttons, boxes and switched-off switches
 		-- what sits right on the game: island, dashboard, quick bar, key list. Nearly solid, since the
 		-- blur never reaches the game's own 2D text behind them
 		float = 0.04,
@@ -354,6 +354,37 @@ do
 		-- controls inside a card (buttons, dropdowns, switches) follow the "Element" colour: on
 		-- glass they turn translucent too, and go back to what they were when glass is off
 		local frosted = setmetatable({}, { __mode = "k" })
+		-- glass by name: these are not drawn in the Element colour
+		local GLASS_PARTS = { InputField = true, Search = true, Minimize = true, Close = true }
+		-- light caught on the top edge of a control. An edge that shows a state keeps its colour
+		local lit = setmetatable({}, { __mode = "k" })
+		local function light(object)
+			local edge = object:FindFirstChildOfClass("UIStroke")
+			if not edge or edge.Name == "PickEdge" then
+				return
+			end
+			if not lit[edge] then
+				if not state.glassOn then
+					return
+				end
+				lit[edge] = X.make("UIGradient", {
+					Rotation = 90,
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.5),
+						NumberSequenceKeypoint.new(0.45, 0.85),
+						NumberSequenceKeypoint.new(1, 0.92),
+					}),
+				}, edge)
+			end
+			lit[edge].Enabled = state.glassOn
+			local from, to = "Outline", "Text"
+			if not state.glassOn then
+				from, to = to, from
+			end
+			if X.slotOf(edge, "Color") == from then
+				X.bind(edge, "Color", to)
+			end
+		end
 		function state.frost(object)
 			-- a switch turns accent when on: it is frosted only while off, so two switches
 			-- that are both on always look the same, whatever they were when glass came on
@@ -371,6 +402,7 @@ do
 					or (
 						X.slotOf(object, "BackgroundColor3") ~= "Element"
 						and X.slotOf(object, "BackgroundColor3") ~= "Hover"
+						and not GLASS_PARTS[object.Name]
 					)
 				then
 					return
@@ -378,12 +410,16 @@ do
 				frosted[object] = object.BackgroundTransparency
 			end
 			object.BackgroundTransparency = state.glassOn and GLASS.control or frosted[object]
+			light(object)
 		end
 		function state.frostAll()
 			for _, section in ipairs(window.sections) do
 				for _, object in ipairs(section.Root:GetDescendants()) do
 					state.frost(object)
 				end
+			end
+			for _, object in ipairs(window.header:GetChildren()) do
+				state.frost(object)
 			end
 			if not state.glassOn then
 				for object in pairs(frosted) do
@@ -458,15 +494,16 @@ do
 			end
 		end)
 		function state.setGlass(enabled, transparency)
-			window.surface.BackgroundTransparency = enabled and (GLASS.window + transparency * 0.5)
-				or transparency
+			window.surface.BackgroundTransparency = enabled and (GLASS.window + transparency) or transparency
+			-- on glass the sidebar goes along, so the menu stays one piece of material
+			plate.BackgroundTransparency = 0.04 + transparency * 1.5
+			window.sidebar.BackgroundTransparency = enabled and GLASS.sidebar + transparency or 0
 			-- the Window opacity slider lands here on every step: only a real switch repaints the rest
 			if enabled == state.glassOn then
 				return
 			end
 			state.glassOn = enabled
 			state.refreshBlur()
-			window.sidebar.BackgroundTransparency = enabled and GLASS.sidebar or 0
 			plate.Visible = enabled
 			window.surfaceEdge.Enabled = not enabled
 			window.sidebarEdge.Enabled = not enabled

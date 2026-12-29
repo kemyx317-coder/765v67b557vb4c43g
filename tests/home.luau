@@ -109,7 +109,7 @@ do
 		end
 	end
 	-- offline it keeps its plain words
-	assert(find(hero.Root, "BannerTitle").Text == "Exorion", "the banner's title changed")
+	assert(find(hero.Root, "BannerTitle").Text == "Join our Discord", "the banner's title changed")
 	assert(
 		find(hero.Root, "BannerSubtitle").Text == "Updates, support and new panels",
 		"the banner's words changed"

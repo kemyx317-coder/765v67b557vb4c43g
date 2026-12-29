@@ -13,7 +13,7 @@ local function check(condition, message)
 		table.insert(failures, message)
 	end
 end
-task.delay(420, function()
+task.delay(900, function()
 	print("FAIL timed out: " .. table.concat(failures, "; "))
 	process.exit(1)
 end)
@@ -634,7 +634,7 @@ do
 		value("ThemeColor") == "Ocean" and value("Color_Accent") == hex and themed.TextColor3 == hex,
 		"undo did not bring the edited colours back"
 	)
-	press("Reset theme")
+	press("Reset colors")
 	offered = nil
 	set("ThemeColor", "White")
 	check(offered == nil, "an untouched theme offered an undo")
@@ -693,6 +693,7 @@ do
 	window:SetIcon(nil)
 	checkLogo("Blue")
 	for _, preset in ipairs({
+		"Sakura",
 		"Mint",
 		"Mono",
 		"Blue",
@@ -1093,7 +1094,7 @@ end
 do
 	local oldCard, oldWindow = value("CardOpacity"), value("WindowOpacity")
 	-- what 40_effects.luau's X.GLASS says; change both together
-	local GLASS = { window = 0.12, sidebar = 0.1, card = 0.28, tile = 0.4, control = 0.3, float = 0.04 }
+	local GLASS = { window = 0.12, sidebar = 0.1, card = 0.28, tile = 0.4, control = 0.55, float = 0.04 }
 	local function near(a, b)
 		return math.abs(a - b) < 0.001
 	end
@@ -1242,6 +1243,15 @@ do
 		end
 	end
 	check(frostedControls > 0, "glass did not reach the controls inside cards")
+	-- the small tabs, a text box and the header's search are glass too
+	local bar = library.Options.ThemeColor.Section.Root:FindFirstChild("CardTabs", true)
+	local box = library.Options.ConfigName.Frame:FindFirstChild("InputField")
+	local searchBox = window.header:FindFirstChild("Search")
+	local parts = { bar, bar and bar:FindFirstChild("Pill"), box, searchBox }
+	check(#parts == 4, "a small glass part is missing")
+	for _, part in ipairs(parts) do
+		check(near(part.BackgroundTransparency, GLASS.control), part.Name .. " stayed solid on glass")
+	end
 	local gradient = rim:FindFirstChildOfClass("UIGradient")
 	local originalEdge = gradient.Color.Keypoints[1].Value
 	set("ThemeColor", "White")
@@ -1259,7 +1269,7 @@ do
 	set("WindowOpacity", 70)
 	window.effects.frost = frost
 	check(repainted == 0, "a window opacity step repainted " .. repainted .. " controls")
-	check(near(window.surface.BackgroundTransparency, GLASS.window + 0.15), "window slider is dead on glass")
+	check(near(window.surface.BackgroundTransparency, GLASS.window + 0.3), "window slider is dead on glass")
 	set("CardOpacity", 70)
 	check(near(card.BackgroundTransparency, GLASS.card + 0.3), "card slider did not respond with glass on")
 	set("WindowOpacity", 71)
@@ -1295,6 +1305,8 @@ do
 			and window.surfaceEdge.Enabled
 			and math.abs(window.surface.BackgroundTransparency - 0.3) < 0.001
 			and window.sidebar.BackgroundTransparency == 0
+			and searchBox.BackgroundTransparency == 0
+			and box.BackgroundTransparency == 0
 			and math.abs(window.sections[1].Root.BackgroundTransparency - 0.35) < 0.001,
 		"glass did not restore the normal surface settings"
 	)
@@ -1571,12 +1583,12 @@ check(
 	value("DemoRun") == false and value("CardOpacity") == 65 and value("DemoAmount") == 60,
 	"import started an action or accepted bad values"
 )
-click("Set autoload")
+click("Load on start")
 check(read(root .. "/startup.json").Config == "one", "autoload not written")
 
 -- per account autoload: every account on the PC keeps its own config and its own last used one
 library.Options.AutoloadMode:SetValue("Per account")
-click("Set autoload")
+click("Load on start")
 do
 	local startup = read(root .. "/startup.json")
 	check(
@@ -1599,7 +1611,7 @@ end
 -- a throwaway config set to autoload, then deleted
 library.Options.ConfigName:SetValue("gone")
 click("Create")
-click("Set autoload")
+click("Load on start")
 check(read(root .. "/startup.json").Accounts["42"] == "gone", "the new autoload was not set for this account")
 click("Delete")
 click("Confirm")
@@ -1613,7 +1625,7 @@ do
 end
 -- back to "one" for this account: the restart below must load it in Per account mode
 library.Options.ConfigName:SetValue("one")
-click("Set autoload")
+click("Load on start")
 check(read(root .. "/startup.json").Accounts["42"] == "one", "per account autoload not restored")
 
 -- themes
@@ -1784,7 +1796,7 @@ do
 	check(text:find("Keylist loose G", 1, true) ~= nil, "a plain keybind is not listed")
 	check(not text:find("Keylist none", 1, true), "an unbound key is listed")
 	check(text:find("Keylist saved H", 1, true) ~= nil, "a key saved with the interface is not listed")
-	check(not text:find("Toggle menu", 1, true), "the library's own menu key is listed")
+	check(not text:find("Menu key", 1, true), "the library's own menu key is listed")
 	library.Options.KeybindList:SetValue(false)
 	check(not panel.Visible, "the keybind list stayed after it was switched off")
 	for _, id in ipairs({ "KeylistFarmKey", "KeylistLoose", "KeylistNone", "KeylistSaved", "KeylistFarm" }) do

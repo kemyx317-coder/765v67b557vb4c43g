@@ -1,4 +1,4 @@
--- The built-in Settings tab: Configs, Menu, Effects and Theme.
+-- The built-in Settings tab: Configs, Theme and Menu. Names say what a setting does, in plain words.
 do
 	function X.settings(library, window, options)
 		local configs = window.configs
@@ -77,11 +77,14 @@ do
 			end
 			local choice = configs.startup()
 			status:SetValue(
-				("loaded: %s  |  files: %s%s"):format(
+				("Loaded now: %s\nOn start: %s%s"):format(
 					configs.loaded or "none",
 					choice.Config
-						or (choice.LoadLast and ("last used (" .. (choice.Last or "none") .. ")") or "none"),
-					choice.Config and choice.Start and " (with actions)" or ""
+						or (
+							choice.LoadLast and ("the last one used (" .. (choice.Last or "none") .. ")")
+							or "none"
+						),
+					choice.Config and choice.Start and ", and starts its features" or ""
 				)
 			)
 		end
@@ -133,44 +136,48 @@ do
 				end)
 			end
 		)
+		files:AddDivider("on start")
 		local starts
 		pair(
 			files,
-			"Set autoload",
+			"Load on start",
 			function()
 				configs.setAutoload(typed, starts.Value)
 				refresh()
 				notify(typed .. " will load on start.")
 			end,
-			"Clear autoload",
+			"Do not load",
 			function()
 				configs.setAutoload(nil)
 				refresh()
 			end
 		)
-		status = files:AddParagraph({ Content = "loaded: none" })
+		status = files:AddParagraph({ Content = "Loaded now: none" })
 
 		local choice = configs.startup()
 		files:AddDropdown("AutoloadMode", {
-			Title = "Autoload mode",
+			Title = "Load on start for",
 			Values = { "Global", "Per account" },
+			Display = function(value)
+				return value == "Per account" and "Only this account" or "Every account"
+			end,
 			Default = choice.Mode,
 			Save = false,
 			Callback = function(value)
-				guard("Autoload mode", function()
+				guard("Load on start", function()
 					configs.writeStartup({ Mode = value })
 					refresh()
 				end)()
 			end,
 		})
 		starts = files:AddToggle("DefaultStarts", {
-			Title = "Autoload starts features",
-			Description = "Off: only preferences load",
+			Title = "Also start its features",
+			Description = "Off: only the settings load",
 			Default = choice.Start,
 			Save = false,
 			Callback = function(value)
 				if window.ready then
-					guard("Autoload", function()
+					guard("Load on start", function()
 						configs.writeStartup({ Start = value })
 						refresh()
 					end)()
@@ -178,13 +185,13 @@ do
 			end,
 		})
 		files:AddToggle("LoadLast", {
-			Title = "Autoload last used",
-			Description = "Used when no autoload config is set",
+			Title = "Load the last one used",
+			Description = "When no config is picked to load on start",
 			Default = choice.LoadLast,
 			Save = false,
 			Callback = function(value)
 				if window.ready then
-					guard("Autoload", function()
+					guard("Load on start", function()
 						configs.writeStartup({ LoadLast = value })
 						refresh()
 					end)()
@@ -192,14 +199,16 @@ do
 			end,
 		})
 		local autosave = files:AddToggle("AutosaveConfig", {
-			Title = "Autosave loaded config",
+			Title = "Save changes by itself",
+			Description = "Into the config that is loaded now",
 			Default = false,
 			Callback = function(value)
 				configs.autosave = value
 			end,
 		})
 		autosave.Local = true
-		button(files, "Refresh list", function()
+		-- files added by hand show up when the tab is opened
+		window.scope:Connect(tab.button.Activated, function()
 			refresh()
 		end)
 		files:AddDivider("share")
@@ -256,17 +265,23 @@ do
 			files:AddParagraph({ Content = "No file access: configs last for this session only." })
 		end
 
+		-- ============ Theme ============
+		local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
+		local themePages = X.cardTabs(theme, { "Look", "Glass", "Effects", "Colors" })
+		local looks, glassPage = themePages.Pages[1], themePages.Pages[2]
+		local backdrop, custom = themePages.Pages[3], themePages.Pages[4]
+
 		-- ============ Menu ============
-		local menuCard = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 1 })
-		local menuPages = X.cardTabs(menuCard, { "Window", "Overlays", "Sound & pet", "Privacy" })
-		local menu, overlays = menuPages.Pages[1], menuPages.Pages[2]
-		local fun, privacy = menuPages.Pages[3], menuPages.Pages[4]
+		local menuCard = tab:AddSection({ Title = "Menu", Icon = "sliders", Column = 2 })
+		local menuPages = X.cardTabs(menuCard, { "General", "Window", "On screen", "Sound" })
+		local menu, frame = menuPages.Pages[1], menuPages.Pages[2]
+		local overlays, fun = menuPages.Pages[3], menuPages.Pages[4]
 		local function localOnly(control)
 			control.Local = true
 			return control
 		end
 		localOnly(menu:AddKeybind("MenuKey", {
-			Title = "Toggle menu",
+			Title = "Menu key",
 			Default = window.toggleKey and window.toggleKey.Name or "RightAlt",
 			Callback = function(value)
 				local ok, key = pcall(function()
@@ -283,7 +298,7 @@ do
 			)
 		end
 		localOnly(menu:AddKeybind("StopAllKey", {
-			Title = "Stop all key",
+			Title = "Stop everything",
 			Description = "Switches every running feature off at once",
 			Default = "None",
 			Pressed = function()
@@ -291,14 +306,13 @@ do
 				notify("Everything is stopped.")
 			end,
 		}))
-		local effectsCard = tab:AddSection({ Title = "Effects", Icon = "image", Column = 2 })
 		localOnly(
 			toggle(
 				"AutoHide",
-				"Auto hide UI after execute",
+				"Start hidden",
 				false,
 				function() end,
-				"Starts hidden; use the toggle key"
+				"The menu stays closed until you press its key"
 			)
 		)
 		toggle("Watermark", "Watermark", false, function(value)
@@ -314,20 +328,20 @@ do
 				effects.sample()
 			end,
 		})
-		toggle("MobileButton", "Mobile toggle button", true, function(value)
+		toggle("MobileButton", "Round menu button", true, function(value)
 			window:SetMobileButton(value)
-		end, "A round button that brings the hub back while it is hidden", overlays)
+		end, "Opens the menu again while it is hidden", overlays)
 		toggle("CustomCursor", "Custom cursor", false, function(value)
 			effects.cursor = value
-		end, nil, effectsCard)
+		end, nil, frame)
 		toggle("DimBackground", "Dim background", false, function(value)
 			effects.dim = value
-		end, "Darkens the game behind the menu", effectsCard)
+		end, "Darkens the game behind the menu", backdrop)
 		local function weather(key, value)
 			effects[key] = value
 			effects.buildWeather()
 		end
-		effectsCard:AddDropdown("Weather", {
+		backdrop:AddDropdown("Weather", {
 			Title = "Weather",
 			Values = X.WEATHER,
 			Default = "Off",
@@ -335,23 +349,26 @@ do
 				weather("weather", value)
 			end,
 		})
-		effectsCard:AddDropdown("WeatherArea", {
-			Title = "Weather area",
+		backdrop:AddDropdown("WeatherArea", {
+			Title = "Where it falls",
 			Values = { "Inside UI", "Whole screen" },
+			Display = function(value)
+				return value == "Inside UI" and "Inside the menu" or value
+			end,
 			Default = "Inside UI",
 			Callback = function(value)
 				weather("weatherArea", value)
 			end,
 		})
-		toggle("WeatherMinimized", "Weather when minimized", false, function(value)
+		toggle("WeatherMinimized", "Weather while closed", false, function(value)
 			effects.weatherMinimized = value
-		end, "Keeps whole-screen weather falling while the menu is hidden", effectsCard)
+		end, "Keeps falling over the screen while the menu is closed", backdrop)
 		for _, spec in ipairs({
 			{ "WeatherAmount", "Weather amount", "weatherAmount" },
 			{ "WeatherSize", "Weather size", "weatherSize" },
 		}) do
 			local last
-			effectsCard:AddSlider(spec[1], {
+			backdrop:AddSlider(spec[1], {
 				Title = spec[2],
 				Min = 25,
 				Max = 250,
@@ -367,33 +384,27 @@ do
 		end
 		toggle("DraggableCards", "Draggable cards", true, function(value)
 			window.draggableCards = value
-		end, "Drag a card by its header to move it")
-		toggle("CollapseSidebar", "Collapse sidebar", false, function(value)
+		end, "Drag a card by its title to move it", frame)
+		toggle("CollapseSidebar", "Small sidebar", false, function(value)
 			window:SetSidebarCollapsed(value)
-		end)
+		end, "Shows only the icons", frame)
 		local reduced, saver = false, false
 		local function motion()
 			X.setInstant(reduced or saver)
 		end
-		toggle("ExorionReduceMotion", "Reduce UI motion", false, function(value)
+		toggle("ExorionReduceMotion", "Less motion", false, function(value)
 			reduced = value
 			motion()
-		end, nil, privacy)
+		end)
 		toggle("ExorionPerformance", "Performance saver", false, function(value)
 			saver = value
 			window.saver, effects.saver, window.dashboard.saver = value, value, value
 			effects.refreshBlur()
 			motion()
-		end, "No motion, weather, blur or model previews, and slower refreshing", privacy)
+		end, "No motion, weather, blur or model previews, and slower refreshing")
 		toggle("ExorionStreamer", "Streamer mode", false, function(value)
 			window:SetStreamer(value)
-		end, "Hides your name, avatar, Job ID and webhook address", privacy)
-		toggle("ExorionHideOverlays", "Hide dashboard and Island in menu", true, function(value)
-			window.hideOverlays = value
-			if window.ready then
-				window:RefreshOverlays()
-			end
-		end, "They come back when you close the menu", privacy)
+		end, "Hides your name, avatar, Job ID and webhook address")
 		toggle("ExorionHideUnused", "Hide unused settings", true, function(value)
 			window.hideUnused = value
 			window:RefreshShown()
@@ -402,20 +413,20 @@ do
 			window.markChanged = value
 			window:RefreshMarks()
 		end, "A dot beside every setting you changed. Right-click it (or hold it on a phone) to reset")
-		button(menu, "Reset card layout", function()
+		button(frame, "Reset card layout", function()
 			for _, other in ipairs(window.tabs) do
 				other:ResetLayout()
 				other:_arrange()
 			end
 			configs.dirty()
 		end)
-		localOnly(toggle("AutoScale", "Auto scale to screen", true, function(value)
+		localOnly(toggle("AutoScale", "Size to fit the screen", true, function(value)
 			window.autoScale = value
 			window:Fit()
-		end))
+		end, nil, frame))
 		local pending
-		localOnly(menu:AddSlider("UIScale", {
-			Title = "UI scale",
+		localOnly(frame:AddSlider("UIScale", {
+			Title = "Menu size",
 			Min = 0.6,
 			Max = 1.6,
 			Default = 1,
@@ -436,7 +447,7 @@ do
 				end)
 			end,
 		}))
-		menu:AddDropdown("Font", {
+		frame:AddDropdown("Font", {
 			Title = "Font",
 			Values = X.FONT_NAMES,
 			Default = "Roboto",
@@ -449,12 +460,26 @@ do
 		toggle("ExorionIsland", "Show island", true, function(value)
 			window.island:SetEnabled(value)
 		end, "The pill at the top that shows what is running", overlays)
+		toggle("ExorionHideOverlays", "Hide them while the menu is open", true, function(value)
+			window.hideOverlays = value
+			if window.ready then
+				window:RefreshOverlays()
+			end
+		end, "The dashboard and the island come back when you close it", overlays)
 		localOnly(overlays:AddToggle("KeybindList", {
 			Title = "Keybind list",
 			Description = "A small list over the game of every bound key. Drag it by its title.",
 			Default = false,
 			Callback = function(value)
 				window.keyList:SetEnabled(value)
+			end,
+		}))
+		localOnly(overlays:AddToggle("CommandBar", {
+			Title = "Quick search",
+			Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
+			Default = true,
+			Callback = function(value)
+				window.commands.enabled = value
 			end,
 		}))
 		-- there used to be several pets to pick by name: any of them is the robot now
@@ -464,23 +489,15 @@ do
 			end
 			return value
 		end
-		fun:AddToggle("ExorionPet", {
+		overlays:AddToggle("ExorionPet", {
 			Title = "Robot pet",
 			Description = "Sits on the menu, or beside the island. Sleeps while nothing runs, cheers at good news.",
 			Default = petOn(options.Pet) == true,
 			Callback = window.pet.Set,
 		}).Upgrade =
 			petOn
-		localOnly(overlays:AddToggle("CommandBar", {
-			Title = "Command bar",
-			Description = "Ctrl+K opens it anywhere. Type a setting and press Enter.",
-			Default = true,
-			Callback = function(value)
-				window.commands.enabled = value
-			end,
-		}))
 		localOnly(fun:AddToggle("UISounds", {
-			Title = "UI sounds",
+			Title = "Menu sounds",
 			Description = "Clicks on buttons and switches, ticks on tabs and sliders.",
 			Default = true,
 			Callback = function(value)
@@ -498,7 +515,7 @@ do
 			end,
 		}))
 		localOnly(fun:AddToggle("ExorionPetSounds", {
-			Title = "Pet sounds",
+			Title = "Robot sounds",
 			Description = "It says hello, cheers when a feature starts, and dozes off",
 			Default = true,
 			Callback = function(value)
@@ -517,7 +534,7 @@ do
 				end
 			end,
 		}))
-		menu:AddDropdown("TitleFont", {
+		frame:AddDropdown("TitleFont", {
 			Title = "Title font",
 			Description = "Window name, card titles and banner titles.",
 			Values = X.DISPLAY_FONT_NAMES,
@@ -525,7 +542,7 @@ do
 			Searchable = true,
 			Callback = X.setDisplayFont,
 		})
-		button(menu, "Unload", function()
+		button(menu, "Close the panel", function()
 			library:Destroy()
 		end, true)
 
@@ -537,11 +554,6 @@ do
 			X.priorityEditor(window, section, priority)
 		end
 
-		-- ============ Theme ============
-		local theme = tab:AddSection({ Title = "Theme", Icon = "palette", Column = 2 })
-		local themePages = X.cardTabs(theme, { "Theme", "Glass", "Background", "Custom" })
-		local looks, glassPage = themePages.Pages[1], themePages.Pages[2]
-		local backdrop, custom = themePages.Pages[3], themePages.Pages[4]
 		local preset
 		local pickers = {}
 		local function resolveThemeName(name)
@@ -561,14 +573,26 @@ do
 			DimText = "8592a6",
 			Risky = "ff6450",
 		}
-		local hadRetired = false
+		local initialTheme = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
+		-- 2.27 moved the layers of every preset further apart. A saved colour that is still the old
+		-- preset's own becomes the new one, for the same reason.
+		local hadRetired, flat = false, X.FLAT_PRESETS[initialTheme]
 		local function upgradeTheme(name)
-			hadRetired = name == "Exorion" and configs.themes[name] == nil
+			local own = configs.themes[name] ~= nil
+			hadRetired = name == "Exorion" and not own
+			flat = not own and X.FLAT_PRESETS[resolveThemeName(name)] or nil
 			return hadRetired and X.DEFAULT_THEME or name
 		end
 		local function upgradeColour(slot, value)
-			if hadRetired and tostring(value):lower():gsub("#", "") == RETIRED[slot] then
+			local hex = tostring(value):lower():gsub("#", "")
+			if hadRetired and hex == RETIRED[slot] then
 				return "#" .. X.PRESETS[X.DEFAULT_THEME][slot]:ToHex()
+			elseif flat and hex == flat[slot]:ToHex():lower() then
+				for name, colours in pairs(X.FLAT_PRESETS) do
+					if colours == flat then
+						return "#" .. X.PRESETS[name][slot]:ToHex()
+					end
+				end
 			end
 			return value
 		end
@@ -613,7 +637,7 @@ do
 			table.move(own, 1, #own, #names + 1, names)
 			return names
 		end
-		local initial = options.Theme and X.PRESETS[options.Theme] and options.Theme or X.DEFAULT_THEME
+		local initial = initialTheme
 		-- a new theme replaces colours the user edited by hand, so that comes with a way back
 		local active = initial
 		local function sameColours(one, other)
@@ -652,6 +676,8 @@ do
 				AccentGradient = false,
 				ExorionBorder = "None",
 				ExorionCorners = "Soft",
+				WindowOpacity = 100,
+				CardOpacity = 100,
 			},
 			Glass = {
 				LiquidGlass = true,
@@ -660,6 +686,8 @@ do
 				AccentGradient = false,
 				ExorionBorder = "Frost",
 				ExorionCorners = "Round",
+				WindowOpacity = 85,
+				CardOpacity = 100,
 			},
 			Neon = {
 				LiquidGlass = false,
@@ -668,6 +696,8 @@ do
 				AccentGradient = true,
 				ExorionBorder = "Alive",
 				ExorionCorners = "Soft",
+				WindowOpacity = 100,
+				CardOpacity = 100,
 			},
 			Sharp = {
 				LiquidGlass = false,
@@ -676,21 +706,38 @@ do
 				AccentGradient = false,
 				ExorionBorder = "None",
 				ExorionCorners = "Sharp",
+				WindowOpacity = 100,
+				CardOpacity = 100,
 			},
 		}
-		looks:AddDropdown("ExorionStyle", {
+		preset = looks:AddDropdown("ThemeColor", {
+			Title = "Theme",
+			Values = themeNames(),
+			Default = initial,
+			Searchable = true,
+			Callback = pickTheme,
+		})
+		preset.Upgrade = upgradeTheme
+		X.pickTiles(looks, preset, {
+			Columns = 4,
+			Height = 48,
+			Draw = function(tile, name)
+				X.drawTheme(tile, name, presetColours(name) or X.PRESETS[X.DEFAULT_THEME])
+			end,
+		})
+		local style = looks:AddDropdown("ExorionStyle", {
 			Title = "Style",
 			Description = "Sets glass, glow, border and corners in one go. Change any of them after.",
 			Values = { "Clean", "Glass", "Neon", "Sharp" },
 			AllowNull = true,
 			Save = false,
 			Callback = function(name)
-				local style = STYLES[name]
-				if not style or not window.ready or configs.applying then
+				local wanted = STYLES[name]
+				if not wanted or not window.ready or configs.applying then
 					return
 				end
 				local before = {}
-				for id, value in pairs(style) do
+				for id, value in pairs(wanted) do
 					local option = library.Options[id]
 					if option then
 						before[id] = option.Value
@@ -704,26 +751,8 @@ do
 				end)
 			end,
 		})
-		preset = looks:AddDropdown("ThemeColor", {
-			Title = "Active theme",
-			Values = themeNames(),
-			Default = initial,
-			Searchable = true,
-			Callback = pickTheme,
-		})
-		preset.Upgrade = upgradeTheme
-		local swatches = looks:AddPanel(24)
-		X.list(swatches, 4, { FillDirection = Enum.FillDirection.Horizontal })
-		for _, slot in ipairs({ "Background", "Panel", "Element", "Accent", "Accent2", "Text" }) do
-			local swatch = X.round(
-				X.make("Frame", {
-					Size = UDim2.new(1 / 6, -4, 1, 0),
-					Theme = { BackgroundColor3 = slot },
-				}, swatches),
-				5
-			)
-			X.stroke(swatch, "Outline")
-		end
+		local styleTiles =
+			X.pickTiles(looks, style, { Title = "Style", Columns = 4, Height = 54, Draw = X.drawStyle })
 		configs.onThemes = function()
 			preset:SetValues(themeNames())
 		end
@@ -741,7 +770,7 @@ do
 		end
 		localOnly(glassPage:AddToggle("LiquidGlass", {
 			Title = "Liquid Glass",
-			Description = "See-through panels in the theme's own colour, with a soft lit edge.",
+			Description = "See-through panels in the colors of your theme",
 			Default = false,
 			Callback = function(value)
 				look.glass = value
@@ -749,9 +778,33 @@ do
 				cards()
 			end,
 		}))
+		glassPage:AddSlider("WindowOpacity", {
+			Title = "Window opacity",
+			Description = "Lower shows more of the game",
+			Min = 70,
+			Max = 100,
+			Default = 100,
+			Suffix = "%",
+			Callback = function(value)
+				look.window = value
+				surface()
+			end,
+		})
+		glassPage:AddSlider("CardOpacity", {
+			Title = "Card opacity",
+			Description = "Lower shows more of what is behind the cards",
+			Min = 65,
+			Max = 100,
+			Default = 100,
+			Suffix = "%",
+			Callback = function(value)
+				look.card = value
+				cards()
+			end,
+		})
 		localOnly(glassPage:AddToggle("LiquidGlassBlur", {
-			Title = "Glass blur",
-			Description = "Blurs the game view while the window is open and Liquid Glass is on.",
+			Title = "Blur the game",
+			Description = "While the menu is open",
 			Default = true,
 			Callback = function(value)
 				effects.glassBlur = value
@@ -770,14 +823,10 @@ do
 		}))
 		X.showWhen("LiquidGlassBlur", "LiquidGlass")
 		X.showWhen("LiquidGlassBlurStrength", { LiquidGlass = true, LiquidGlassBlur = true })
-		looks:AddDropdown("ExorionBorder", {
-			Title = "Border",
-			Description = "The edge of the menu, the island, the dashboard and pulled-out cards. Alive glows while a feature runs.",
-			Values = X.BORDERS,
-			Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
-			Callback = window.borders.Set,
-		})
-		looks:AddDropdown("ExorionCorners", {
+		local function named(tile, name)
+			X.pickName(tile, name, true)
+		end
+		local corners = looks:AddDropdown("ExorionCorners", {
 			Title = "Corners",
 			Values = X.CORNER_STYLES,
 			Default = "Soft",
@@ -785,7 +834,17 @@ do
 				X.setCorners(window.gui, value)
 			end,
 		})
-		looks:AddToggle("WindowGlow", {
+		X.pickTiles(looks, corners, { Title = "Corners", Columns = 3, Height = 30, Draw = named })
+		local border = looks:AddDropdown("ExorionBorder", {
+			Title = "Border",
+			Description = "The edge of the menu, the island, the dashboard and pulled-out cards. Alive glows while a feature runs.",
+			Values = X.BORDERS,
+			Default = table.find(X.BORDERS, options.Border) and options.Border or "None",
+			Callback = window.borders.Set,
+		})
+		X.pickTiles(looks, border, { Title = "Border", Columns = 4, Height = 30, Draw = named })
+		backdrop:AddDivider("glow")
+		backdrop:AddToggle("WindowGlow", {
 			Title = "Window glow",
 			Default = false,
 			Callback = function(value)
@@ -793,49 +852,26 @@ do
 				window.glow.ImageColor3 = value and X.colors.Accent or Color3.new(0, 0, 0)
 			end,
 		})
-		looks:AddToggle("CardGlow", {
-			Title = "Element glow",
+		backdrop:AddToggle("CardGlow", {
+			Title = "Glow on switches",
 			Description = "Soft accent glow on switched-on toggles, sliders and the island's loading ring.",
 			Callback = function(value)
 				look.cards = value
 				cards()
 			end,
 		})
-		glassPage:AddSlider("CardOpacity", {
-			Title = "Card opacity",
-			Min = 65,
-			Max = 100,
-			Default = 100,
-			Suffix = "%",
-			Callback = function(value)
-				look.card = value
-				cards()
-			end,
-		})
-		glassPage:AddSlider("WindowOpacity", {
-			Title = "Window opacity",
-			Min = 70,
-			Max = 100,
-			Default = 100,
-			Suffix = "%",
-			Callback = function(value)
-				look.window = value
-				surface()
-			end,
-		})
-		looks:AddDivider("gradient")
 		local function gradient(key, value)
 			effects[key] = value
 			effects.refreshGradients()
 		end
-		looks:AddToggle("AccentGradient", {
-			Title = "Accent gradient",
+		backdrop:AddToggle("AccentGradient", {
+			Title = "Two-color fade",
 			Callback = function(value)
 				gradient("accentGradient", value)
 			end,
 		})
-		looks:AddSlider("GradientAngle", {
-			Title = "Gradient angle",
+		backdrop:AddSlider("GradientAngle", {
+			Title = "Fade angle",
 			Min = 0,
 			Max = 360,
 			Default = 45,
@@ -844,8 +880,31 @@ do
 				gradient("angle", value)
 			end,
 		})
-		local titles = { DimText = "Dim text", Accent2 = "Accent 2" }
-		for _, slot in ipairs(X.SLOTS) do
+		local titles = {
+			Background = "Page",
+			Panel = "Cards",
+			Element = "Buttons",
+			Hover = "Buttons under the mouse",
+			Outline = "Lines",
+			Accent = "Main color",
+			Accent2 = "Second color",
+			Text = "Text",
+			DimText = "Small text",
+			Risky = "Warnings",
+		}
+		-- the ones people change most come first
+		for _, slot in ipairs({
+			"Accent",
+			"Accent2",
+			"Background",
+			"Panel",
+			"Element",
+			"Hover",
+			"Outline",
+			"Text",
+			"DimText",
+			"Risky",
+		}) do
 			pickers[slot] = custom:AddColorpicker("Color_" .. slot, {
 				Title = titles[slot] or slot,
 				Default = X.colors[slot],
@@ -877,7 +936,7 @@ do
 			end,
 		}))
 		backdrop:AddSlider("WallpaperDim", {
-			Title = "Wallpaper dim",
+			Title = "Darken wallpaper",
 			Min = 0,
 			Max = 1,
 			Rounding = 2,
@@ -895,34 +954,10 @@ do
 				wallpaper:SetValue("")
 			end
 		)
-		custom:AddDivider("icon")
-		local function useIcon(value)
-			task.spawn(function()
-				local image, problem = X.resolveImage(value)
-				if not image then
-					notify(problem)
-				else
-					window:SetIcon(image ~= "" and image or nil)
-				end
-			end)
-		end
-		local icon = localOnly(custom:AddInput("WindowIcon", {
-			Title = "Icon",
-			Label = false,
-			Placeholder = "image url or rbxassetid://...",
-			Callback = useIcon,
-		}))
-		pair(
-			custom,
-			"Apply icon",
-			function()
-				useIcon(icon.Value)
-			end,
-			"Reset icon",
-			function()
-				icon:SetValue("")
-			end
-		)
+		button(custom, "Reset colors", function()
+			applyPreset(preset.Value)
+			configs.dirty()
+		end)
 		custom:AddDivider("your themes")
 		local themeName, themeCode = "", ""
 		local function snapshot()
@@ -960,7 +995,7 @@ do
 			"Delete theme",
 			function()
 				local name = preset.Value
-				assert(configs.themes[name], "pick one of your own themes under Active theme")
+				assert(configs.themes[name], "pick one of your own themes under Look > Theme")
 				confirm("Delete theme", "Delete " .. name .. "?", function()
 					configs.themes[name] = nil
 					configs.onThemes()
@@ -1006,10 +1041,50 @@ do
 			store(themeName ~= "" and themeName or "Imported", colours)
 			notify("Theme imported.")
 		end)
-		button(custom, "Reset theme", function()
-			applyPreset(preset.Value)
-			configs.dirty()
-		end)
+		custom:AddDivider("logo")
+		local function useIcon(value)
+			task.spawn(function()
+				local image, problem = X.resolveImage(value)
+				if not image then
+					notify(problem)
+				else
+					window:SetIcon(image ~= "" and image or nil)
+				end
+			end)
+		end
+		local icon = localOnly(custom:AddInput("WindowIcon", {
+			Title = "Icon",
+			Label = false,
+			Placeholder = "image url or rbxassetid://...",
+			Callback = useIcon,
+		}))
+		pair(
+			custom,
+			"Apply icon",
+			function()
+				useIcon(icon.Value)
+			end,
+			"Reset icon",
+			function()
+				icon:SetValue("")
+			end
+		)
+		-- the style whose settings are all in place is the marked one, or none
+		local function readStyle()
+			local found
+			for name, wanted in pairs(STYLES) do
+				local same = true
+				for id, value in pairs(wanted) do
+					same = same and library.Options[id].Value == value
+				end
+				found = same and name or found
+			end
+			style:SetValue(found, true)
+			styleTiles.Mark()
+		end
+		for id in pairs(STYLES.Clean) do
+			library.Options[id]:OnChanged(readStyle)
+		end
 		-- a setting shows only while the thing it belongs to is on
 		local Options = library.Options
 		local function weathered()

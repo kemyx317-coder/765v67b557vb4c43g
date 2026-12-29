@@ -464,6 +464,26 @@ do
 	commands.enabled = true
 end
 
+-- ---- looks picked from pictures ----
+do
+	local options = library.Options
+	local before = options.ThemeColor.Value
+	local function tile(option, name)
+		return assert(option.Frame:FindFirstChild("Pick_" .. name), "no picture for " .. name)
+	end
+	tile(options.ThemeColor, "Forest").Activated:Fire()
+	assert(options.ThemeColor.Value == "Forest", "a theme picture does not set the theme")
+	options.ThemeColor:SetValue(before)
+	assert(options.ExorionStyle.Value == "Clean", "a fresh panel is not marked Clean")
+	tile(options.ExorionStyle, "Glass").Activated:Fire()
+	assert(options.LiquidGlass.Value and options.WindowOpacity.Value == 85, "the Glass picture does not turn glass on")
+	assert(options.ExorionStyle.Value == "Glass", "the picked style is not marked")
+	options.LiquidGlass:SetValue(false)
+	assert(options.ExorionStyle.Value == nil, "a changed style is still marked")
+	tile(options.ExorionStyle, "Clean").Activated:Fire()
+	assert(options.ExorionStyle.Value == "Clean" and options.WindowOpacity.Value == 100, "Clean does not put the look back")
+end
+
 -- ---- pull-out cards ----
 do
 	local input = game:GetService("UserInputService")

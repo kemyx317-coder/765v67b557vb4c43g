@@ -261,6 +261,7 @@ do
 			}, track),
 			5
 		)
+		outline(pill, 0.2) -- the chosen page is a raised piece, on glass a lit one
 		function handle:Select(which)
 			local index = type(which) == "number" and which or table.find(names, which)
 			local page = index and handle.Pages[index]

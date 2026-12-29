@@ -1,5 +1,5 @@
 -- The pet: a small robot on the top edge of the menu, or beside the island while the menu is
--- hidden (Settings > Menu > Sound & pet, off by default). It sleeps while nothing runs, moves while a
+-- hidden (Settings > Menu > On screen, off by default). It sleeps while nothing runs, moves while a
 -- feature does, and jumps for joy when one is switched on, when it is clicked, and at good news
 -- (window:Notify({ ..., Good = true }) or window.pet.Cheer()).
 -- Two images from one sheet (assets/robot-v1.png, drawn by tools/render_robot.py), downloaded once: the

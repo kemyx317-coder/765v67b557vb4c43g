@@ -237,17 +237,17 @@ do
 		window:TrackTouch(header, function(touch)
 			header.Size = UDim2.new(1, 0, 0, touch or 40)
 		end)
-		-- the icon in the accent colour on a tinted tile, so every card is easy to spot
-		X.iconTile(header, spec.Icon or "layers", 26, 16, UDim2.new(0, 9, 0.5, -13))
+		-- the title alone, in line with the rows under it. spec.Icon is accepted and not drawn: an icon
+		-- on every card made them all look equally important
 		X.make("TextLabel", {
 			Text = title,
-			TextSize = 14,
+			TextSize = 15,
 			Weight = Enum.FontWeight.SemiBold,
 			Display = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(43, 0),
-			Size = UDim2.new(1, -101, 1, 0),
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -70, 1, 0),
 			Theme = { TextColor3 = "Text" },
 		}, header)
 		section.chevron =

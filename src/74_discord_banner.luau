@@ -274,7 +274,8 @@ do
 		-- ---- words and the invite ----
 		local title = X.make("TextLabel", {
 			Name = "BannerTitle",
-			Text = "Exorion",
+			-- the big logo beside it already says the name
+			Text = "Join our Discord",
 			TextSize = 17,
 			Weight = Enum.FontWeight.Bold,
 			Display = true,
@@ -751,7 +752,7 @@ do
 			window.effects.addGlassTile(hero, "Panel", false, true)
 		end
 
-		-- the server's name and live member counts, read from the invite; plain words offline
+		-- the live member counts, read from the invite; plain words offline
 		task.spawn(function()
 			local link = library:GetDiscordLink()
 			local code = link:match("discord%.gg/([%w%-]+)") or link:match("invite/([%w%-]+)")
@@ -764,9 +765,6 @@ do
 			local guild = ok and type(reply) == "table" and reply.guild
 			if type(guild) ~= "table" or library.Unloaded then
 				return
-			end
-			if type(guild.name) == "string" and guild.name ~= "" then
-				title.Text = guild.name
 			end
 			if reply.approximate_member_count then
 				subtitle.Text = ("%s members · %s online"):format(

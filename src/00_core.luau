@@ -103,6 +103,18 @@ do
 	end
 	--                  Background Panel     Element   Hover     Outline   Accent    Accent2   Text      DimText   Risky
 	X.PRESETS = {
+		Sakura = theme({
+			"09090B",
+			"121214",
+			"1A1A1E",
+			"242429",
+			"2C2C32",
+			"F4B6C8",
+			"E58FA8",
+			"F1F1F3",
+			"8E8E94",
+			"FF6450",
+		}),
 		Mint = theme({
 			"090D0C",
 			"0F1413",
@@ -260,9 +272,22 @@ do
 			"D93025",
 		}),
 	}
+	-- Every layer stands a clear step above the one under it: page, card, control, control under the
+	-- pointer. The steps are mixed toward the text colour, so each theme keeps its own tint.
+	-- X.FLAT_PRESETS keeps the lists as written: saved colours are compared with them (70_settings).
+	local STEPS = { Panel = 0.03, Element = 0.065, Hover = 0.1, Outline = 0.1, DimText = 0.14 }
+	local LIGHT_STEPS = { Background = 0.04, Element = 0.02, Hover = 0.05, Outline = 0.08, DimText = 0.14 }
+	X.FLAT_PRESETS = {}
+	for name, colours in pairs(X.PRESETS) do
+		X.FLAT_PRESETS[name] = table.clone(colours)
+		for slot, amount in pairs(name == "White" and LIGHT_STEPS or STEPS) do
+			colours[slot] = colours[slot]:Lerp(colours.Text, amount)
+		end
+	end
 	X.PRESET_NAMES = {
-		"Mint",
 		"Mono",
+		"Sakura",
+		"Mint",
 		"Blue",
 		"Blush",
 		"Crimson",

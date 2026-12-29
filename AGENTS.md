@@ -50,7 +50,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 
 | Call | Meaning |
 |---|---|
-| `tab:AddSection("Title")` or `tab:AddSection({ Title, Icon, Column = 1 or 2, Collapsed })` | A card. Users can drag cards; positions are remembered. |
+| `tab:AddSection("Title")` or `tab:AddSection({ Title, Icon, Column = 1 or 2, Collapsed })` | A card. `Icon` is accepted but not drawn: a card shows its title only. Users can drag cards; positions are remembered. |
 | `tab:SetHidden(bool)` | Hides only the sidebar button; the controls keep working. |
 | `section:SetCollapsed(bool)`, `section:SetVisible(bool)` | Fold or hide a card. |
 
@@ -132,6 +132,7 @@ Quiet chrome, colour only for state. Sentence case titles ("Auto fish", not "AUT
 | `src/30_controls.luau` | The basic elements, banners included. |
 | `src/31_more_controls.luau` | Range slider, player picker, card tabs, live list. |
 | `src/32_option_tools.luau` | Defaults, changed dots, reset menu, undo and `ShowWhen`. |
+| `src/34_pick_tiles.luau` | A dropdown shown as small pictures (`X.pickTiles`), used by the Theme card. |
 | `src/33_pullouts.luau` | Cards pulled out of the menu (`window.pullouts`). |
 | `src/40_effects.luau` | Liquid Glass, wallpaper, weather, watermark. |
 | `src/47_keylist.luau` | The optional keybind list over the game (`window.keyList`). |
