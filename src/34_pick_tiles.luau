@@ -86,7 +86,13 @@ do
 		end
 		build()
 		window:TrackTouch(panel, arrange)
-		option:OnChanged(mark)
+		-- a silent change (a look that no longer fits) moves the mark too
+		local setValue = option.SetValue
+		function option:SetValue(...)
+			local result = setValue(self, ...)
+			mark()
+			return result
+		end
 		return { Root = panel, Mark = mark }
 	end
 
@@ -102,6 +108,36 @@ do
 			Size = alone and UDim2.new(1, -8, 1, 0) or UDim2.new(1, -8, 0, 16),
 			Theme = { TextColor3 = "Text" },
 		}, tile)
+	end
+
+	-- The public control: a choice made from pictures.
+	-- config: Title, Values, Default, Columns, Height, Save, Callback, and Draw(tile, value) for the
+	-- picture above the name. Without Draw every tile is just its name. SetValue(nil) marks none.
+	function X.Section:AddPictures(id, config)
+		local option = self:AddDropdown(id, {
+			Title = config.Title,
+			Description = config.Description,
+			Values = config.Values,
+			Default = config.Default,
+			AllowNull = true,
+			Save = config.Save,
+			Callback = config.Callback,
+		})
+		option.Pictures = X.pickTiles(self, option, {
+			Title = config.Title,
+			Columns = config.Columns or 4,
+			Height = config.Height or (config.Draw and 54 or 30),
+			Draw = function(tile, value)
+				if config.Draw then
+					local ok, problem = pcall(config.Draw, tile, value)
+					if not ok then
+						X.report("AddPictures", problem)
+					end
+				end
+				X.pickName(tile, value, config.Draw == nil)
+			end,
+		})
+		return option
 	end
 
 	-- a theme in its own colours: a card with a line of text and a switch that is on

@@ -64,6 +64,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 | Dropdown | `AddDropdown(id, { Title, Values, Default, Multi, Searchable, Display, AllowNull, Retain })`; `:SetValues(list)` |
 | Range slider, player picker | `AddRangeSlider(id, { Title, Min, Max, Default = { low, high }, Suffix })`; `AddPlayerPicker(id, { Title, Multi, IncludeSelf })` with `:GetPlayer()` |
 | Card tabs, live list | `AddTabs({ "Aim", "Checks" })`; `AddList({ Title, Rows, Max, Empty })` with `:Set`, `:Add`, `:Clear` |
+| Pictures | `AddPictures(id, { Title, Values, Columns, Height, Draw = function(tile, value) end, Callback })` (2.28.0): a dropdown shown as tiles you tap; `Draw` paints the picture above the name; `SetValue(nil, true)` marks none |
 | Hide unused, reset | `Exorion:ShowWhen(ids, "Fly")` or `(ids, { Mode = "Glide" })`; `option:Reset()`, `:IsChanged()`; `window:OfferUndo(message, fn)` |
 | Input | `AddInput(id, { Title, Placeholder, MaxLength, Numeric })` |
 | Keybind | `AddKeybind(id, { Title, Default, Pressed })` |

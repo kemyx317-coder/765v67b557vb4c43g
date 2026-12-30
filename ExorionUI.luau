@@ -5511,7 +5511,12 @@ return result
 end
 build()
 window:TrackTouch(panel, arrange)
-option:OnChanged(mark)
+local setValue = option.SetValue
+function option:SetValue(...)
+local result = setValue(self, ...)
+mark()
+return result
+end
 return { Root = panel, Mark = mark }
 end
 function X.pickName(tile, text, alone)
@@ -5525,6 +5530,32 @@ Position = alone and UDim2.fromOffset(4, 0) or UDim2.new(0, 4, 1, -20),
 Size = alone and UDim2.new(1, -8, 1, 0) or UDim2.new(1, -8, 0, 16),
 Theme = { TextColor3 = "Text" },
 }, tile)
+end
+function X.Section:AddPictures(id, config)
+local option = self:AddDropdown(id, {
+Title = config.Title,
+Description = config.Description,
+Values = config.Values,
+Default = config.Default,
+AllowNull = true,
+Save = config.Save,
+Callback = config.Callback,
+})
+option.Pictures = X.pickTiles(self, option, {
+Title = config.Title,
+Columns = config.Columns or 4,
+Height = config.Height or (config.Draw and 54 or 30),
+Draw = function(tile, value)
+if config.Draw then
+local ok, problem = pcall(config.Draw, tile, value)
+if not ok then
+X.report("AddPictures", problem)
+end
+end
+X.pickName(tile, value, config.Draw == nil)
+end,
+})
+return option
 end
 function X.drawTheme(tile, name, colours)
 X.unbind(tile, "BackgroundColor3")
@@ -14203,7 +14234,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.27.0"
+Exorion.Version = "2.28.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}

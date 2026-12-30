@@ -484,6 +484,34 @@ do
 	assert(options.ExorionStyle.Value == "Clean" and options.WindowOpacity.Value == 100, "Clean does not put the look back")
 end
 
+-- ---- a panel's own pictures ----
+do
+	local tab = window:AddTab({ Title = "Pictures", Group = "Main" })
+	local card = tab:AddSection("Pictures")
+	local drawn, got = {}, {}
+	local pick = card:AddPictures("PcLook", {
+		Title = "Look",
+		Values = { "One", "Two" },
+		Save = false,
+		Draw = function(tile, value)
+			drawn[value] = tile
+		end,
+		Callback = function(value)
+			table.insert(got, value or "none")
+		end,
+	})
+	local function marked(value)
+		return drawn[value]:FindFirstChild("PickEdge").Thickness == 2
+	end
+	assert(pick.Value == nil and not marked("One"), "a picture is chosen before anybody chose")
+	drawn.Two.Activated:Fire()
+	assert(pick.Value == "Two" and got[#got] == "Two" and marked("Two"), "a tap on a picture did nothing")
+	local count = #got
+	pick:SetValue(nil, true)
+	assert(#got == count and not marked("Two"), "a silent change kept the mark or called back")
+	assert(#library.Errors == 0, "errors: " .. tostring(library.Errors[1] and library.Errors[1].message))
+end
+
 -- ---- pull-out cards ----
 do
 	local input = game:GetService("UserInputService")
