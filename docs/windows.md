@@ -24,6 +24,8 @@ Every option is optional.
 | `HomeBanner` | `false` or table | game banner | The "Game" card on Home: the current game's thumbnail, name and creator. `false` removes it. A table `{ Title, Subtitle, Image, Style }` replaces any part. Change it later through `window.HomeBanner` (a [banner](elements.md#banner)). |
 | `Settings` | boolean | `true` | `false` removes Settings (and the optional Session tab). |
 
+A key system can set the plan, the name and the picture at once (2.29.0): `window:SetMember({ Plan = "Premium, 12 days", Name = "kemy", Avatar = link, Expires = unixTime })` (`Expires = "never"` for lifetime; Home then shows how long the key still works), or the same table in `getgenv().EXORION_MEMBER` before the panel starts. Only pictures from `cdn.discordapp.com` are loaded. Streamer mode hides the name and the picture.
+
 State-related options are listed under [Hooks](hooks.md).
 
 ## Window methods

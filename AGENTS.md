@@ -42,6 +42,7 @@ For a panel that ships to users, load the library with the memory-only loader an
 | `window.commands:Open(text)` | The command bar (Ctrl+K). It finds every element by itself; give buttons and settings clear titles. |
 | `window:AddSessionTabs()` | Optional Session tab; only **before** `Start`. |
 | `window.HomeWelcome:SetName(text)` | Name on the Home card (e.g. a Discord name from a key system). Streamer mode hides it. |
+| `window:SetMember({ Plan, Name, Avatar, Expires })` | Plan, Discord name and Discord picture link of the buyer, in the sidebar and on Home. Runs by itself when `getgenv().EXORION_MEMBER` holds that table. Streamer mode hides name and picture. |
 | `window.HomeBanner` | The game banner on Home (a banner handle, see below). `HomeBanner = false` removes it. |
 | `window.dashboard:Set(table)` / `:Bind(fn)` | Dashboard feed: [docs/dashboard.md](docs/dashboard.md). |
 | `window.island:SetOpen(bool)`, `:SetEnabled(bool)`, `:SetTiles(list)` | The island pill: [docs/island.md](docs/island.md). |

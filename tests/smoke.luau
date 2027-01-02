@@ -222,7 +222,12 @@ game._props.GetService = function(_, name)
 end
 -- offline, except for the theme logos and the robot
 game._props.HttpGet = function(_, address)
-	assert(address:find("/assets/aperture/%w+%.png$") or address:find("/assets/robot%-v1%.png$"), "offline")
+	assert(
+		address:find("/assets/aperture/%w+%.png$")
+			or address:find("/assets/robot%-v1%.png$")
+			or address == "https://cdn.discordapp.com/avatars/123456789012345678/a_0f3c.png?size=128",
+		"offline"
+	)
 	return "\137PNG\r\n\26\n"
 end
 local players = service("Players")
@@ -1343,6 +1348,50 @@ do
 	set("ExorionStreamer", false)
 	check(home.Name.Text == "Discord name", "streamer mode lost the host-set name")
 	home:SetName(before)
+	-- plan, name and Discord picture of a buyer
+	local oldFace = window.face.Image
+	window:SetMember({
+		Plan = "Premium, 12 days",
+		Name = "buyer<b>",
+		Expires = os.time() + 12 * 86400 + 4 * 3600 + 30,
+		Avatar = "https://cdn.discordapp.com/avatars/123456789012345678/a_0f3c.gif?size=1024",
+	})
+	check(window.planText.Text:find(">Premium, 12 days<", 1, true) ~= nil, "the plan is not shown")
+	local function onHome(text)
+		for _, object in ipairs(window.gui:GetDescendants()) do
+			if object:IsA("TextLabel") and object.Text == text then
+				return true
+			end
+		end
+		return false
+	end
+	check(onHome("12 days 4 h") and onHome("Premium"), "Home does not show how long the key works")
+	window:SetMember({ Expires = os.time() + 3600 + 600 })
+	check(onHome("1 h 10 min"), "the last hours are not shown")
+	window:SetMember({ Expires = os.time() - 5 })
+	check(onHome("Ended"), "an ended key is not shown")
+	window:SetMember({ Plan = "Premium, 12 days", Expires = "never" })
+	check(onHome("Lifetime"), "a lifetime key is not shown")
+	check(home.Name.Text == "buyerb" and window.maskedName == "buyerb", "the member name is not shown")
+	check(
+		window.face.Image:find("^rbxasset://") ~= nil,
+		"the Discord picture is not shown: " .. window.face.Image
+	)
+	check(home.Face.Image == window.face.Image, "Home shows another picture")
+	set("ExorionStreamer", true)
+	check(home.Name.Text == "Hidden" and window.face.ImageTransparency == 1, "streamer mode shows the member")
+	set("ExorionStreamer", false)
+	local discord = window.face.Image
+	for _, bad in ipairs({ "https://example.com/a.png", "file", 5 }) do
+		window:SetMember({ Avatar = bad })
+		check(window.face.Image == discord, "a picture from elsewhere was loaded")
+	end
+	window:SetMember({})
+	check(window.planText.Text:find("Premium", 1, true) ~= nil, "an empty member changed the plan")
+	window:SetMember({ Plan = "Free", Name = before })
+	for _, entry in ipairs(window.identity) do
+		entry.face.Image = oldFace
+	end
 	set("ExorionPerformance", true)
 	check(window.dashboard.saver and window.saver, "performance saver did not apply")
 	set("ExorionPerformance", false)

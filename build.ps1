@@ -55,4 +55,7 @@ if (-not $SkipQuality) {
 }
 # the file at the root is what the load link serves
 Copy-Item "$d\dist\ExorionUI.luau" "$d\ExorionUI.luau" -Force
+# panels started from the PC read the menu here, so a new build can be tried before it is online
+$hub = "$env:LOCALAPPDATA\Real\workspace\ExorionHub"
+if (Test-Path $hub) { Copy-Item "$d\dist\ExorionUI.luau" "$hub\ExorionUI.luau" -Force }
 "built dist\ExorionUI.luau ({0:N0} chars) and dist\ExorionDemo.luau ({1:N0} chars)" -f $library.Length, $demo.Length

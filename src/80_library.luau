@@ -13,7 +13,7 @@
 --   OnRejoin, OnServerHop (the island asks for confirmation before calling them),
 --   Request (replaces the executor's request function for the webhook)
 do
-	Exorion.Version = "2.28.0"
+	Exorion.Version = "2.29.0"
 	Exorion.IntegrationVersion = 1
 	-- panels check this before asking for a Hub folder, so an older cached copy keeps the old paths
 	Exorion.SupportsHub = true
@@ -87,6 +87,14 @@ do
 		self.Dashboard = window.dashboard
 		if options.Home ~= false then
 			window.HomeTab = X.home(self, window, options)
+		end
+		-- the key system leaves the plan and the Discord profile of the buyer here before the panel starts
+		local member = type(getgenv) == "function" and getgenv().EXORION_MEMBER
+		if type(member) == "table" then
+			local ok, problem = pcall(window.SetMember, window, member)
+			if not ok then
+				X.report("member", problem)
+			end
 		end
 
 		-- Call once every tab has been added.

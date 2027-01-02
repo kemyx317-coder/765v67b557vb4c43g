@@ -1329,13 +1329,19 @@ Position = UDim2.fromOffset(0, 17),
 Size = UDim2.new(1, 0, 0, 16),
 Theme = { TextColor3 = "DimText" },
 }, self.profileText)
-scope:Add(X.paint(function()
+local function plan()
 detail.Text = ('%s <font color="#%s">%s</font>'):format(
 footer.Label or "Plan:",
 X.colors.Text:ToHex(),
 footer.Value or "Free"
 )
-end))
+end
+scope:Add(X.paint(plan))
+self.planText = detail
+self.setPlan = function(text)
+footer.Value = text
+plan()
+end
 scope:Connect(profile.Activated, function()
 X.call("footer", footer.Callback)
 end)
@@ -1501,6 +1507,69 @@ table.insert(self.identity, { label = label, face = face, text = label.Text })
 if self.library.Streamer then
 label.Text = "Hidden"
 face.ImageTransparency = 1
+end
+end
+local function left(seconds)
+if seconds <= 0 then
+return "Ended"
+end
+seconds = math.ceil(seconds / 60) * 60
+local days, hours = seconds // 86400, seconds % 86400 // 3600
+if days > 0 then
+return ("%d %s %d h"):format(days, days == 1 and "day" or "days", hours)
+end
+local minutes = seconds % 3600 // 60
+return hours > 0 and ("%d h %d min"):format(hours, minutes) or minutes .. " min"
+end
+function Window:SetMember(member)
+self.showKeyTime = self.showKeyTime
+or function()
+self.keyStats:Set(
+"Key works for",
+self.keyEnds == "never" and "Lifetime" or left(math.floor(self.keyEnds - os.time()))
+)
+end
+local function text(value, limit)
+value = type(value) == "string" and value:gsub("[<>&%c]", ""):sub(1, limit) or ""
+return value ~= "" and value or nil
+end
+local plan, name = text(member.Plan, 40), text(member.Name, 32)
+local ends = member.Expires
+if (type(ends) == "number" or ends == "never") and self.welcomeCard then
+self.keyEnds = ends
+if not self.keyStats then
+self.keyStats = self.welcomeCard:AddStats({ "Plan", "Key works for" }, 2)
+task.spawn(function()
+while not self.scope.dead do
+self.showKeyTime()
+task.wait(20)
+end
+end)
+end
+self.keyStats:Set("Plan", plan and plan:gsub(",.*$", "") or "-")
+self.showKeyTime()
+end
+if plan then
+self.setPlan(plan)
+end
+if name then
+self.realName = name
+for _, entry in ipairs(self.identity) do
+entry.text = name
+end
+self:SetStreamer(self.library.Streamer)
+end
+local link = type(member.Avatar) == "string"
+and member.Avatar:match("^(https://cdn%.discordapp%.com/[%w_/%-]+)%.?%a*%??[%w=&]*$")
+if link then
+task.spawn(function()
+local image = X.resolveImage(link .. ".png?size=128")
+if image and image ~= "" and not self.scope.dead then
+for _, entry in ipairs(self.identity) do
+entry.face.Image = image
+end
+end
+end)
 end
 end
 function Window:SetStreamer(on)
@@ -11909,6 +11978,7 @@ end
 local welcome = tab:AddSection({ Title = "Welcome", Icon = "hand", Column = 1 })
 window.HomeWelcome =
 welcome:AddWelcome({ Name = options.HomeName, Detail = options.HomeDetail or window.version })
+window.welcomeCard = welcome
 if type(options.HomeBanner) == "table" then
 local custom = options.HomeBanner
 local compact = custom.Style == "Compact"
@@ -14234,7 +14304,7 @@ return bar
 end
 end
 do
-Exorion.Version = "2.28.0"
+Exorion.Version = "2.29.0"
 Exorion.IntegrationVersion = 1
 Exorion.SupportsHub = true
 Exorion.Options = {}
@@ -14302,6 +14372,13 @@ self.Configs = window.configs
 self.Dashboard = window.dashboard
 if options.Home ~= false then
 window.HomeTab = X.home(self, window, options)
+end
+local member = type(getgenv) == "function" and getgenv().EXORION_MEMBER
+if type(member) == "table" then
+local ok, problem = pcall(window.SetMember, window, member)
+if not ok then
+X.report("member", problem)
+end
 end
 function window:Start()
 if self.ready or self.scope.dead then

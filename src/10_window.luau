@@ -303,14 +303,20 @@ do
 			Size = UDim2.new(1, 0, 0, 16),
 			Theme = { TextColor3 = "DimText" },
 		}, self.profileText)
-		scope:Add(X.paint(function()
+		local function plan()
 			-- the value reads in the text colour; the accent stays for state
 			detail.Text = ('%s <font color="#%s">%s</font>'):format(
 				footer.Label or "Plan:",
 				X.colors.Text:ToHex(),
 				footer.Value or "Free"
 			)
-		end))
+		end
+		scope:Add(X.paint(plan))
+		self.planText = detail
+		self.setPlan = function(text)
+			footer.Value = text
+			plan()
+		end
 		scope:Connect(profile.Activated, function()
 			X.call("footer", footer.Callback)
 		end)
@@ -489,6 +495,77 @@ do
 		if self.library.Streamer then
 			label.Text = "Hidden"
 			face.ImageTransparency = 1
+		end
+	end
+
+	-- "29 days 4 h", "5 h 12 min", "12 min"
+	local function left(seconds)
+		if seconds <= 0 then
+			return "Ended"
+		end
+		seconds = math.ceil(seconds / 60) * 60
+		local days, hours = seconds // 86400, seconds % 86400 // 3600
+		if days > 0 then
+			return ("%d %s %d h"):format(days, days == 1 and "day" or "days", hours)
+		end
+		local minutes = seconds % 3600 // 60
+		return hours > 0 and ("%d h %d min"):format(hours, minutes) or minutes .. " min"
+	end
+
+	-- who uses the panel, from a key system: { Plan, Name, Avatar, Expires }, every field optional.
+	-- Expires: the Unix time when the key ends, or "never". Home shows how long it still works.
+	-- Avatar is a Discord picture link. Streamer mode hides the name and the picture.
+	function Window:SetMember(member)
+		self.showKeyTime = self.showKeyTime
+			or function()
+				self.keyStats:Set(
+					"Key works for",
+					self.keyEnds == "never" and "Lifetime" or left(math.floor(self.keyEnds - os.time()))
+				)
+			end
+		local function text(value, limit)
+			value = type(value) == "string" and value:gsub("[<>&%c]", ""):sub(1, limit) or ""
+			return value ~= "" and value or nil
+		end
+		local plan, name = text(member.Plan, 40), text(member.Name, 32)
+		local ends = member.Expires
+		if (type(ends) == "number" or ends == "never") and self.welcomeCard then
+			self.keyEnds = ends
+			if not self.keyStats then
+				self.keyStats = self.welcomeCard:AddStats({ "Plan", "Key works for" }, 2)
+				task.spawn(function()
+					while not self.scope.dead do
+						self.showKeyTime()
+						task.wait(20)
+					end
+				end)
+			end
+			-- the plan without its days: they stand right next to it
+			self.keyStats:Set("Plan", plan and plan:gsub(",.*$", "") or "-")
+			self.showKeyTime()
+		end
+		if plan then
+			self.setPlan(plan)
+		end
+		if name then
+			self.realName = name
+			for _, entry in ipairs(self.identity) do
+				entry.text = name
+			end
+			self:SetStreamer(self.library.Streamer)
+		end
+		-- Discord also hands out webp and gif, which Roblox cannot show: the same link as .png always works
+		local link = type(member.Avatar) == "string"
+			and member.Avatar:match("^(https://cdn%.discordapp%.com/[%w_/%-]+)%.?%a*%??[%w=&]*$")
+		if link then
+			task.spawn(function()
+				local image = X.resolveImage(link .. ".png?size=128")
+				if image and image ~= "" and not self.scope.dead then
+					for _, entry in ipairs(self.identity) do
+						entry.face.Image = image
+					end
+				end
+			end)
 		end
 	end
 

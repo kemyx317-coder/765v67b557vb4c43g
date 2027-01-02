@@ -12,6 +12,7 @@ do
 		-- HomeName or window.HomeWelcome:SetName(...) shows a name from the host (e.g. Discord)
 		window.HomeWelcome =
 			welcome:AddWelcome({ Name = options.HomeName, Detail = options.HomeDetail or window.version })
+		window.welcomeCard = welcome
 		-- optional game card: only shown when a panel explicitly supplies a HomeBanner table
 		if type(options.HomeBanner) == "table" then
 			local custom = options.HomeBanner
